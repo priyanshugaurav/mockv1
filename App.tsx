@@ -388,20 +388,37 @@ function HomeScreen() {
     setTopicsSheetOpen(false);
   }, []);
 
+  // Pre-warm FEED tab on idle right after Home paints so sliding in is 60fps instant
+  useEffect(() => {
+    if (feedMounted) return;
+    const timer = setTimeout(() => {
+      setFeedMounted(true);
+    }, 320);
+    return () => clearTimeout(timer);
+  }, [feedMounted]);
+
   const handleTabChange = useCallback(
     (tab: TabId) => {
-      if (tab === 'feed') {
-        setFeedMounted(true);
-      }
+      const target = tab === 'feed' ? 1 : 0;
+      const animateSlide = () => {
+        feedTabAnim.stopAnimation();
+        Animated.timing(feedTabAnim, {
+          toValue: target,
+          duration: 240,
+          easing: Easing.bezier(0.22, 1, 0.36, 1),
+          useNativeDriver: true,
+        }).start();
+      };
+
       setActiveTab(tab);
-      Animated.timing(feedTabAnim, {
-        toValue: tab === 'feed' ? 1 : 0,
-        duration: 120,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }).start();
+      if (tab === 'feed' && !feedMounted) {
+        setFeedMounted(true);
+        requestAnimationFrame(animateSlide);
+        return;
+      }
+      animateSlide();
     },
-    [feedTabAnim]
+    [feedMounted, feedTabAnim]
   );
 
   const handleSetSelectedSubTopics = useCallback((selectedIds: string[]) => {
@@ -432,12 +449,42 @@ function HomeScreen() {
     outputRange: [screenWidth, 0],
   });
 
-  const homeTabOpacity = feedTabAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [1, 0],
-  });
+  const homeTabStyle = {
+    opacity: feedTabAnim.interpolate({
+      inputRange: [0, 1],
+      outputRange: [1, 0.35],
+    }),
+    transform: [
+      {
+        translateX: feedTabAnim.interpolate({
+          inputRange: [0, 1],
+          outputRange: [0, -Math.round(screenWidth * 0.28)],
+        }),
+      },
+      {
+        scale: feedTabAnim.interpolate({
+          inputRange: [0, 1],
+          outputRange: [1, 0.96],
+        }),
+      },
+    ],
+  };
 
-  const feedNavBg = isDark ? '#1A1D21' : '#FAF7F2';
+  const feedTabStyle = {
+    transform: [
+      {
+        translateX: feedTabAnim.interpolate({
+          inputRange: [0, 1],
+          outputRange: [screenWidth, 0],
+        }),
+      },
+    ],
+  };
+
+  const feedNavBg = isDark ? '#131817' : '#F6F8F5';
+  const feedEdgeBorder = isDark
+    ? 'rgba(111, 209, 158, 0.14)'
+    : 'rgba(31, 111, 74, 0.12)';
 
   return (
     <View
@@ -471,8 +518,8 @@ function HomeScreen() {
                 styles.homeTabPane,
                 {
                   paddingTop: Math.max(insets.top, 16) + 4,
-                  opacity: homeTabOpacity,
                 },
+                homeTabStyle,
               ]}
             >
 
@@ -636,13 +683,15 @@ function HomeScreen() {
           </Animated.View>
             </Animated.View>
 
-            {/* FEED Tab: Relaxed MCQ Reel Practice (lazy-mounted, persistent bottom nav) */}
+            {/* FEED Tab: Relaxed MCQ Reel Practice (pre-warmed Instagram-style slide) */}
             {feedMounted ? (
               <Animated.View
                 pointerEvents={isFeedTab ? 'auto' : 'none'}
                 style={[
                   StyleSheet.absoluteFill,
-                  { opacity: feedTabAnim },
+                  styles.feedTabPane,
+                  { borderLeftColor: feedEdgeBorder },
+                  feedTabStyle,
                 ]}
               >
                 <PracticeScreen
@@ -662,13 +711,18 @@ function HomeScreen() {
             ) : null}
           </View>
 
-          {/* 4. Hairline-Notch 5-Tab Bottom Navigation (visible on Home & Feed) */}
-          <View
-            style={[
-              styles.bottomNavHost,
-              isFeedTab && { backgroundColor: feedNavBg },
-            ]}
-          >
+          {/* 4. Hairline-Notch 5-Tab Bottom Navigation (smoothly tinted for Feed) */}
+          <View style={styles.bottomNavHost}>
+            <Animated.View
+              pointerEvents="none"
+              style={[
+                StyleSheet.absoluteFill,
+                {
+                  backgroundColor: feedNavBg,
+                  opacity: feedTabAnim,
+                },
+              ]}
+            />
             <FloatingBottomNav
               activeTab={activeTab}
               onTabChange={handleTabChange}
@@ -781,13 +835,19 @@ const styles = StyleSheet.create({
   tabStage: {
     flex: 1,
     position: 'relative',
+    overflow: 'hidden',
   },
   homeTabPane: {
     justifyContent: 'space-between',
     paddingBottom: 6,
   },
+  feedTabPane: {
+    borderLeftWidth: 1,
+    overflow: 'hidden',
+  },
   bottomNavHost: {
     width: '100%',
+    position: 'relative',
   },
   topSection: {
     paddingHorizontal: 22,

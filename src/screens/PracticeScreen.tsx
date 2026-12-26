@@ -17,6 +17,7 @@ import {
   BarChart2,
   Bookmark,
   BookOpen,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Flag,
@@ -55,6 +56,7 @@ interface ReelQuestionInstance {
 type PagerIndex = 0 | 1 | 2;
 
 const OPTION_LETTERS = ['A', 'B', 'C', 'D'] as const;
+const FEED_DAILY_GOAL = 10;
 
 function buildBatch(
   pool: PracticeQuestion[],
@@ -76,6 +78,7 @@ function computeSpeedPercentile(elapsedSec: number, avgSec: number): number {
 
 interface ReelSlideProps {
   item: ReelQuestionInstance;
+  index: number;
   theme: ThemePalette;
   isFeed: boolean;
   language: LangCode;
@@ -102,6 +105,7 @@ interface ReelSlideProps {
   onReport: (question: PracticeQuestion) => void;
   onOpenStats: () => void;
   onOpenSolution: () => void;
+  onNextQuestion?: () => void;
   onCollapseStart: () => void;
   onBadgeLanded: () => void;
 }
@@ -111,6 +115,7 @@ interface ReelSlideProps {
  */
 const ReelSlide = React.memo(function ReelSlide({
   item,
+  index,
   theme,
   isFeed,
   language,
@@ -137,6 +142,7 @@ const ReelSlide = React.memo(function ReelSlide({
   onReport,
   onOpenStats,
   onOpenSolution,
+  onNextQuestion,
   onCollapseStart,
   onBadgeLanded,
 }: ReelSlideProps) {
@@ -144,9 +150,16 @@ const ReelSlide = React.memo(function ReelSlide({
   const isAnswered = chosenIndex !== undefined;
   const isBadgeHere = celebration?.key === instanceKey;
 
+  const feedAccent = theme.isDark ? '#6FD19E' : '#1F6F4A';
+  const feedAccentSoft = theme.isDark
+    ? 'rgba(111, 209, 158, 0.14)'
+    : '#E7F1EA';
+  const feedErrAccent = theme.isDark ? '#D88C7C' : '#A15144';
+  const feedMutedText = theme.isDark ? '#9EB1A7' : '#566A5F';
+
   const surfaceTint = isFeed
     ? theme.isDark
-      ? 'rgba(255, 255, 255, 0.06)'
+      ? '#1B2321'
       : '#FFFFFF'
     : theme.isDark
       ? 'rgba(255, 255, 255, 0.045)'
@@ -154,34 +167,38 @@ const ReelSlide = React.memo(function ReelSlide({
 
   const mascotSize = isFeed
     ? viewportHeight < 580
-      ? 72
-      : 88
+      ? 56
+      : 66
     : viewportHeight < 640
       ? 86
       : 104;
   const stageBottomShift = isFeed
     ? viewportHeight < 580
-      ? 12
-      : Math.round(viewportHeight * 0.045)
+      ? 10
+      : Math.round(viewportHeight * 0.035)
     : viewportHeight < 640
       ? 22
       : Math.round(viewportHeight * 0.085);
 
   const statsAccent = record
     ? record.correct
-      ? theme.isDark
-        ? '#52BE80'
+      ? isFeed
+        ? feedAccent
         : '#2E7D4F'
-      : theme.isDark
-        ? '#D47B70'
+      : isFeed
+        ? feedErrAccent
         : theme.accentCrimson
-    : theme.textMuted;
+    : isFeed
+      ? feedMutedText
+      : theme.textMuted;
 
   const pillBorder = isFeed
     ? theme.isDark
-      ? 'rgba(255, 255, 255, 0.10)'
-      : '#E6DFD5'
+      ? 'rgba(167, 215, 185, 0.14)'
+      : '#DCE5DD'
     : theme.border;
+
+  const qNumber = String((index % 99) + 1).padStart(2, '0');
 
   return (
     <View
@@ -199,80 +216,119 @@ const ReelSlide = React.memo(function ReelSlide({
           isBadgeHere ? { transform: [{ scale: reelFocusScale }] } : undefined,
         ]}
       >
-        {/* Left-Aligned Question Stage (shifted ~5% upward in upper canvas) */}
+        {/* Question Stage: Feed uses Study Notebook card layout; Arena keeps left-stacked layout */}
         <View
           style={[
             styles.questionStage,
             { paddingBottom: stageBottomShift },
           ]}
         >
-          <View style={styles.questionHeaderStack}>
-            <CharacterMascot size={mascotSize} align="left" />
+          {isFeed ? (
+            <>
+              <View style={styles.feedMetaStrip}>
+                <View style={styles.feedMetaTextCol}>
+                  <View style={styles.feedBadgeRow}>
+                    <View
+                      style={[
+                        styles.feedQNumPill,
+                        { backgroundColor: feedAccentSoft },
+                      ]}
+                    >
+                      <Text
+                        style={[styles.feedQNumText, { color: feedAccent }]}
+                      >
+                        Q{qNumber}
+                      </Text>
+                    </View>
+                    <Text
+                      style={[styles.feedTopicText, { color: feedAccent }]}
+                      numberOfLines={1}
+                    >
+                      {question.topic}
+                    </Text>
+                  </View>
 
-            <View style={styles.leftMetaRow}>
+                  <View style={styles.feedSourceRow}>
+                    <ShieldCheck size={12.5} color={feedMutedText} />
+                    <Text
+                      style={[styles.feedSourceText, { color: feedMutedText }]}
+                      numberOfLines={1}
+                    >
+                      {question.pyqTag}
+                    </Text>
+                  </View>
+                </View>
+
+                <CharacterMascot size={mascotSize} />
+              </View>
+
               <View
                 style={[
-                  styles.credibilityPill,
-                  { backgroundColor: surfaceTint, borderColor: pillBorder },
+                  styles.feedPromptCard,
+                  { borderLeftColor: feedAccent },
                 ]}
               >
-                <ShieldCheck
-                  size={14}
-                  color={
-                    isFeed
-                      ? theme.isDark
-                        ? '#52BE80'
-                        : '#2E7D4F'
-                      : theme.accentWarm
-                  }
+                <MathText
+                  text={question.prompt[language]}
+                  color={theme.textPrimary}
+                  fontSize={23.5}
+                  lineHeight={33.5}
                 />
-                <Text
-                  style={[styles.credibilityText, { color: theme.textPrimary }]}
-                  numberOfLines={1}
-                >
-                  {question.pyqTag}
-                </Text>
+              </View>
+            </>
+          ) : (
+            <>
+              <View style={styles.questionHeaderStack}>
+                <CharacterMascot size={mascotSize} align="left" />
+
+                <View style={styles.leftMetaRow}>
+                  <View
+                    style={[
+                      styles.credibilityPill,
+                      { backgroundColor: surfaceTint, borderColor: pillBorder },
+                    ]}
+                  >
+                    <ShieldCheck size={14} color={theme.accentWarm} />
+                    <Text
+                      style={[
+                        styles.credibilityText,
+                        { color: theme.textPrimary },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {question.pyqTag}
+                    </Text>
+                  </View>
+
+                  <View style={styles.topicPillInline}>
+                    <View
+                      style={[
+                        styles.topicDot,
+                        { backgroundColor: theme.accentCrimson },
+                      ]}
+                    />
+                    <Text
+                      style={[
+                        styles.topicLabel,
+                        { color: theme.accentCrimson },
+                      ]}
+                    >
+                      {question.topic}
+                    </Text>
+                  </View>
+                </View>
               </View>
 
-              <View style={styles.topicPillInline}>
-                <View
-                  style={[
-                    styles.topicDot,
-                    {
-                      backgroundColor: isFeed
-                        ? theme.isDark
-                          ? '#52BE80'
-                          : '#2E7D4F'
-                        : theme.accentCrimson,
-                    },
-                  ]}
+              <View style={styles.questionPromptWrap}>
+                <MathText
+                  text={question.prompt[language]}
+                  color={theme.textPrimary}
+                  fontSize={25.5}
+                  lineHeight={36}
                 />
-                <Text
-                  style={[
-                    styles.topicLabel,
-                    {
-                      color: isFeed
-                        ? theme.isDark
-                          ? '#A7D7B9'
-                          : '#2E7D4F'
-                        : theme.accentCrimson,
-                    },
-                  ]}
-                >
-                  {question.topic}
-                </Text>
               </View>
-            </View>
-          </View>
-
-          <View style={styles.questionPromptWrap}>
-            <MathText
-              text={question.prompt[language]}
-              color={theme.textPrimary}
-              fontSize={isFeed ? 23.5 : 25.5}
-              lineHeight={isFeed ? 33 : 36}
-            />
-          </View>
+            </>
+          )}
         </View>
 
         {/* Bottom-Aligned Utility Bar + Clean 2x2 Option Grid */}
@@ -295,14 +351,14 @@ const ReelSlide = React.memo(function ReelSlide({
                       backgroundColor: isAnswered
                         ? record?.correct
                           ? theme.isDark
-                            ? 'rgba(46, 125, 79, 0.2)'
-                            : 'rgba(46, 125, 79, 0.12)'
+                            ? 'rgba(111, 209, 158, 0.16)'
+                            : '#E8F5EE'
                           : theme.isDark
-                            ? 'rgba(168, 88, 79, 0.2)'
-                            : 'rgba(148, 76, 68, 0.12)'
+                            ? 'rgba(216, 140, 124, 0.16)'
+                            : '#FAF0ED'
                         : surfaceTint,
-                      borderColor: isAnswered ? statsAccent : theme.border,
-                      opacity: isAnswered ? 1 : 0.42,
+                      borderColor: isAnswered ? statsAccent : pillBorder,
+                      opacity: isAnswered ? 1 : 0.45,
                     },
                   ]}
                   onPress={onOpenStats}
@@ -325,9 +381,15 @@ const ReelSlide = React.memo(function ReelSlide({
                   styles.iconUtilityBtn,
                   {
                     backgroundColor: isSaved
-                      ? theme.activePillBg
+                      ? isFeed
+                        ? feedAccent
+                        : theme.activePillBg
                       : surfaceTint,
-                    borderColor: isSaved ? theme.activePillBg : theme.border,
+                    borderColor: isSaved
+                      ? isFeed
+                        ? feedAccent
+                        : theme.activePillBg
+                      : pillBorder,
                   },
                 ]}
                 onPress={() => onToggleSave(question.id)}
@@ -335,8 +397,26 @@ const ReelSlide = React.memo(function ReelSlide({
               >
                 <Bookmark
                   size={15}
-                  color={isSaved ? theme.activePillText : theme.textSecondary}
-                  fill={isSaved ? theme.activePillText : 'none'}
+                  color={
+                    isSaved
+                      ? isFeed
+                        ? theme.isDark
+                          ? '#0E1412'
+                          : '#FFFFFF'
+                        : theme.activePillText
+                      : isFeed
+                        ? feedMutedText
+                        : theme.textSecondary
+                  }
+                  fill={
+                    isSaved
+                      ? isFeed
+                        ? theme.isDark
+                          ? '#0E1412'
+                          : '#FFFFFF'
+                        : theme.activePillText
+                      : 'none'
+                  }
                 />
               </ScaleButton>
 
@@ -346,10 +426,14 @@ const ReelSlide = React.memo(function ReelSlide({
                   {
                     backgroundColor: isFlagged
                       ? theme.isDark
-                        ? 'rgba(168, 88, 79, 0.18)'
-                        : 'rgba(148, 76, 68, 0.11)'
+                        ? 'rgba(216, 140, 124, 0.18)'
+                        : '#FAF0ED'
                       : surfaceTint,
-                    borderColor: isFlagged ? theme.accentCrimson : theme.border,
+                    borderColor: isFlagged
+                      ? isFeed
+                        ? feedErrAccent
+                        : theme.accentCrimson
+                      : pillBorder,
                   },
                 ]}
                 onPress={() => onReport(question)}
@@ -357,8 +441,22 @@ const ReelSlide = React.memo(function ReelSlide({
               >
                 <Flag
                   size={15}
-                  color={isFlagged ? theme.accentCrimson : theme.textSecondary}
-                  fill={isFlagged ? theme.accentCrimson : 'none'}
+                  color={
+                    isFlagged
+                      ? isFeed
+                        ? feedErrAccent
+                        : theme.accentCrimson
+                      : isFeed
+                        ? feedMutedText
+                        : theme.textSecondary
+                  }
+                  fill={
+                    isFlagged
+                      ? isFeed
+                        ? feedErrAccent
+                        : theme.accentCrimson
+                      : 'none'
+                  }
                 />
               </ScaleButton>
             </View>
@@ -370,8 +468,8 @@ const ReelSlide = React.memo(function ReelSlide({
                   styles.utilityPill,
                   {
                     backgroundColor: surfaceTint,
-                    borderColor: theme.border,
-                    opacity: isAnswered ? 1 : 0.42,
+                    borderColor: pillBorder,
+                    opacity: isAnswered ? 1 : 0.45,
                   },
                 ]}
                 onPress={onOpenSolution}
@@ -383,13 +481,25 @@ const ReelSlide = React.memo(function ReelSlide({
               >
                 <BookOpen
                   size={14.5}
-                  color={isAnswered ? theme.accentCrimson : theme.textMuted}
+                  color={
+                    isAnswered
+                      ? isFeed
+                        ? feedAccent
+                        : theme.accentCrimson
+                      : isFeed
+                        ? feedMutedText
+                        : theme.textMuted
+                  }
                 />
                 <Text
                   style={[
                     styles.utilityLabel,
                     {
-                      color: isAnswered ? theme.textPrimary : theme.textMuted,
+                      color: isAnswered
+                        ? theme.textPrimary
+                        : isFeed
+                          ? feedMutedText
+                          : theme.textMuted,
                     },
                   ]}
                 >
@@ -397,9 +507,34 @@ const ReelSlide = React.memo(function ReelSlide({
                 </Text>
                 <ChevronRight
                   size={15}
-                  color={isAnswered ? theme.textSecondary : theme.textMuted}
+                  color={
+                    isAnswered
+                      ? isFeed
+                        ? feedMutedText
+                        : theme.textSecondary
+                      : isFeed
+                        ? feedMutedText
+                        : theme.textMuted
+                  }
                 />
               </ScaleButton>
+
+              {isFeed && isAnswered && onNextQuestion ? (
+                <ScaleButton
+                  style={[
+                    styles.nextCircleBtn,
+                    { backgroundColor: feedAccent },
+                  ]}
+                  onPress={onNextQuestion}
+                  accessibilityLabel="Next question"
+                >
+                  <ChevronDown
+                    size={16}
+                    color={theme.isDark ? '#0E1412' : '#FFFFFF'}
+                    strokeWidth={2.5}
+                  />
+                </ScaleButton>
+              ) : null}
             </View>
           </View>
 
@@ -531,6 +666,7 @@ export function PracticeScreen({
   const [langPopoverAnim] = useState(() => new Animated.Value(0));
 
   const pagerRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const flatListRef = useRef<FlatList<ReelQuestionInstance>>(null);
   const activePageRef = useRef<PagerIndex>(1);
   const pagerDidInitRef = useRef<boolean>(false);
   const lastPagerWidthRef = useRef<number>(screenWidth);
@@ -858,6 +994,12 @@ export function PracticeScreen({
     }
   }, [filteredPool.length]);
 
+  const handleNextQuestion = useCallback(() => {
+    const nextIdx = activeReelIndexRef.current + 1;
+    if (nextIdx >= feedItems.length) return;
+    flatListRef.current?.scrollToIndex({ index: nextIdx, animated: true });
+  }, [feedItems.length]);
+
   const getItemLayout = useCallback(
     (_: ArrayLike<ReelQuestionInstance> | null | undefined, index: number) => ({
       length: viewportHeight,
@@ -915,20 +1057,25 @@ export function PracticeScreen({
   );
   const feedAccuracy =
     feedDoneCount > 0 ? Math.round((feedCorrectCount / feedDoneCount) * 100) : 0;
-  const feedBgColor = theme.isDark ? '#1A1D21' : '#FAF7F2';
+  const feedBgColor = theme.isDark ? '#131817' : '#F6F8F5';
   const feedHaloColor = theme.isDark
-    ? 'rgba(82, 190, 128, 0.065)'
-    : 'rgba(46, 125, 79, 0.05)';
-  const feedDotColor = theme.isDark ? '#52BE80' : '#2E7D4F';
-  const feedPillBg = theme.isDark ? 'rgba(255, 255, 255, 0.06)' : '#FFFFFF';
+    ? 'rgba(111, 209, 158, 0.065)'
+    : 'rgba(31, 111, 74, 0.055)';
+  const feedDotColor = theme.isDark ? '#6FD19E' : '#1F6F4A';
+  const feedPillBg = theme.isDark ? '#1B2321' : '#FFFFFF';
   const feedPillBorder = theme.isDark
-    ? 'rgba(255, 255, 255, 0.10)'
-    : '#E6DFD5';
+    ? 'rgba(167, 215, 185, 0.14)'
+    : '#DCE5DD';
+  const feedGoalTrack = theme.isDark
+    ? 'rgba(167, 215, 185, 0.12)'
+    : '#E1EAE2';
+  const feedGoalPct = Math.min(100, Math.round((feedDoneCount / FEED_DAILY_GOAL) * 100));
 
   const renderReel = useCallback(
-    ({ item }: { item: ReelQuestionInstance }) => (
+    ({ item, index }: { item: ReelQuestionInstance; index: number }) => (
       <ReelSlide
         item={item}
+        index={index}
         theme={theme}
         isFeed={isFeed}
         language={language}
@@ -955,6 +1102,7 @@ export function PracticeScreen({
         onReport={setReportTarget}
         onOpenStats={handleOpenStats}
         onOpenSolution={handleOpenSolution}
+        onNextQuestion={isFeed ? handleNextQuestion : undefined}
         onCollapseStart={handleCollapseStart}
         onBadgeLanded={handleBadgeLanded}
       />
@@ -970,6 +1118,7 @@ export function PracticeScreen({
       handleBadgeLanded,
       handleBottomZoneLayout,
       handleCollapseStart,
+      handleNextQuestion,
       handleOpenSolution,
       handleOpenStats,
       handlePickOption,
@@ -1095,12 +1244,12 @@ export function PracticeScreen({
                     <Text
                       style={[
                         styles.feedSessionText,
-                        { color: theme.textSecondary },
+                        { color: feedDoneCount > 0 ? feedDotColor : theme.textSecondary },
                       ]}
                     >
                       {feedDoneCount === 0
-                        ? '0 done'
-                        : `${feedDoneCount} done · ${feedAccuracy}%`}
+                        ? `0/${FEED_DAILY_GOAL}`
+                        : `${feedDoneCount}/${FEED_DAILY_GOAL} · ${feedAccuracy}%`}
                     </Text>
                   </ScaleButton>
                 </Animated.View>
@@ -1254,6 +1403,25 @@ export function PracticeScreen({
               compact
             />
           </Animated.View>
+
+          {isFeed ? (
+            <View
+              style={[
+                styles.feedGoalTrack,
+                { backgroundColor: feedGoalTrack },
+              ]}
+            >
+              <View
+                style={[
+                  styles.feedGoalFill,
+                  {
+                    width: `${feedGoalPct}%`,
+                    backgroundColor: feedDotColor,
+                  },
+                ]}
+              />
+            </View>
+          ) : null}
         </View>
 
         {/* Direct-Touch Unlimited Vertical Reels Feed */}
@@ -1288,6 +1456,7 @@ export function PracticeScreen({
             </View>
           ) : (
               <FlatList
+                ref={flatListRef}
                 data={feedItems}
                 keyExtractor={(item) => item.instanceKey}
                 renderItem={renderReel}
@@ -1406,9 +1575,74 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   feedSessionText: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontFamily: 'PlusJakartaSans_700Bold',
     fontSize: 11.5,
     fontVariant: ['tabular-nums'],
+  },
+  feedGoalTrack: {
+    height: 2.5,
+    borderRadius: 2,
+    overflow: 'hidden',
+    marginTop: 10,
+  },
+  feedGoalFill: {
+    height: '100%',
+    borderRadius: 2,
+  },
+  feedMetaStrip: {
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  feedMetaTextCol: {
+    flex: 1,
+    gap: 6,
+  },
+  feedBadgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  feedQNumPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 7,
+  },
+  feedQNumText: {
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontSize: 11,
+    letterSpacing: 0.4,
+    fontVariant: ['tabular-nums'],
+  },
+  feedTopicText: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 12,
+    letterSpacing: 1.2,
+    flexShrink: 1,
+  },
+  feedSourceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  feedSourceText: {
+    fontFamily: 'PlusJakartaSans_500Medium',
+    fontSize: 12,
+  },
+  feedPromptCard: {
+    width: '100%',
+    borderLeftWidth: 2.5,
+    paddingLeft: 14,
+    paddingVertical: 2,
+  },
+  nextCircleBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   topUtilityRow: {
     flexDirection: 'row',
