@@ -481,10 +481,10 @@ function HomeScreen() {
     ],
   };
 
-  const feedNavBg = isDark ? '#131817' : '#F6F8F5';
+  const feedNavBg = isDark ? '#1A1D21' : '#FAF7F2';
   const feedEdgeBorder = isDark
-    ? 'rgba(111, 209, 158, 0.14)'
-    : 'rgba(31, 111, 74, 0.12)';
+    ? 'rgba(255, 255, 255, 0.08)'
+    : 'rgba(30, 27, 24, 0.08)';
 
   return (
     <View

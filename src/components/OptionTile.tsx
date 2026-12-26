@@ -91,7 +91,7 @@ export const OptionTile = React.memo(function OptionTile({
 
   const surfaceTint = practiceMode
     ? theme.isDark
-      ? '#1B2321'
+      ? 'rgba(255, 255, 255, 0.055)'
       : '#FFFFFF'
     : theme.isDark
       ? 'rgba(255, 255, 255, 0.045)'
@@ -100,28 +100,15 @@ export const OptionTile = React.memo(function OptionTile({
   let tileBg = surfaceTint;
   let tileBorder = practiceMode
     ? theme.isDark
-      ? 'rgba(167, 215, 185, 0.14)'
-      : '#DCE5DD'
+      ? 'rgba(255, 255, 255, 0.10)'
+      : '#E6DFD5'
     : theme.border;
-  let tileBottomBorder = practiceMode
-    ? theme.isDark
-      ? 'rgba(111, 209, 158, 0.22)'
-      : '#C8D6CA'
-    : tileBorder;
   let valueColor = theme.textPrimary;
   let subColor = theme.textSecondary;
-  let badgeBg = practiceMode
-    ? theme.isDark
-      ? 'rgba(111, 209, 158, 0.12)'
-      : '#ECF3ED'
-    : theme.isDark
-      ? 'rgba(255, 255, 255, 0.08)'
-      : 'rgba(30, 27, 24, 0.07)';
-  let badgeColor = practiceMode
-    ? theme.isDark
-      ? '#A8DFBF'
-      : '#1F6F4A'
-    : theme.textPrimary;
+  let badgeBg = theme.isDark
+    ? 'rgba(255, 255, 255, 0.08)'
+    : 'rgba(30, 27, 24, 0.07)';
+  let badgeColor = theme.textPrimary;
   let cornerTag: string | null = null;
   let statusText: string | null = null;
   let tileOpacity = 1;
@@ -129,38 +116,35 @@ export const OptionTile = React.memo(function OptionTile({
   if (isAnswered) {
     if (isCorrect && isChosen) {
       tileBg = theme.isDark
-        ? 'rgba(67, 160, 106, 0.24)'
-        : '#E8F5EE';
-      tileBorder = theme.isDark ? '#6FD19E' : '#1F6F4A';
-      tileBottomBorder = tileBorder;
-      badgeBg = theme.isDark ? '#6FD19E' : '#1F6F4A';
-      badgeColor = theme.isDark ? '#0E1412' : '#FFFFFF';
-      subColor = theme.isDark ? '#8CE0B4' : '#1F6F4A';
+        ? 'rgba(46, 125, 79, 0.24)'
+        : 'rgba(46, 125, 79, 0.12)';
+      tileBorder = theme.isDark ? '#43A06A' : '#2E7D4F';
+      badgeBg = theme.isDark ? '#43A06A' : '#2E7D4F';
+      badgeColor = '#FAF8F4';
+      subColor = theme.isDark ? '#6AD095' : '#2E7D4F';
       cornerTag = practiceMode ? null : '+5 ELO';
       statusText = practiceMode ? 'Nice!' : 'Correct';
     } else if (isCorrect) {
       tileBg = theme.isDark
-        ? 'rgba(67, 160, 106, 0.14)'
-        : '#F0F9F4';
-      tileBorder = theme.isDark ? '#6FD19E' : '#1F6F4A';
-      tileBottomBorder = tileBorder;
-      badgeBg = theme.isDark ? '#6FD19E' : '#1F6F4A';
-      badgeColor = theme.isDark ? '#0E1412' : '#FFFFFF';
-      subColor = theme.isDark ? '#8CE0B4' : '#1F6F4A';
+        ? 'rgba(46, 125, 79, 0.15)'
+        : 'rgba(46, 125, 79, 0.08)';
+      tileBorder = theme.isDark ? '#43A06A' : '#2E7D4F';
+      badgeBg = theme.isDark ? '#43A06A' : '#2E7D4F';
+      badgeColor = '#FAF8F4';
+      subColor = theme.isDark ? '#6AD095' : '#2E7D4F';
       statusText = practiceMode ? 'Answer' : 'Right answer';
     } else if (isChosen) {
       tileBg = theme.isDark
-        ? 'rgba(216, 140, 124, 0.18)'
-        : '#FAF0ED';
-      tileBorder = theme.isDark ? '#D88C7C' : '#A15144';
-      tileBottomBorder = tileBorder;
-      badgeBg = theme.isDark ? '#D88C7C' : '#A15144';
-      badgeColor = theme.isDark ? '#141110' : '#FFFFFF';
-      subColor = theme.isDark ? '#E7ABA0' : '#A15144';
+        ? 'rgba(168, 88, 79, 0.20)'
+        : 'rgba(148, 76, 68, 0.10)';
+      tileBorder = theme.isDark ? '#D47B70' : theme.accentCrimson;
+      badgeBg = theme.isDark ? '#D47B70' : theme.accentCrimson;
+      badgeColor = '#FAF8F4';
+      subColor = theme.isDark ? '#E39A90' : theme.accentCrimson;
       cornerTag = practiceMode ? null : '−2 ELO';
-      statusText = practiceMode ? 'Good try' : 'Incorrect';
+      statusText = practiceMode ? 'Not quite' : 'Incorrect';
     } else {
-      tileOpacity = 0.48;
+      tileOpacity = 0.52;
     }
   }
 
@@ -200,20 +184,11 @@ export const OptionTile = React.memo(function OptionTile({
         unstable_pressDelay={0}
         style={({ pressed }) => [
           styles.tile,
-          practiceMode && styles.practiceTile,
           {
             backgroundColor: tileBg,
             borderColor: tileBorder,
-            borderBottomColor: tileBottomBorder,
             borderWidth: isAnswered && (isCorrect || isChosen) ? 1.5 : 1,
-            borderBottomWidth: practiceMode
-              ? pressed && !isAnswered
-                ? 1
-                : 2.5
-              : isAnswered && (isCorrect || isChosen)
-                ? 1.5
-                : 1,
-            opacity: pressed && !isAnswered ? 0.85 : 1,
+            opacity: pressed && !isAnswered ? 0.72 : 1,
           },
         ]}
         accessibilityRole="button"
@@ -283,10 +258,6 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     padding: 16,
     justifyContent: 'space-between',
-  },
-  practiceTile: {
-    borderRadius: 18,
-    padding: 15,
   },
   topRow: {
     flexDirection: 'row',
