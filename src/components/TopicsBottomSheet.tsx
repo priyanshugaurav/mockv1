@@ -1114,18 +1114,22 @@ export function TopicsBottomSheet({
                               : theme.border;
 
                           return (
-                            <View
+                            <Pressable
                               key={chapter.id}
-                              style={[
+                              style={({ pressed }) => [
                                 styles.chapterRow,
                                 { borderBottomColor: hairlineColor },
+                                pressed && {
+                                  backgroundColor: theme.isDark
+                                    ? 'rgba(255,255,255,0.04)'
+                                    : 'rgba(30,27,24,0.04)',
+                                },
                               ]}
+                              onPress={() => openChapter(chapter.id)}
+                              accessibilityRole="button"
+                              accessibilityLabel={`${chapter.name}, ${activeCount} of ${totalCount} selected`}
                             >
-                              <TouchableOpacity
-                                style={styles.chapterLeft}
-                                onPress={() => openChapter(chapter.id)}
-                                activeOpacity={0.68}
-                              >
+                              <View style={styles.chapterLeft}>
                                 <View
                                   style={[
                                     styles.glyphWell,
@@ -1207,15 +1211,10 @@ export function TopicsBottomSheet({
                                     </Text>
                                   </View>
                                 </View>
-                              </TouchableOpacity>
+                              </View>
 
                               <View style={styles.chapterRightGroup}>
-                                <TouchableOpacity
-                                  style={styles.drillBtn}
-                                  onPress={() => openChapter(chapter.id)}
-                                  activeOpacity={0.65}
-                                  hitSlop={8}
-                                >
+                                <View style={styles.drillBtn}>
                                   <Text
                                     style={[
                                       styles.fractionText,
@@ -1231,7 +1230,7 @@ export function TopicsBottomSheet({
                                       strokeWidth={2.4}
                                     />
                                   </View>
-                                </TouchableOpacity>
+                                </View>
 
                                 <TouchableOpacity
                                   onPress={() => onToggleChapter(chapter.id)}
@@ -1254,7 +1253,7 @@ export function TopicsBottomSheet({
                                   />
                                 </TouchableOpacity>
                               </View>
-                            </View>
+                            </Pressable>
                           );
                         })}
                       </View>
@@ -1706,7 +1705,6 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingHorizontal: 22,
     paddingTop: 12,
     paddingBottom: 20,
   },
@@ -1714,6 +1712,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    paddingHorizontal: 22,
     paddingBottom: 8,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
@@ -1734,6 +1733,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    paddingHorizontal: 22,
     paddingVertical: 13.5,
     gap: 10,
     borderBottomWidth: 1,
