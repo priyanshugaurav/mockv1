@@ -13,6 +13,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 import {
   BarChart2,
   Bookmark,
@@ -73,6 +74,65 @@ function computeSpeedPercentile(elapsedSec: number, avgSec: number): number {
   const ratio = (avgSec - elapsedSec) / Math.max(10, avgSec);
   return Math.min(97, Math.max(14, Math.round(52 + ratio * 42)));
 }
+
+const FeedAmbientGlow = React.memo(function FeedAmbientGlow({
+  isDark,
+}: {
+  isDark: boolean;
+}) {
+  const mistTop = isDark ? '#52BE80' : '#2E7D4F';
+  const washId = isDark ? 'feedWashDark' : 'feedWashLight';
+  const mistId = isDark ? 'feedMistDark' : 'feedMistLight';
+
+  return (
+    <View style={StyleSheet.absoluteFill} pointerEvents="none">
+      <Svg width="100%" height="100%" preserveAspectRatio="none">
+        <Defs>
+          <LinearGradient id={washId} x1="0%" y1="0%" x2="0%" y2="58%">
+            <Stop
+              offset="0%"
+              stopColor={mistTop}
+              stopOpacity={isDark ? '0.095' : '0.065'}
+            />
+            <Stop
+              offset="45%"
+              stopColor={mistTop}
+              stopOpacity={isDark ? '0.03' : '0.02'}
+            />
+            <Stop offset="100%" stopColor={mistTop} stopOpacity="0" />
+          </LinearGradient>
+          <RadialGradient
+            id={mistId}
+            cx="50%"
+            cy="22%"
+            rx="82%"
+            ry="46%"
+            fx="50%"
+            fy="22%"
+          >
+            <Stop
+              offset="0%"
+              stopColor={isDark ? '#8AE0B0' : '#FFFFFF'}
+              stopOpacity={isDark ? '0.08' : '0.55'}
+            />
+            <Stop
+              offset="55%"
+              stopColor={isDark ? '#52BE80' : '#EAF2EC'}
+              stopOpacity={isDark ? '0.025' : '0.2'}
+            />
+            <Stop
+              offset="100%"
+              stopColor={isDark ? '#1A1D21' : '#FAF7F2'}
+              stopOpacity="0"
+            />
+          </RadialGradient>
+        </Defs>
+        <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${washId})`} />
+        <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${mistId})`} />
+      </Svg>
+    </View>
+  );
+});
 
 interface ReelSlideProps {
   item: ReelQuestionInstance;
@@ -916,9 +976,6 @@ export function PracticeScreen({
   const feedAccuracy =
     feedDoneCount > 0 ? Math.round((feedCorrectCount / feedDoneCount) * 100) : 0;
   const feedBgColor = theme.isDark ? '#1A1D21' : '#FAF7F2';
-  const feedHaloColor = theme.isDark
-    ? 'rgba(82, 190, 128, 0.065)'
-    : 'rgba(46, 125, 79, 0.05)';
   const feedDotColor = theme.isDark ? '#52BE80' : '#2E7D4F';
   const feedPillBg = theme.isDark ? 'rgba(255, 255, 255, 0.06)' : '#FFFFFF';
   const feedPillBorder = theme.isDark
@@ -997,15 +1054,7 @@ export function PracticeScreen({
         isFeed && { backgroundColor: feedBgColor },
       ]}
     >
-      {isFeed ? (
-        <View
-          pointerEvents="none"
-          style={[
-            styles.feedHalo,
-            { backgroundColor: feedHaloColor },
-          ]}
-        />
-      ) : null}
+      {isFeed ? <FeedAmbientGlow isDark={theme.isDark} /> : null}
       {/* Native UI-thread horizontal pager: [Stats (0) | Question Reel (1) | Solution (2)] */}
       <ScrollView
         ref={pagerRef}
@@ -1352,14 +1401,6 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
     overflow: 'hidden',
-  },
-  feedHalo: {
-    position: 'absolute',
-    top: -120,
-    right: -90,
-    width: 340,
-    height: 340,
-    borderRadius: 170,
   },
   pagerScroll: {
     flex: 1,
