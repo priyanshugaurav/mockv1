@@ -47,7 +47,6 @@ import {
 } from './src/components/LanguageSwitcher';
 import {
   INITIAL_MATHS_CHAPTERS,
-  MathsCategory,
   MathsChapter,
   TopicsBottomSheet,
 } from './src/components/TopicsBottomSheet';
@@ -378,15 +377,16 @@ function HomeScreen() {
     );
   }, []);
 
-  const handleSetCategory = useCallback((category: MathsCategory) => {
+  const handleSetSelectedSubTopics = useCallback((selectedIds: string[]) => {
+    const allowed = new Set(selectedIds);
     setChapters((prev) =>
-      prev.map((ch) => {
-        const enable = ch.category === category;
-        return {
-          ...ch,
-          subTopics: ch.subTopics.map((s) => ({ ...s, selected: enable })),
-        };
-      })
+      prev.map((ch) => ({
+        ...ch,
+        subTopics: ch.subTopics.map((s) => ({
+          ...s,
+          selected: allowed.has(s.id),
+        })),
+      }))
     );
   }, []);
 
@@ -655,7 +655,7 @@ function HomeScreen() {
         onToggleChapter={handleToggleChapter}
         onToggleSubTopic={handleToggleSubTopic}
         onSetAllTopics={handleSetAllTopics}
-        onSetCategory={handleSetCategory}
+        onSetSelectedSubTopics={handleSetSelectedSubTopics}
         onClose={() => setTopicsSheetOpen(false)}
         theme={theme}
       />
