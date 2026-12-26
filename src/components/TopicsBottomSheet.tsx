@@ -173,6 +173,7 @@ interface ChapterMastery {
   accuracy: number;
   elo: number;
   highYield: boolean;
+  glyph: string;
 }
 
 interface SubTopicMeta {
@@ -181,19 +182,19 @@ interface SubTopicMeta {
   accuracy: number;
 }
 
-// Baseline deterministic mastery & PYQ question telemetry (swap with persisted store when connected)
+// Baseline deterministic mastery, PYQ count & math keycap glyph per chapter
 const CHAPTER_MASTERY: Record<string, ChapterMastery> = {
-  'ch-num': { accuracy: 74, elo: 1490, highYield: false },
-  'ch-pct': { accuracy: 81, elo: 1560, highYield: true },
-  'ch-pl': { accuracy: 69, elo: 1440, highYield: true },
-  'ch-si': { accuracy: 51, elo: 1320, highYield: false },
-  'ch-tw': { accuracy: 77, elo: 1515, highYield: false },
-  'ch-tsd': { accuracy: 48, elo: 1295, highYield: false },
-  'ch-alg': { accuracy: 72, elo: 1475, highYield: true },
-  'ch-geo': { accuracy: 41, elo: 1240, highYield: true },
-  'ch-mens': { accuracy: 54, elo: 1345, highYield: true },
-  'ch-trig': { accuracy: 66, elo: 1425, highYield: true },
-  'ch-misc': { accuracy: 79, elo: 1530, highYield: false },
+  'ch-num': { accuracy: 74, elo: 1490, highYield: false, glyph: '÷' },
+  'ch-pct': { accuracy: 81, elo: 1560, highYield: true, glyph: '%' },
+  'ch-pl': { accuracy: 69, elo: 1440, highYield: true, glyph: '₹' },
+  'ch-si': { accuracy: 51, elo: 1320, highYield: false, glyph: 'Σ' },
+  'ch-tw': { accuracy: 77, elo: 1515, highYield: false, glyph: 't' },
+  'ch-tsd': { accuracy: 48, elo: 1295, highYield: false, glyph: 'v' },
+  'ch-alg': { accuracy: 72, elo: 1475, highYield: true, glyph: 'x' },
+  'ch-geo': { accuracy: 41, elo: 1240, highYield: true, glyph: '∠' },
+  'ch-mens': { accuracy: 54, elo: 1345, highYield: true, glyph: 'π' },
+  'ch-trig': { accuracy: 66, elo: 1425, highYield: true, glyph: 'θ' },
+  'ch-misc': { accuracy: 79, elo: 1530, highYield: false, glyph: 'μ' },
 };
 
 const SUB_TOPIC_META: Record<string, SubTopicMeta> = {
@@ -270,6 +271,22 @@ function getMasteryColor(accuracy: number, theme: ThemePalette): string {
   return theme.isDark ? '#43A06A' : '#2E7D4F';
 }
 
+function getMasterySoftBg(accuracy: number, theme: ThemePalette): string {
+  if (accuracy < WEAK_THRESHOLD) {
+    return theme.isDark
+      ? 'rgba(212, 107, 94, 0.14)'
+      : 'rgba(148, 76, 68, 0.1)';
+  }
+  if (accuracy < 74) {
+    return theme.isDark
+      ? 'rgba(245, 158, 11, 0.12)'
+      : 'rgba(217, 119, 6, 0.1)';
+  }
+  return theme.isDark
+    ? 'rgba(67, 160, 106, 0.12)'
+    : 'rgba(46, 125, 79, 0.09)';
+}
+
 function getPresetSubTopicIds(
   chapters: MathsChapter[],
   preset: PresetKey
@@ -293,6 +310,107 @@ function getPresetSubTopicIds(
     }
   }
   return ids;
+}
+
+interface TactilePresetChipProps {
+  label: string;
+  dotColor?: string;
+  isActive: boolean;
+  theme: ThemePalette;
+  onPress: () => void;
+}
+
+function TactilePresetChip({
+  label,
+  dotColor,
+  isActive,
+  theme,
+  onPress,
+}: TactilePresetChipProps) {
+  const [pressAnim] = useState(() => new Animated.Value(0));
+
+  const ledgeColor = isActive
+    ? theme.isDark
+      ? '#B7AEA0'
+      : '#090807'
+    : theme.isDark
+      ? '#0A090D'
+      : '#CEC5B9';
+
+  const bgColor = isActive
+    ? theme.activePillBg
+    : theme.isDark
+      ? '#1E1D23'
+      : '#FAF7F2';
+
+  const borderColor = isActive
+    ? theme.activePillBg
+    : theme.isDark
+      ? '#302D38'
+      : '#DCD4C9';
+
+  const bevelColor = isActive
+    ? theme.isDark
+      ? '#FFFFFF'
+      : '#3F3A36'
+    : theme.isDark
+      ? '#403D4B'
+      : '#FFFFFF';
+
+  const translateY = pressAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, 2],
+  });
+
+  return (
+    <View style={[styles.presetWell, { backgroundColor: ledgeColor }]}>
+      <Animated.View style={{ transform: [{ translateY }] }}>
+        <Pressable
+          style={[
+            styles.presetChip,
+            {
+              backgroundColor: bgColor,
+              borderColor,
+              borderTopColor: bevelColor,
+            },
+          ]}
+          onPressIn={() => {
+            Animated.timing(pressAnim, {
+              toValue: 1,
+              duration: 45,
+              useNativeDriver: true,
+            }).start();
+          }}
+          onPressOut={() => {
+            Animated.spring(pressAnim, {
+              toValue: 0,
+              damping: 14,
+              stiffness: 360,
+              useNativeDriver: true,
+            }).start();
+          }}
+          onPress={onPress}
+          accessibilityRole="button"
+          accessibilityState={{ selected: isActive }}
+        >
+          {dotColor ? (
+            <View style={[styles.presetDot, { backgroundColor: dotColor }]} />
+          ) : null}
+          <Text
+            style={[
+              styles.presetChipText,
+              {
+                color: isActive ? theme.activePillText : theme.textPrimary,
+              },
+              isActive && styles.presetChipTextActive,
+            ]}
+          >
+            {label}
+          </Text>
+        </Pressable>
+      </Animated.View>
+    </View>
+  );
 }
 
 interface MinimalCheckProps {
@@ -352,11 +470,13 @@ interface TopicsBottomSheetProps {
 }
 
 /**
- * Minimal editorial hairline Topics sheet combining:
- * - 1-tap preset chips (All · Arithmetic · Advance · Weakest · High-Yield)
- * - Section headers with counts + per-section All/Clear toggle
- * - Chapterwise & sub-topic mastery heatmap (accuracy %, 2px bar, Elo, Q count)
- * - Sticky bottom Save CTA disabled safely at 0 selected topics
+ * Tactile minimal Topics drawer (88% height) matching the Game Lobby keycap
+ * personality with disciplined monochrome warmth:
+ * - 1-tap tactile preset chips (All · Arithmetic · Advance · Weakest · High-Yield)
+ * - Section headers with counts + per-section All/Clear
+ * - Embossed math keycap monogram per chapter + 2.5px mastery bar & Elo
+ * - Recessed accordion tray with crisp Q-count & accuracy sub-topic rows
+ * - Tactile 3D sticky bottom Save CTA
  */
 export function TopicsBottomSheet({
   visible,
@@ -370,13 +490,14 @@ export function TopicsBottomSheet({
 }: TopicsBottomSheetProps) {
   const insets = useSafeAreaInsets();
   const { height: screenHeight } = useWindowDimensions();
-  const sheetHeight = Math.round(screenHeight * 0.76);
+  const sheetHeight = Math.round(screenHeight * 0.88);
 
   const [mounted, setMounted] = useState(visible);
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
 
   const [backdropOpacity] = useState(() => new Animated.Value(0));
   const [translateY] = useState(() => new Animated.Value(sheetHeight));
+  const [savePressAnim] = useState(() => new Animated.Value(0));
 
   if (visible && !mounted) {
     setMounted(true);
@@ -510,8 +631,7 @@ export function TopicsBottomSheet({
       onSetAllTopics(true);
       return;
     }
-    const targetIds = getPresetSubTopicIds(chapters, preset);
-    applySelectionIds(targetIds);
+    applySelectionIds(getPresetSubTopicIds(chapters, preset));
   };
 
   const handleToggleSection = (category: MathsCategory, turnOn: boolean) => {
@@ -535,9 +655,20 @@ export function TopicsBottomSheet({
     }));
   };
 
+  const saveTranslateY = savePressAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, 3],
+  });
+
   const hairlineColor = theme.isDark
-    ? 'rgba(255, 255, 255, 0.08)'
-    : 'rgba(30, 27, 24, 0.09)';
+    ? 'rgba(255, 255, 255, 0.075)'
+    : 'rgba(30, 27, 24, 0.085)';
+
+  const trayBg = theme.isDark
+    ? 'rgba(0, 0, 0, 0.28)'
+    : 'rgba(30, 27, 24, 0.045)';
+
+  const saveLedgeColor = theme.isDark ? '#B7AEA0' : '#090807';
 
   if (!mounted) return null;
 
@@ -603,7 +734,7 @@ export function TopicsBottomSheet({
             </View>
           </View>
 
-          {/* Single Slim 1-Tap Preset Chip Row */}
+          {/* Tactile Keycap Preset Pills */}
           <View style={styles.presetRow}>
             <ScrollView
               horizontal
@@ -612,44 +743,28 @@ export function TopicsBottomSheet({
             >
               {PRESETS.map((preset) => {
                 const isActive = activePreset === preset.key;
-                const isWeak = preset.key === 'WEAKEST';
+                const dotColor =
+                  preset.key === 'WEAKEST'
+                    ? isActive
+                      ? theme.isDark
+                        ? '#A8584F'
+                        : '#E58072'
+                      : theme.isDark
+                        ? '#D46B5E'
+                        : '#944C44'
+                    : preset.key === 'HIGH_YIELD'
+                      ? theme.accentWarm
+                      : undefined;
+
                 return (
-                  <TouchableOpacity
+                  <TactilePresetChip
                     key={preset.key}
-                    style={[
-                      styles.presetChip,
-                      {
-                        backgroundColor: isActive
-                          ? theme.activePillBg
-                          : 'transparent',
-                        borderColor: isActive
-                          ? theme.activePillBg
-                          : isWeak
-                            ? theme.isDark
-                              ? 'rgba(212, 107, 94, 0.42)'
-                              : 'rgba(148, 76, 68, 0.34)'
-                            : theme.border,
-                      },
-                    ]}
+                    label={preset.label}
+                    dotColor={dotColor}
+                    isActive={isActive}
+                    theme={theme}
                     onPress={() => handlePressPreset(preset.key)}
-                    activeOpacity={0.72}
-                  >
-                    <Text
-                      style={[
-                        styles.presetChipText,
-                        {
-                          color: isActive
-                            ? theme.activePillText
-                            : isWeak
-                              ? theme.accentCrimson
-                              : theme.textSecondary,
-                        },
-                        isActive && styles.presetChipTextActive,
-                      ]}
-                    >
-                      {preset.label}
-                    </Text>
-                  </TouchableOpacity>
+                  />
                 );
               })}
             </ScrollView>
@@ -657,7 +772,7 @@ export function TopicsBottomSheet({
 
           <View style={[styles.divider, { backgroundColor: hairlineColor }]} />
 
-          {/* Minimal Hairline Chapter List with Mastery Heatmap */}
+          {/* Clean Chapter List with Math Keycaps + Recessed Sub-Topic Tray */}
           <ScrollView
             style={styles.scrollList}
             contentContainerStyle={styles.scrollContent}
@@ -728,8 +843,31 @@ export function TopicsBottomSheet({
                       accuracy: 65,
                       elo: 1400,
                       highYield: false,
+                      glyph: '•',
                     };
                     const masteryColor = getMasteryColor(mastery.accuracy, theme);
+
+                    const keycapBg =
+                      activeCount > 0
+                        ? theme.isDark
+                          ? '#232129'
+                          : '#FAF7F2'
+                        : theme.isDark
+                          ? '#151419'
+                          : '#EFECE6';
+                    const keycapLedge = theme.isDark ? '#0B0A0E' : '#CFC6B9';
+                    const keycapBorder =
+                      activeCount > 0
+                        ? theme.isDark
+                          ? '#35323E'
+                          : '#DAD2C6'
+                        : theme.border;
+                    const keycapBevel =
+                      activeCount > 0
+                        ? theme.isDark
+                          ? '#454150'
+                          : '#FFFFFF'
+                        : theme.border;
 
                     return (
                       <View
@@ -743,19 +881,39 @@ export function TopicsBottomSheet({
                           <TouchableOpacity
                             style={styles.chapterLeft}
                             onPress={() => toggleExpand(chapter.id)}
-                            activeOpacity={0.65}
+                            activeOpacity={0.68}
                           >
+                            {/* Tactile Mini Math-Symbol Keycap Monogram */}
                             <View
                               style={[
-                                styles.chevronWrap,
-                                isExpanded && styles.chevronExpanded,
+                                styles.glyphWell,
+                                { backgroundColor: keycapLedge },
                               ]}
                             >
-                              <ChevronDownIcon
-                                size={13}
-                                color={theme.textMuted}
-                                strokeWidth={2.1}
-                              />
+                              <View
+                                style={[
+                                  styles.glyphCap,
+                                  {
+                                    backgroundColor: keycapBg,
+                                    borderColor: keycapBorder,
+                                    borderTopColor: keycapBevel,
+                                  },
+                                ]}
+                              >
+                                <Text
+                                  style={[
+                                    styles.glyphText,
+                                    {
+                                      color:
+                                        activeCount > 0
+                                          ? theme.textPrimary
+                                          : theme.textMuted,
+                                    },
+                                  ]}
+                                >
+                                  {mastery.glyph}
+                                </Text>
+                              </View>
                             </View>
 
                             <View style={styles.chapterTextStack}>
@@ -774,7 +932,6 @@ export function TopicsBottomSheet({
                                 {chapter.name}
                               </Text>
 
-                              {/* Quiet 2px Mastery Bar + Accuracy % + Chapter Elo */}
                               <View style={styles.masteryRow}>
                                 <View
                                   style={[
@@ -810,50 +967,95 @@ export function TopicsBottomSheet({
                             </View>
                           </TouchableOpacity>
 
-                          <TouchableOpacity
-                            style={styles.chapterRightToggle}
-                            onPress={() => onToggleChapter(chapter.id)}
-                            activeOpacity={0.7}
-                            hitSlop={10}
-                          >
-                            <Text
-                              style={[
-                                styles.fractionText,
-                                { color: theme.textMuted },
-                              ]}
+                          <View style={styles.chapterRightGroup}>
+                            <TouchableOpacity
+                              style={styles.expandBtn}
+                              onPress={() => toggleExpand(chapter.id)}
+                              activeOpacity={0.65}
+                              hitSlop={8}
+                              accessibilityLabel={`Toggle sub-topics for ${chapter.name}`}
                             >
-                              {activeCount}/{totalCount}
-                            </Text>
-                            <MinimalCheck
-                              checked={allOn}
-                              partial={someOn}
-                              size={20}
-                              theme={theme}
-                            />
-                          </TouchableOpacity>
+                              <Text
+                                style={[
+                                  styles.fractionText,
+                                  { color: theme.textMuted },
+                                ]}
+                              >
+                                {activeCount}/{totalCount}
+                              </Text>
+                              <View
+                                style={[
+                                  styles.chevronWrap,
+                                  isExpanded && styles.chevronExpanded,
+                                ]}
+                              >
+                                <ChevronDownIcon
+                                  size={12}
+                                  color={
+                                    isExpanded
+                                      ? theme.textPrimary
+                                      : theme.textMuted
+                                  }
+                                  strokeWidth={2.2}
+                                />
+                              </View>
+                            </TouchableOpacity>
+
+                            <TouchableOpacity
+                              onPress={() => onToggleChapter(chapter.id)}
+                              activeOpacity={0.7}
+                              hitSlop={10}
+                              accessibilityRole="checkbox"
+                              accessibilityState={{
+                                checked: allOn ? true : someOn ? 'mixed' : false,
+                              }}
+                            >
+                              <MinimalCheck
+                                checked={allOn}
+                                partial={someOn}
+                                size={20}
+                                theme={theme}
+                              />
+                            </TouchableOpacity>
+                          </View>
                         </View>
 
+                        {/* Recessed Tactile Sub-Topic Accordion Tray */}
                         {isExpanded ? (
                           <View
                             style={[
-                              styles.subTopicsContainer,
-                              { borderLeftColor: hairlineColor },
+                              styles.subTray,
+                              {
+                                backgroundColor: trayBg,
+                                borderColor: hairlineColor,
+                              },
                             ]}
                           >
-                            {chapter.subTopics.map((sub) => {
+                            {chapter.subTopics.map((sub, subIdx) => {
                               const meta = SUB_TOPIC_META[sub.id];
                               const subColor = meta
                                 ? getMasteryColor(meta.accuracy, theme)
                                 : theme.textMuted;
+                              const subSoftBg = meta
+                                ? getMasterySoftBg(meta.accuracy, theme)
+                                : 'transparent';
+                              const isLast =
+                                subIdx === chapter.subTopics.length - 1;
 
                               return (
                                 <TouchableOpacity
                                   key={sub.id}
-                                  style={styles.subTopicRow}
+                                  style={[
+                                    styles.subTopicRow,
+                                    !isLast && {
+                                      borderBottomWidth: StyleSheet.hairlineWidth,
+                                      borderBottomColor: hairlineColor,
+                                    },
+                                  ]}
                                   onPress={() =>
                                     onToggleSubTopic(chapter.id, sub.id)
                                   }
-                                  activeOpacity={0.65}
+                                  activeOpacity={0.68}
                                 >
                                   <View style={styles.subTopicLeft}>
                                     <Text
@@ -861,13 +1063,14 @@ export function TopicsBottomSheet({
                                         styles.subTopicName,
                                         {
                                           color: sub.selected
-                                            ? theme.textSecondary
+                                            ? theme.textPrimary
                                             : theme.textMuted,
                                         },
                                       ]}
                                     >
                                       {sub.name}
                                     </Text>
+
                                     {meta ? (
                                       <Text
                                         style={[
@@ -875,26 +1078,36 @@ export function TopicsBottomSheet({
                                           { color: theme.textMuted },
                                         ]}
                                       >
-                                        {meta.questions} Qs ·{' '}
-                                        <Text
-                                          style={{
-                                            color:
-                                              meta.accuracy < WEAK_THRESHOLD
-                                                ? subColor
-                                                : theme.textMuted,
-                                          }}
-                                        >
-                                          {meta.accuracy}% · {meta.elo} Elo
-                                        </Text>
+                                        {meta.questions} Qs · {meta.elo} Elo
                                       </Text>
                                     ) : null}
                                   </View>
 
-                                  <MinimalCheck
-                                    checked={sub.selected}
-                                    size={17}
-                                    theme={theme}
-                                  />
+                                  <View style={styles.subRightGroup}>
+                                    {meta ? (
+                                      <View
+                                        style={[
+                                          styles.accPill,
+                                          { backgroundColor: subSoftBg },
+                                        ]}
+                                      >
+                                        <Text
+                                          style={[
+                                            styles.accPillText,
+                                            { color: subColor },
+                                          ]}
+                                        >
+                                          {meta.accuracy}%
+                                        </Text>
+                                      </View>
+                                    ) : null}
+
+                                    <MinimalCheck
+                                      checked={sub.selected}
+                                      size={17}
+                                      theme={theme}
+                                    />
+                                  </View>
                                 </TouchableOpacity>
                               );
                             })}
@@ -908,7 +1121,7 @@ export function TopicsBottomSheet({
             })}
           </ScrollView>
 
-          {/* Sticky Bottom Save CTA */}
+          {/* Sticky Bottom Tactile 3D Save CTA */}
           <View
             style={[
               styles.footerBar,
@@ -919,46 +1132,74 @@ export function TopicsBottomSheet({
               },
             ]}
           >
-            <TouchableOpacity
-              disabled={selectedSubTopics === 0}
-              onPress={animateClose}
-              activeOpacity={0.82}
-              style={[
-                styles.saveCta,
-                selectedSubTopics > 0
-                  ? { backgroundColor: theme.activePillBg }
-                  : {
-                      backgroundColor: theme.surface,
-                      borderColor: theme.border,
-                      borderWidth: 1,
-                    },
-              ]}
-              accessibilityRole="button"
-              accessibilityState={{ disabled: selectedSubTopics === 0 }}
-            >
-              <Text
+            {selectedSubTopics > 0 ? (
+              <View
+                style={[styles.saveWell, { backgroundColor: saveLedgeColor }]}
+              >
+                <Animated.View
+                  style={{ transform: [{ translateY: saveTranslateY }] }}
+                >
+                  <Pressable
+                    style={[
+                      styles.saveCta,
+                      {
+                        backgroundColor: theme.activePillBg,
+                        borderColor: theme.activePillBg,
+                        borderTopColor: theme.isDark ? '#FFFFFF' : '#3B3632',
+                      },
+                    ]}
+                    onPressIn={() => {
+                      Animated.timing(savePressAnim, {
+                        toValue: 1,
+                        duration: 50,
+                        easing: Easing.out(Easing.quad),
+                        useNativeDriver: true,
+                      }).start();
+                    }}
+                    onPressOut={() => {
+                      Animated.spring(savePressAnim, {
+                        toValue: 0,
+                        damping: 14,
+                        stiffness: 360,
+                        useNativeDriver: true,
+                      }).start();
+                    }}
+                    onPress={animateClose}
+                    accessibilityRole="button"
+                  >
+                    <Text
+                      style={[
+                        styles.saveCtaText,
+                        { color: theme.activePillText },
+                      ]}
+                    >
+                      Save · {selectedSubTopics} Topics
+                    </Text>
+                    <ArrowRightIcon
+                      size={15}
+                      color={theme.activePillText}
+                      strokeWidth={2.5}
+                    />
+                  </Pressable>
+                </Animated.View>
+              </View>
+            ) : (
+              <View
                 style={[
-                  styles.saveCtaText,
+                  styles.saveCtaDisabled,
                   {
-                    color:
-                      selectedSubTopics > 0
-                        ? theme.activePillText
-                        : theme.textMuted,
+                    backgroundColor: theme.surface,
+                    borderColor: theme.border,
                   },
                 ]}
               >
-                {selectedSubTopics > 0
-                  ? `Save · ${selectedSubTopics} Topics`
-                  : 'Pick at least 1 topic'}
-              </Text>
-              {selectedSubTopics > 0 ? (
-                <ArrowRightIcon
-                  size={15}
-                  color={theme.activePillText}
-                  strokeWidth={2.4}
-                />
-              ) : null}
-            </TouchableOpacity>
+                <Text
+                  style={[styles.saveCtaText, { color: theme.textMuted }]}
+                >
+                  Pick at least 1 topic
+                </Text>
+              </View>
+            )}
           </View>
         </Animated.View>
       </View>
@@ -985,8 +1226,8 @@ const styles = StyleSheet.create({
   },
   dragArea: {
     paddingTop: 10,
-    paddingBottom: 11,
-    paddingHorizontal: 24,
+    paddingBottom: 12,
+    paddingHorizontal: 22,
     alignItems: 'center',
   },
   handlePill: {
@@ -1008,7 +1249,7 @@ const styles = StyleSheet.create({
   },
   sheetTitle: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 22,
+    fontSize: 23,
     letterSpacing: -0.5,
   },
   sheetCount: {
@@ -1021,21 +1262,34 @@ const styles = StyleSheet.create({
     fontSize: 13.5,
   },
   presetRow: {
-    paddingBottom: 12,
+    paddingBottom: 13,
   },
   presetScrollContent: {
-    paddingHorizontal: 24,
-    gap: 7,
+    paddingHorizontal: 22,
+    gap: 8,
+  },
+  presetWell: {
+    borderRadius: 13,
+    paddingBottom: 2.5,
   },
   presetChip: {
-    borderRadius: 999,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    borderRadius: 12,
     borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 5.5,
+    borderTopWidth: 1.25,
+    paddingHorizontal: 13,
+    paddingVertical: 7,
+  },
+  presetDot: {
+    width: 5.5,
+    height: 5.5,
+    borderRadius: 3,
   },
   presetChipText: {
     fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontSize: 12,
+    fontSize: 12.5,
     lineHeight: 15,
   },
   presetChipTextActive: {
@@ -1048,9 +1302,9 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingHorizontal: 24,
+    paddingHorizontal: 22,
     paddingTop: 12,
-    paddingBottom: 20,
+    paddingBottom: 22,
   },
   sectionHeaderRow: {
     flexDirection: 'row',
@@ -1079,21 +1333,33 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 13.5,
-    gap: 12,
+    paddingVertical: 13,
+    gap: 10,
   },
   chapterLeft: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 12,
   },
-  chevronWrap: {
-    transform: [{ rotate: '-90deg' }],
-    paddingTop: 1,
+  glyphWell: {
+    width: 34,
+    height: 36,
+    borderRadius: 11,
+    paddingBottom: 2.5,
   },
-  chevronExpanded: {
-    transform: [{ rotate: '0deg' }],
+  glyphCap: {
+    flex: 1,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderTopWidth: 1.25,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  glyphText: {
+    fontFamily: 'STIXTwoText_700Bold',
+    fontSize: 16,
+    lineHeight: 19,
   },
   chapterTextStack: {
     flex: 1,
@@ -1101,7 +1367,7 @@ const styles = StyleSheet.create({
   },
   chapterName: {
     fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontSize: 15,
+    fontSize: 14.5,
     letterSpacing: -0.2,
   },
   masteryRow: {
@@ -1110,7 +1376,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   masteryTrack: {
-    width: 60,
+    width: 58,
     height: 2.5,
     borderRadius: 1.25,
     overflow: 'hidden',
@@ -1124,41 +1390,70 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontVariant: ['tabular-nums'],
   },
-  chapterRightToggle: {
+  chapterRightGroup: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 9,
+    gap: 10,
+  },
+  expandBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingVertical: 4,
   },
   fractionText: {
     fontFamily: 'PlusJakartaSans_500Medium',
     fontSize: 12,
     fontVariant: ['tabular-nums'],
   },
-  subTopicsContainer: {
-    marginLeft: 6,
-    paddingLeft: 18,
-    marginBottom: 10,
-    borderLeftWidth: 1,
+  chevronWrap: {
+    transform: [{ rotate: '0deg' }],
+  },
+  chevronExpanded: {
+    transform: [{ rotate: '180deg' }],
+  },
+  subTray: {
+    borderRadius: 15,
+    borderWidth: 1,
+    paddingHorizontal: 13,
+    marginBottom: 12,
+    overflow: 'hidden',
   },
   subTopicRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 8.5,
-    gap: 12,
+    paddingVertical: 11,
+    gap: 10,
   },
   subTopicLeft: {
     flex: 1,
     gap: 2,
   },
   subTopicName: {
-    fontFamily: 'PlusJakartaSans_500Medium',
-    fontSize: 13.5,
-    lineHeight: 18,
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontSize: 13,
+    lineHeight: 17,
   },
   subTopicMeta: {
     fontFamily: 'PlusJakartaSans_500Medium',
     fontSize: 11,
+    fontVariant: ['tabular-nums'],
+  },
+  subRightGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 9,
+  },
+  accPill: {
+    paddingHorizontal: 6.5,
+    paddingVertical: 2.5,
+    borderRadius: 6,
+  },
+  accPillText: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 10.5,
+    lineHeight: 13,
     fontVariant: ['tabular-nums'],
   },
   checkCircle: {
@@ -1172,18 +1467,33 @@ const styles = StyleSheet.create({
     borderRadius: 1,
   },
   footerBar: {
-    paddingHorizontal: 24,
+    paddingHorizontal: 22,
     paddingTop: 12,
     borderTopWidth: 1,
+  },
+  saveWell: {
+    width: '100%',
+    borderRadius: 999,
+    paddingBottom: 3.5,
   },
   saveCta: {
     width: '100%',
     height: 48,
     borderRadius: 999,
+    borderWidth: 1,
+    borderTopWidth: 1.5,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 7,
+  },
+  saveCtaDisabled: {
+    width: '100%',
+    height: 48,
+    borderRadius: 999,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   saveCtaText: {
     fontFamily: 'PlusJakartaSans_700Bold',
