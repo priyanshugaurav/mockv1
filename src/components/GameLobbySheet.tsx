@@ -1,0 +1,353 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  Animated,
+  Easing,
+  Modal,
+  PanResponder,
+  Pressable,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  useWindowDimensions,
+  View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AtmosphericBackground } from './AtmosphericBackground';
+import { CloseIcon } from './icons/NavIcons';
+import { ModeLaunchGrid, PracticeModeCardMeta } from './ModeLaunchGrid';
+import { ThemePalette } from '../theme/colors';
+
+interface GameLobbySheetProps {
+  visible: boolean;
+  theme: ThemePalette;
+  topicCount: number;
+  language: string;
+  onSelectMode: (mode: PracticeModeCardMeta) => void;
+  onClose: () => void;
+}
+
+/**
+ * Tactile bottom-sheet Arena Lobby opened from the single Home Play capsule.
+ * Slides up smoothly with staggered 3D keycap card choreography and supports
+ * swipe-down-to-dismiss plus instant single-tap game launch.
+ */
+export function GameLobbySheet({
+  visible,
+  theme,
+  topicCount,
+  language,
+  onSelectMode,
+  onClose,
+}: GameLobbySheetProps) {
+  const insets = useSafeAreaInsets();
+  const { height: screenHeight } = useWindowDimensions();
+  const hiddenOffset = Math.max(460, Math.round(screenHeight * 0.62));
+  const isCompact = screenHeight < 740;
+
+  const [mounted, setMounted] = useState(visible);
+  const [backdropOpacity] = useState(() => new Animated.Value(0));
+  const [translateY] = useState(() => new Animated.Value(hiddenOffset));
+  const [cardAnims] = useState(() => [
+    new Animated.Value(0),
+    new Animated.Value(0),
+    new Animated.Value(0),
+    new Animated.Value(0),
+  ]);
+
+  if (visible && !mounted) {
+    setMounted(true);
+  }
+
+  const animateClose = useCallback(() => {
+    Animated.parallel([
+      Animated.timing(backdropOpacity, {
+        toValue: 0,
+        duration: 180,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(translateY, {
+        toValue: hiddenOffset,
+        duration: 210,
+        easing: Easing.in(Easing.cubic),
+        useNativeDriver: true,
+      }),
+    ]).start(({ finished }) => {
+      if (finished) {
+        setMounted(false);
+        onClose();
+      }
+    });
+  }, [backdropOpacity, hiddenOffset, onClose, translateY]);
+
+  useEffect(() => {
+    if (visible) {
+      translateY.setValue(hiddenOffset);
+      backdropOpacity.setValue(0);
+      cardAnims.forEach((a) => a.setValue(0));
+
+      Animated.parallel([
+        Animated.timing(backdropOpacity, {
+          toValue: 1,
+          duration: 220,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true,
+        }),
+        Animated.spring(translateY, {
+          toValue: 0,
+          damping: 22,
+          stiffness: 250,
+          useNativeDriver: true,
+        }),
+        Animated.sequence([
+          Animated.delay(55),
+          Animated.stagger(
+            48,
+            cardAnims.map((anim) =>
+              Animated.spring(anim, {
+                toValue: 1,
+                damping: 16,
+                stiffness: 240,
+                useNativeDriver: true,
+              })
+            )
+          ),
+        ]),
+      ]).start();
+    } else if (mounted) {
+      Animated.parallel([
+        Animated.timing(backdropOpacity, {
+          toValue: 0,
+          duration: 180,
+          useNativeDriver: true,
+        }),
+        Animated.timing(translateY, {
+          toValue: hiddenOffset,
+          duration: 200,
+          useNativeDriver: true,
+        }),
+      ]).start(() => setMounted(false));
+    }
+  }, [backdropOpacity, cardAnims, hiddenOffset, mounted, translateY, visible]);
+
+  const handlePanResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => true,
+        onMoveShouldSetPanResponder: (_, gs) => gs.dy > 5,
+        onPanResponderMove: (_, gs) => {
+          if (gs.dy > 0) {
+            translateY.setValue(gs.dy);
+          }
+        },
+        onPanResponderRelease: (_, gs) => {
+          if (gs.dy > 75 || gs.vy > 0.55) {
+            animateClose();
+          } else {
+            Animated.spring(translateY, {
+              toValue: 0,
+              damping: 20,
+              stiffness: 250,
+              useNativeDriver: true,
+            }).start();
+          }
+        },
+      }),
+    [animateClose, translateY]
+  );
+
+  const handlePickMode = useCallback(
+    (mode: PracticeModeCardMeta) => {
+      // Unmount Modal immediately so the PracticeSplash handoff renders unobstructed above Home
+      setMounted(false);
+      onClose();
+      onSelectMode(mode);
+    },
+    [onClose, onSelectMode]
+  );
+
+  if (!mounted) return null;
+
+  const hairline = theme.isDark
+    ? 'rgba(255, 255, 255, 0.08)'
+    : 'rgba(30, 27, 24, 0.08)';
+
+  return (
+    <Modal
+      transparent
+      visible={mounted}
+      animationType="none"
+      statusBarTranslucent
+      onRequestClose={animateClose}
+    >
+      <View style={styles.modalRoot}>
+        <Animated.View
+          style={[
+            StyleSheet.absoluteFill,
+            {
+              backgroundColor: theme.isDark
+                ? 'rgba(0, 0, 0, 0.62)'
+                : 'rgba(20, 18, 15, 0.36)',
+              opacity: backdropOpacity,
+            },
+          ]}
+        >
+          <Pressable style={StyleSheet.absoluteFill} onPress={animateClose} />
+        </Animated.View>
+
+        <Animated.View
+          style={[
+            styles.sheet,
+            {
+              backgroundColor: theme.bgEdge,
+              borderColor: theme.border,
+              paddingBottom: Math.max(insets.bottom, 18) + 8,
+              transform: [{ translateY }],
+            },
+          ]}
+        >
+          <AtmosphericBackground theme={theme} />
+
+          {/* Swipeable Handle + Minimal Lobby Header */}
+          <View {...handlePanResponder.panHandlers} style={styles.dragArea}>
+            <View
+              style={[styles.handlePill, { backgroundColor: theme.border }]}
+            />
+
+            <View style={styles.headerRow}>
+              <View style={styles.titleBlock}>
+                <Text
+                  style={[styles.eyebrow, { color: theme.accentCrimson }]}
+                >
+                  ARENA LOBBY
+                </Text>
+                <Text
+                  style={[styles.title, { color: theme.textPrimary }]}
+                >
+                  Pick a Mode
+                </Text>
+                <Text
+                  style={[styles.metaSub, { color: theme.textSecondary }]}
+                >
+                  {`${topicCount} Topics active · ${language}`}
+                </Text>
+              </View>
+
+              <TouchableOpacity
+                style={[
+                  styles.closeCircle,
+                  {
+                    backgroundColor: theme.surface,
+                    borderColor: theme.border,
+                  },
+                ]}
+                onPress={animateClose}
+                activeOpacity={0.7}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel="Close game lobby"
+              >
+                <CloseIcon size={14} color={theme.textPrimary} strokeWidth={2.2} />
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          <View style={[styles.divider, { backgroundColor: hairline }]} />
+
+          {/* Staggered Tactile 2x2 Keycap Game Modes */}
+          <View style={styles.gridHost}>
+            <ModeLaunchGrid
+              onSelectMode={handlePickMode}
+              theme={theme}
+              cardMinHeight={isCompact ? 126 : 148}
+              compact={isCompact}
+              showEyebrow={false}
+              entranceAnims={cardAnims}
+            />
+
+            <Text style={[styles.footerHint, { color: theme.textMuted }]}>
+              Each mode tracks its own pace & accuracy
+            </Text>
+          </View>
+        </Animated.View>
+      </View>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  modalRoot: {
+    flex: 1,
+    justifyContent: 'flex-end',
+  },
+  sheet: {
+    width: '100%',
+    borderTopLeftRadius: 30,
+    borderTopRightRadius: 30,
+    borderTopWidth: 1,
+    borderLeftWidth: 1,
+    borderRightWidth: 1,
+    overflow: 'hidden',
+  },
+  dragArea: {
+    paddingTop: 10,
+    paddingHorizontal: 22,
+    paddingBottom: 14,
+  },
+  handlePill: {
+    width: 38,
+    height: 4,
+    borderRadius: 2,
+    alignSelf: 'center',
+    marginBottom: 16,
+  },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  titleBlock: {
+    gap: 2,
+  },
+  eyebrow: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 10.5,
+    letterSpacing: 1.5,
+  },
+  title: {
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontSize: 25,
+    letterSpacing: -0.6,
+    lineHeight: 30,
+  },
+  metaSub: {
+    fontFamily: 'PlusJakartaSans_500Medium',
+    fontSize: 12.5,
+    marginTop: 2,
+  },
+  closeCircle: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 2,
+  },
+  divider: {
+    height: 1,
+    marginHorizontal: 22,
+  },
+  gridHost: {
+    paddingHorizontal: 18,
+    paddingTop: 18,
+    alignItems: 'center',
+    gap: 16,
+  },
+  footerHint: {
+    fontFamily: 'PlusJakartaSans_500Medium',
+    fontSize: 11.5,
+    letterSpacing: 0.2,
+  },
+});
