@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
   Easing,
@@ -30,6 +30,22 @@ if (
 ) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
 }
+
+const ACCORDION_LAYOUT_CONFIG = {
+  duration: 210,
+  create: {
+    type: LayoutAnimation.Types.easeInEaseOut,
+    property: LayoutAnimation.Properties.opacity,
+  },
+  update: {
+    type: LayoutAnimation.Types.spring,
+    springDamping: 0.85,
+  },
+  delete: {
+    type: LayoutAnimation.Types.easeInEaseOut,
+    property: LayoutAnimation.Properties.opacity,
+  },
+};
 
 export type MathsCategory = 'ARITHMETIC' | 'ADVANCE' | 'MISC';
 
@@ -328,6 +344,28 @@ function TactilePresetChip({
   onPress,
 }: TactilePresetChipProps) {
   const [pressAnim] = useState(() => new Animated.Value(0));
+  const [selectScale] = useState(() => new Animated.Value(1));
+  const prevActiveRef = useRef(isActive);
+
+  useEffect(() => {
+    if (isActive && !prevActiveRef.current) {
+      Animated.sequence([
+        Animated.timing(selectScale, {
+          toValue: 1.07,
+          duration: 85,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true,
+        }),
+        Animated.spring(selectScale, {
+          toValue: 1,
+          damping: 13,
+          stiffness: 320,
+          useNativeDriver: true,
+        }),
+      ]).start();
+    }
+    prevActiveRef.current = isActive;
+  }, [isActive, selectScale]);
 
   const ledgeColor = isActive
     ? theme.isDark
@@ -363,53 +401,55 @@ function TactilePresetChip({
   });
 
   return (
-    <View style={[styles.presetWell, { backgroundColor: ledgeColor }]}>
-      <Animated.View style={{ transform: [{ translateY }] }}>
-        <Pressable
-          style={[
-            styles.presetChip,
-            {
-              backgroundColor: bgColor,
-              borderColor,
-              borderTopColor: bevelColor,
-            },
-          ]}
-          onPressIn={() => {
-            Animated.timing(pressAnim, {
-              toValue: 1,
-              duration: 45,
-              useNativeDriver: true,
-            }).start();
-          }}
-          onPressOut={() => {
-            Animated.spring(pressAnim, {
-              toValue: 0,
-              damping: 14,
-              stiffness: 360,
-              useNativeDriver: true,
-            }).start();
-          }}
-          onPress={onPress}
-          accessibilityRole="button"
-          accessibilityState={{ selected: isActive }}
-        >
-          {dotColor ? (
-            <View style={[styles.presetDot, { backgroundColor: dotColor }]} />
-          ) : null}
-          <Text
+    <Animated.View style={{ transform: [{ scale: selectScale }] }}>
+      <View style={[styles.presetWell, { backgroundColor: ledgeColor }]}>
+        <Animated.View style={{ transform: [{ translateY }] }}>
+          <Pressable
             style={[
-              styles.presetChipText,
+              styles.presetChip,
               {
-                color: isActive ? theme.activePillText : theme.textPrimary,
+                backgroundColor: bgColor,
+                borderColor,
+                borderTopColor: bevelColor,
               },
-              isActive && styles.presetChipTextActive,
             ]}
+            onPressIn={() => {
+              Animated.timing(pressAnim, {
+                toValue: 1,
+                duration: 45,
+                useNativeDriver: true,
+              }).start();
+            }}
+            onPressOut={() => {
+              Animated.spring(pressAnim, {
+                toValue: 0,
+                damping: 14,
+                stiffness: 360,
+                useNativeDriver: true,
+              }).start();
+            }}
+            onPress={onPress}
+            accessibilityRole="button"
+            accessibilityState={{ selected: isActive }}
           >
-            {label}
-          </Text>
-        </Pressable>
-      </Animated.View>
-    </View>
+            {dotColor ? (
+              <View style={[styles.presetDot, { backgroundColor: dotColor }]} />
+            ) : null}
+            <Text
+              style={[
+                styles.presetChipText,
+                {
+                  color: isActive ? theme.activePillText : theme.textPrimary,
+                },
+                isActive && styles.presetChipTextActive,
+              ]}
+            >
+              {label}
+            </Text>
+          </Pressable>
+        </Animated.View>
+      </View>
+    </Animated.View>
   );
 }
 
@@ -426,8 +466,56 @@ function MinimalCheck({
   size = 20,
   theme,
 }: MinimalCheckProps) {
+  const [popScale] = useState(() => new Animated.Value(1));
+  const [checkOpacity] = useState(() => new Animated.Value(checked ? 1 : 0));
+  const prevCheckedRef = useRef(checked);
+
+  useEffect(() => {
+    if (prevCheckedRef.current === checked) return;
+    prevCheckedRef.current = checked;
+
+    if (checked) {
+      popScale.setValue(0.76);
+      Animated.parallel([
+        Animated.spring(popScale, {
+          toValue: 1,
+          damping: 10,
+          stiffness: 360,
+          useNativeDriver: true,
+        }),
+        Animated.timing(checkOpacity, {
+          toValue: 1,
+          duration: 140,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true,
+        }),
+      ]).start();
+    } else {
+      Animated.parallel([
+        Animated.sequence([
+          Animated.timing(popScale, {
+            toValue: 0.84,
+            duration: 65,
+            useNativeDriver: true,
+          }),
+          Animated.spring(popScale, {
+            toValue: 1,
+            damping: 14,
+            stiffness: 320,
+            useNativeDriver: true,
+          }),
+        ]),
+        Animated.timing(checkOpacity, {
+          toValue: 0,
+          duration: 100,
+          useNativeDriver: true,
+        }),
+      ]).start();
+    }
+  }, [checked, checkOpacity, popScale]);
+
   return (
-    <View
+    <Animated.View
       style={[
         styles.checkCircle,
         {
@@ -440,23 +528,413 @@ function MinimalCheck({
               ? theme.accentWarm
               : theme.border,
           backgroundColor: checked ? theme.activePillBg : 'transparent',
+          transform: [{ scale: popScale }],
         },
       ]}
     >
-      {checked ? (
+      <Animated.View style={{ opacity: checkOpacity }}>
         <CheckIcon
           size={Math.round(size * 0.56)}
           color={theme.activePillText}
           strokeWidth={2.8}
         />
-      ) : partial ? (
+      </Animated.View>
+
+      {!checked && partial ? (
         <View
-          style={[styles.partialDash, { backgroundColor: theme.accentWarm }]}
+          style={[
+            styles.partialDash,
+            styles.partialDashAbs,
+            { backgroundColor: theme.accentWarm },
+          ]}
+        />
+      ) : null}
+    </Animated.View>
+  );
+}
+
+interface AnimatedSubTrayProps {
+  chapter: MathsChapter;
+  theme: ThemePalette;
+  hairlineColor: string;
+  trayBg: string;
+  onToggleSubTopic: (chapterId: string, subTopicId: string) => void;
+}
+
+function AnimatedSubTray({
+  chapter,
+  theme,
+  hairlineColor,
+  trayBg,
+  onToggleSubTopic,
+}: AnimatedSubTrayProps) {
+  const [trayEnter] = useState(() => new Animated.Value(0));
+  const [rowAnims] = useState(() =>
+    chapter.subTopics.map(() => new Animated.Value(0))
+  );
+
+  useEffect(() => {
+    Animated.parallel([
+      Animated.spring(trayEnter, {
+        toValue: 1,
+        damping: 20,
+        stiffness: 280,
+        useNativeDriver: true,
+      }),
+      Animated.stagger(
+        28,
+        rowAnims.map((anim) =>
+          Animated.timing(anim, {
+            toValue: 1,
+            duration: 180,
+            easing: Easing.out(Easing.cubic),
+            useNativeDriver: true,
+          })
+        )
+      ),
+    ]).start();
+  }, [rowAnims, trayEnter]);
+
+  const trayTranslateY = trayEnter.interpolate({
+    inputRange: [0, 1],
+    outputRange: [-8, 0],
+  });
+
+  return (
+    <Animated.View
+      style={[
+        styles.subTray,
+        {
+          backgroundColor: trayBg,
+          borderColor: hairlineColor,
+          opacity: trayEnter,
+          transform: [{ translateY: trayTranslateY }],
+        },
+      ]}
+    >
+      {chapter.subTopics.map((sub, subIdx) => {
+        const meta = SUB_TOPIC_META[sub.id];
+        const subColor = meta
+          ? getMasteryColor(meta.accuracy, theme)
+          : theme.textMuted;
+        const subSoftBg = meta
+          ? getMasterySoftBg(meta.accuracy, theme)
+          : 'transparent';
+        const isLast = subIdx === chapter.subTopics.length - 1;
+        const rowAnim = rowAnims[subIdx];
+
+        const rowStyle = rowAnim
+          ? {
+              opacity: rowAnim,
+              transform: [
+                {
+                  translateX: rowAnim.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [-6, 0],
+                  }),
+                },
+              ],
+            }
+          : undefined;
+
+        return (
+          <Animated.View key={sub.id} style={rowStyle}>
+            <TouchableOpacity
+              style={[
+                styles.subTopicRow,
+                !isLast && {
+                  borderBottomWidth: StyleSheet.hairlineWidth,
+                  borderBottomColor: hairlineColor,
+                },
+              ]}
+              onPress={() => onToggleSubTopic(chapter.id, sub.id)}
+              activeOpacity={0.68}
+            >
+              <View style={styles.subTopicLeft}>
+                <Text
+                  style={[
+                    styles.subTopicName,
+                    {
+                      color: sub.selected
+                        ? theme.textPrimary
+                        : theme.textMuted,
+                    },
+                  ]}
+                >
+                  {sub.name}
+                </Text>
+
+                {meta ? (
+                  <Text
+                    style={[styles.subTopicMeta, { color: theme.textMuted }]}
+                  >
+                    {meta.questions} Qs · {meta.elo} Elo
+                  </Text>
+                ) : null}
+              </View>
+
+              <View style={styles.subRightGroup}>
+                {meta ? (
+                  <View style={[styles.accPill, { backgroundColor: subSoftBg }]}>
+                    <Text style={[styles.accPillText, { color: subColor }]}>
+                      {meta.accuracy}%
+                    </Text>
+                  </View>
+                ) : null}
+
+                <MinimalCheck checked={sub.selected} size={17} theme={theme} />
+              </View>
+            </TouchableOpacity>
+          </Animated.View>
+        );
+      })}
+    </Animated.View>
+  );
+}
+
+interface ChapterAccordionItemProps {
+  chapter: MathsChapter;
+  isExpanded: boolean;
+  theme: ThemePalette;
+  hairlineColor: string;
+  trayBg: string;
+  onToggleExpand: (chapterId: string) => void;
+  onToggleChapter: (chapterId: string) => void;
+  onToggleSubTopic: (chapterId: string, subTopicId: string) => void;
+}
+
+const ChapterAccordionItem = React.memo(function ChapterAccordionItem({
+  chapter,
+  isExpanded,
+  theme,
+  hairlineColor,
+  trayBg,
+  onToggleExpand,
+  onToggleChapter,
+  onToggleSubTopic,
+}: ChapterAccordionItemProps) {
+  const [chevronAnim] = useState(() => new Animated.Value(isExpanded ? 1 : 0));
+  const [keyPressAnim] = useState(() => new Animated.Value(0));
+
+  useEffect(() => {
+    Animated.timing(chevronAnim, {
+      toValue: isExpanded ? 1 : 0,
+      duration: 200,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  }, [chevronAnim, isExpanded]);
+
+  const activeCount = chapter.subTopics.filter((s) => s.selected).length;
+  const totalCount = chapter.subTopics.length;
+  const allOn = activeCount === totalCount;
+  const someOn = activeCount > 0 && activeCount < totalCount;
+  const mastery = CHAPTER_MASTERY[chapter.id] ?? {
+    accuracy: 65,
+    elo: 1400,
+    highYield: false,
+    glyph: '•',
+  };
+  const masteryColor = getMasteryColor(mastery.accuracy, theme);
+
+  const keycapBg =
+    activeCount > 0
+      ? theme.isDark
+        ? '#232129'
+        : '#FAF7F2'
+      : theme.isDark
+        ? '#151419'
+        : '#EFECE6';
+  const keycapLedge = theme.isDark ? '#0B0A0E' : '#CFC6B9';
+  const keycapBorder =
+    activeCount > 0
+      ? theme.isDark
+        ? '#35323E'
+        : '#DAD2C6'
+      : theme.border;
+  const keycapBevel =
+    activeCount > 0
+      ? theme.isDark
+        ? '#454150'
+        : '#FFFFFF'
+      : theme.border;
+
+  const chevronRotate = chevronAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['0deg', '180deg'],
+  });
+
+  const glyphTranslateY = keyPressAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, 2],
+  });
+
+  const handleToggleChapterWithPulse = () => {
+    Animated.sequence([
+      Animated.timing(keyPressAnim, {
+        toValue: 1,
+        duration: 50,
+        useNativeDriver: true,
+      }),
+      Animated.spring(keyPressAnim, {
+        toValue: 0,
+        damping: 12,
+        stiffness: 360,
+        useNativeDriver: true,
+      }),
+    ]).start();
+    onToggleChapter(chapter.id);
+  };
+
+  return (
+    <View style={[styles.chapterBlock, { borderBottomColor: hairlineColor }]}>
+      <View style={styles.chapterRow}>
+        <TouchableOpacity
+          style={styles.chapterLeft}
+          onPress={() => onToggleExpand(chapter.id)}
+          activeOpacity={0.68}
+        >
+          {/* Tactile Mini Math-Symbol Keycap Monogram */}
+          <View style={[styles.glyphWell, { backgroundColor: keycapLedge }]}>
+            <Animated.View
+              style={[
+                styles.glyphCapWrap,
+                { transform: [{ translateY: glyphTranslateY }] },
+              ]}
+            >
+              <View
+                style={[
+                  styles.glyphCap,
+                  {
+                    backgroundColor: keycapBg,
+                    borderColor: keycapBorder,
+                    borderTopColor: keycapBevel,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.glyphText,
+                    {
+                      color:
+                        activeCount > 0 ? theme.textPrimary : theme.textMuted,
+                    },
+                  ]}
+                >
+                  {mastery.glyph}
+                </Text>
+              </View>
+            </Animated.View>
+          </View>
+
+          <View style={styles.chapterTextStack}>
+            <View style={styles.chapterTitleRow}>
+              <Text
+                style={[
+                  styles.chapterName,
+                  {
+                    color:
+                      activeCount > 0 ? theme.textPrimary : theme.textMuted,
+                  },
+                ]}
+                numberOfLines={1}
+              >
+                {chapter.name}
+              </Text>
+              {/* Amber dot echoes the High-Yield preset pill visually */}
+              {mastery.highYield ? (
+                <View
+                  style={[
+                    styles.highYieldDot,
+                    { backgroundColor: theme.accentWarm },
+                  ]}
+                />
+              ) : null}
+            </View>
+
+            <View style={styles.masteryRow}>
+              <View
+                style={[styles.masteryTrack, { backgroundColor: theme.track }]}
+              >
+                <View
+                  style={[
+                    styles.masteryFill,
+                    {
+                      width: `${mastery.accuracy}%`,
+                      backgroundColor: masteryColor,
+                    },
+                  ]}
+                />
+              </View>
+
+              <Text
+                style={[
+                  styles.masteryMeta,
+                  {
+                    color:
+                      mastery.accuracy < WEAK_THRESHOLD
+                        ? masteryColor
+                        : theme.textMuted,
+                  },
+                ]}
+              >
+                {mastery.accuracy}% · {mastery.elo}
+              </Text>
+            </View>
+          </View>
+        </TouchableOpacity>
+
+        <View style={styles.chapterRightGroup}>
+          <TouchableOpacity
+            style={styles.expandBtn}
+            onPress={() => onToggleExpand(chapter.id)}
+            activeOpacity={0.65}
+            hitSlop={8}
+            accessibilityLabel={`Toggle sub-topics for ${chapter.name}`}
+          >
+            <Text style={[styles.fractionText, { color: theme.textMuted }]}>
+              {activeCount}/{totalCount}
+            </Text>
+            <Animated.View style={{ transform: [{ rotate: chevronRotate }] }}>
+              <ChevronDownIcon
+                size={12}
+                color={isExpanded ? theme.textPrimary : theme.textMuted}
+                strokeWidth={2.2}
+              />
+            </Animated.View>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={handleToggleChapterWithPulse}
+            activeOpacity={0.7}
+            hitSlop={10}
+            accessibilityRole="checkbox"
+            accessibilityState={{
+              checked: allOn ? true : someOn ? 'mixed' : false,
+            }}
+          >
+            <MinimalCheck
+              checked={allOn}
+              partial={someOn}
+              size={20}
+              theme={theme}
+            />
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      {isExpanded ? (
+        <AnimatedSubTray
+          chapter={chapter}
+          theme={theme}
+          hairlineColor={hairlineColor}
+          trayBg={trayBg}
+          onToggleSubTopic={onToggleSubTopic}
         />
       ) : null}
     </View>
   );
-}
+});
 
 interface TopicsBottomSheetProps {
   visible: boolean;
@@ -470,13 +948,9 @@ interface TopicsBottomSheetProps {
 }
 
 /**
- * Tactile minimal Topics drawer (88% height) matching the Game Lobby keycap
- * personality with disciplined monochrome warmth:
- * - 1-tap tactile preset chips (All · Arithmetic · Advance · Weakest · High-Yield)
- * - Section headers with counts + per-section All/Clear
- * - Embossed math keycap monogram per chapter + 2.5px mastery bar & Elo
- * - Recessed accordion tray with crisp Q-count & accuracy sub-topic rows
- * - Tactile 3D sticky bottom Save CTA
+ * Tactile minimal Topics drawer (80% height) with smooth selection & accordion
+ * choreography, 1-tap preset chips, chapter/sub-topic mastery telemetry,
+ * and live question-pool count in the Save CTA.
  */
 export function TopicsBottomSheet({
   visible,
@@ -490,7 +964,7 @@ export function TopicsBottomSheet({
 }: TopicsBottomSheetProps) {
   const insets = useSafeAreaInsets();
   const { height: screenHeight } = useWindowDimensions();
-  const sheetHeight = Math.round(screenHeight * 0.88);
+  const sheetHeight = Math.round(screenHeight * 0.8);
 
   const [mounted, setMounted] = useState(visible);
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
@@ -498,6 +972,7 @@ export function TopicsBottomSheet({
   const [backdropOpacity] = useState(() => new Animated.Value(0));
   const [translateY] = useState(() => new Animated.Value(sheetHeight));
   const [savePressAnim] = useState(() => new Animated.Value(0));
+  const [countPopAnim] = useState(() => new Animated.Value(1));
 
   if (visible && !mounted) {
     setMounted(true);
@@ -602,6 +1077,36 @@ export function TopicsBottomSheet({
   const selectedSubTopics = selectedIdSet.size;
   const allSelected = selectedSubTopics === totalSubTopics;
 
+  const selectedQuestionsCount = useMemo(() => {
+    let total = 0;
+    for (const id of selectedIdSet) {
+      total += SUB_TOPIC_META[id]?.questions ?? 0;
+    }
+    return total;
+  }, [selectedIdSet]);
+
+  // Crisp subtle pulse when live count updates
+  const prevCountRef = useRef(selectedSubTopics);
+  useEffect(() => {
+    if (prevCountRef.current !== selectedSubTopics) {
+      prevCountRef.current = selectedSubTopics;
+      Animated.sequence([
+        Animated.timing(countPopAnim, {
+          toValue: 1.055,
+          duration: 85,
+          easing: Easing.out(Easing.quad),
+          useNativeDriver: true,
+        }),
+        Animated.spring(countPopAnim, {
+          toValue: 1,
+          damping: 13,
+          stiffness: 320,
+          useNativeDriver: true,
+        }),
+      ]).start();
+    }
+  }, [countPopAnim, selectedSubTopics]);
+
   const activePreset: PresetKey | null = useMemo(() => {
     if (selectedSubTopics === 0) return null;
     for (const preset of PRESETS) {
@@ -626,7 +1131,7 @@ export function TopicsBottomSheet({
   );
 
   const handlePressPreset = (preset: PresetKey) => {
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    LayoutAnimation.configureNext(ACCORDION_LAYOUT_CONFIG);
     if (preset === 'ALL') {
       onSetAllTopics(true);
       return;
@@ -635,7 +1140,7 @@ export function TopicsBottomSheet({
   };
 
   const handleToggleSection = (category: MathsCategory, turnOn: boolean) => {
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    LayoutAnimation.configureNext(ACCORDION_LAYOUT_CONFIG);
     const next = new Set(selectedIdSet);
     for (const ch of chapters) {
       if (ch.category !== category) continue;
@@ -647,13 +1152,13 @@ export function TopicsBottomSheet({
     applySelectionIds(Array.from(next));
   };
 
-  const toggleExpand = (chapterId: string) => {
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+  const toggleExpand = useCallback((chapterId: string) => {
+    LayoutAnimation.configureNext(ACCORDION_LAYOUT_CONFIG);
     setExpandedIds((prev) => ({
       ...prev,
       [chapterId]: !prev[chapterId],
     }));
-  };
+  }, []);
 
   const saveTranslateY = savePressAnim.interpolate({
     inputRange: [0, 1],
@@ -715,9 +1220,20 @@ export function TopicsBottomSheet({
                 <Text style={[styles.sheetTitle, { color: theme.textPrimary }]}>
                   Topics
                 </Text>
-                <Text style={[styles.sheetCount, { color: theme.textMuted }]}>
+                <Animated.Text
+                  style={[
+                    styles.sheetCount,
+                    {
+                      color: theme.textMuted,
+                      transform: [{ scale: countPopAnim }],
+                    },
+                  ]}
+                >
                   {selectedSubTopics}/{totalSubTopics}
-                </Text>
+                  {selectedQuestionsCount > 0
+                    ? ` · ${selectedQuestionsCount} Qs`
+                    : ''}
+                </Animated.Text>
               </View>
 
               <TouchableOpacity
@@ -772,7 +1288,7 @@ export function TopicsBottomSheet({
 
           <View style={[styles.divider, { backgroundColor: hairlineColor }]} />
 
-          {/* Clean Chapter List with Math Keycaps + Recessed Sub-Topic Tray */}
+          {/* Clean Chapter List with Math Keycaps + Animated Sub-Topic Tray */}
           <ScrollView
             style={styles.scrollList}
             contentContainerStyle={styles.scrollContent}
@@ -831,291 +1347,19 @@ export function TopicsBottomSheet({
                     </TouchableOpacity>
                   </View>
 
-                  {sectionChapters.map((chapter) => {
-                    const activeCount = chapter.subTopics.filter(
-                      (s) => s.selected
-                    ).length;
-                    const totalCount = chapter.subTopics.length;
-                    const allOn = activeCount === totalCount;
-                    const someOn = activeCount > 0 && activeCount < totalCount;
-                    const isExpanded = Boolean(expandedIds[chapter.id]);
-                    const mastery = CHAPTER_MASTERY[chapter.id] ?? {
-                      accuracy: 65,
-                      elo: 1400,
-                      highYield: false,
-                      glyph: '•',
-                    };
-                    const masteryColor = getMasteryColor(mastery.accuracy, theme);
-
-                    const keycapBg =
-                      activeCount > 0
-                        ? theme.isDark
-                          ? '#232129'
-                          : '#FAF7F2'
-                        : theme.isDark
-                          ? '#151419'
-                          : '#EFECE6';
-                    const keycapLedge = theme.isDark ? '#0B0A0E' : '#CFC6B9';
-                    const keycapBorder =
-                      activeCount > 0
-                        ? theme.isDark
-                          ? '#35323E'
-                          : '#DAD2C6'
-                        : theme.border;
-                    const keycapBevel =
-                      activeCount > 0
-                        ? theme.isDark
-                          ? '#454150'
-                          : '#FFFFFF'
-                        : theme.border;
-
-                    return (
-                      <View
-                        key={chapter.id}
-                        style={[
-                          styles.chapterBlock,
-                          { borderBottomColor: hairlineColor },
-                        ]}
-                      >
-                        <View style={styles.chapterRow}>
-                          <TouchableOpacity
-                            style={styles.chapterLeft}
-                            onPress={() => toggleExpand(chapter.id)}
-                            activeOpacity={0.68}
-                          >
-                            {/* Tactile Mini Math-Symbol Keycap Monogram */}
-                            <View
-                              style={[
-                                styles.glyphWell,
-                                { backgroundColor: keycapLedge },
-                              ]}
-                            >
-                              <View
-                                style={[
-                                  styles.glyphCap,
-                                  {
-                                    backgroundColor: keycapBg,
-                                    borderColor: keycapBorder,
-                                    borderTopColor: keycapBevel,
-                                  },
-                                ]}
-                              >
-                                <Text
-                                  style={[
-                                    styles.glyphText,
-                                    {
-                                      color:
-                                        activeCount > 0
-                                          ? theme.textPrimary
-                                          : theme.textMuted,
-                                    },
-                                  ]}
-                                >
-                                  {mastery.glyph}
-                                </Text>
-                              </View>
-                            </View>
-
-                            <View style={styles.chapterTextStack}>
-                              <Text
-                                style={[
-                                  styles.chapterName,
-                                  {
-                                    color:
-                                      activeCount > 0
-                                        ? theme.textPrimary
-                                        : theme.textMuted,
-                                  },
-                                ]}
-                                numberOfLines={1}
-                              >
-                                {chapter.name}
-                              </Text>
-
-                              <View style={styles.masteryRow}>
-                                <View
-                                  style={[
-                                    styles.masteryTrack,
-                                    { backgroundColor: theme.track },
-                                  ]}
-                                >
-                                  <View
-                                    style={[
-                                      styles.masteryFill,
-                                      {
-                                        width: `${mastery.accuracy}%`,
-                                        backgroundColor: masteryColor,
-                                      },
-                                    ]}
-                                  />
-                                </View>
-
-                                <Text
-                                  style={[
-                                    styles.masteryMeta,
-                                    {
-                                      color:
-                                        mastery.accuracy < WEAK_THRESHOLD
-                                          ? masteryColor
-                                          : theme.textMuted,
-                                    },
-                                  ]}
-                                >
-                                  {mastery.accuracy}% · {mastery.elo}
-                                </Text>
-                              </View>
-                            </View>
-                          </TouchableOpacity>
-
-                          <View style={styles.chapterRightGroup}>
-                            <TouchableOpacity
-                              style={styles.expandBtn}
-                              onPress={() => toggleExpand(chapter.id)}
-                              activeOpacity={0.65}
-                              hitSlop={8}
-                              accessibilityLabel={`Toggle sub-topics for ${chapter.name}`}
-                            >
-                              <Text
-                                style={[
-                                  styles.fractionText,
-                                  { color: theme.textMuted },
-                                ]}
-                              >
-                                {activeCount}/{totalCount}
-                              </Text>
-                              <View
-                                style={[
-                                  styles.chevronWrap,
-                                  isExpanded && styles.chevronExpanded,
-                                ]}
-                              >
-                                <ChevronDownIcon
-                                  size={12}
-                                  color={
-                                    isExpanded
-                                      ? theme.textPrimary
-                                      : theme.textMuted
-                                  }
-                                  strokeWidth={2.2}
-                                />
-                              </View>
-                            </TouchableOpacity>
-
-                            <TouchableOpacity
-                              onPress={() => onToggleChapter(chapter.id)}
-                              activeOpacity={0.7}
-                              hitSlop={10}
-                              accessibilityRole="checkbox"
-                              accessibilityState={{
-                                checked: allOn ? true : someOn ? 'mixed' : false,
-                              }}
-                            >
-                              <MinimalCheck
-                                checked={allOn}
-                                partial={someOn}
-                                size={20}
-                                theme={theme}
-                              />
-                            </TouchableOpacity>
-                          </View>
-                        </View>
-
-                        {/* Recessed Tactile Sub-Topic Accordion Tray */}
-                        {isExpanded ? (
-                          <View
-                            style={[
-                              styles.subTray,
-                              {
-                                backgroundColor: trayBg,
-                                borderColor: hairlineColor,
-                              },
-                            ]}
-                          >
-                            {chapter.subTopics.map((sub, subIdx) => {
-                              const meta = SUB_TOPIC_META[sub.id];
-                              const subColor = meta
-                                ? getMasteryColor(meta.accuracy, theme)
-                                : theme.textMuted;
-                              const subSoftBg = meta
-                                ? getMasterySoftBg(meta.accuracy, theme)
-                                : 'transparent';
-                              const isLast =
-                                subIdx === chapter.subTopics.length - 1;
-
-                              return (
-                                <TouchableOpacity
-                                  key={sub.id}
-                                  style={[
-                                    styles.subTopicRow,
-                                    !isLast && {
-                                      borderBottomWidth: StyleSheet.hairlineWidth,
-                                      borderBottomColor: hairlineColor,
-                                    },
-                                  ]}
-                                  onPress={() =>
-                                    onToggleSubTopic(chapter.id, sub.id)
-                                  }
-                                  activeOpacity={0.68}
-                                >
-                                  <View style={styles.subTopicLeft}>
-                                    <Text
-                                      style={[
-                                        styles.subTopicName,
-                                        {
-                                          color: sub.selected
-                                            ? theme.textPrimary
-                                            : theme.textMuted,
-                                        },
-                                      ]}
-                                    >
-                                      {sub.name}
-                                    </Text>
-
-                                    {meta ? (
-                                      <Text
-                                        style={[
-                                          styles.subTopicMeta,
-                                          { color: theme.textMuted },
-                                        ]}
-                                      >
-                                        {meta.questions} Qs · {meta.elo} Elo
-                                      </Text>
-                                    ) : null}
-                                  </View>
-
-                                  <View style={styles.subRightGroup}>
-                                    {meta ? (
-                                      <View
-                                        style={[
-                                          styles.accPill,
-                                          { backgroundColor: subSoftBg },
-                                        ]}
-                                      >
-                                        <Text
-                                          style={[
-                                            styles.accPillText,
-                                            { color: subColor },
-                                          ]}
-                                        >
-                                          {meta.accuracy}%
-                                        </Text>
-                                      </View>
-                                    ) : null}
-
-                                    <MinimalCheck
-                                      checked={sub.selected}
-                                      size={17}
-                                      theme={theme}
-                                    />
-                                  </View>
-                                </TouchableOpacity>
-                              );
-                            })}
-                          </View>
-                        ) : null}
-                      </View>
-                    );
-                  })}
+                  {sectionChapters.map((chapter) => (
+                    <ChapterAccordionItem
+                      key={chapter.id}
+                      chapter={chapter}
+                      isExpanded={Boolean(expandedIds[chapter.id])}
+                      theme={theme}
+                      hairlineColor={hairlineColor}
+                      trayBg={trayBg}
+                      onToggleExpand={toggleExpand}
+                      onToggleChapter={onToggleChapter}
+                      onToggleSubTopic={onToggleSubTopic}
+                    />
+                  ))}
                 </View>
               );
             })}
@@ -1167,19 +1411,26 @@ export function TopicsBottomSheet({
                     onPress={animateClose}
                     accessibilityRole="button"
                   >
-                    <Text
+                    <Animated.View
                       style={[
-                        styles.saveCtaText,
-                        { color: theme.activePillText },
+                        styles.saveCtaContent,
+                        { transform: [{ scale: countPopAnim }] },
                       ]}
                     >
-                      Save · {selectedSubTopics} Topics
-                    </Text>
-                    <ArrowRightIcon
-                      size={15}
-                      color={theme.activePillText}
-                      strokeWidth={2.5}
-                    />
+                      <Text
+                        style={[
+                          styles.saveCtaText,
+                          { color: theme.activePillText },
+                        ]}
+                      >
+                        Save · {selectedSubTopics} Topics
+                      </Text>
+                      <ArrowRightIcon
+                        size={15}
+                        color={theme.activePillText}
+                        strokeWidth={2.5}
+                      />
+                    </Animated.View>
                   </Pressable>
                 </Animated.View>
               </View>
@@ -1254,7 +1505,7 @@ const styles = StyleSheet.create({
   },
   sheetCount: {
     fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontSize: 13,
+    fontSize: 12.5,
     fontVariant: ['tabular-nums'],
   },
   actionLink: {
@@ -1348,6 +1599,9 @@ const styles = StyleSheet.create({
     borderRadius: 11,
     paddingBottom: 2.5,
   },
+  glyphCapWrap: {
+    flex: 1,
+  },
   glyphCap: {
     flex: 1,
     borderRadius: 10,
@@ -1365,10 +1619,21 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 5,
   },
+  chapterTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
   chapterName: {
     fontFamily: 'PlusJakartaSans_600SemiBold',
     fontSize: 14.5,
     letterSpacing: -0.2,
+    flexShrink: 1,
+  },
+  highYieldDot: {
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
   },
   masteryRow: {
     flexDirection: 'row',
@@ -1405,12 +1670,6 @@ const styles = StyleSheet.create({
     fontFamily: 'PlusJakartaSans_500Medium',
     fontSize: 12,
     fontVariant: ['tabular-nums'],
-  },
-  chevronWrap: {
-    transform: [{ rotate: '0deg' }],
-  },
-  chevronExpanded: {
-    transform: [{ rotate: '180deg' }],
   },
   subTray: {
     borderRadius: 15,
@@ -1460,11 +1719,15 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
+    position: 'relative',
   },
   partialDash: {
     width: 8,
     height: 2,
     borderRadius: 1,
+  },
+  partialDashAbs: {
+    position: 'absolute',
   },
   footerBar: {
     paddingHorizontal: 22,
@@ -1482,6 +1745,10 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     borderWidth: 1,
     borderTopWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  saveCtaContent: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
