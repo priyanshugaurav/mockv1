@@ -164,10 +164,10 @@ function HomeScreen() {
   }, [topAnim, heroAnim, lowerAnim, mascotFloat]);
 
   useEffect(() => {
-    Animated.spring(chevronAnim, {
+    Animated.timing(chevronAnim, {
       toValue: topicsSheetOpen ? 1 : 0,
-      damping: 16,
-      stiffness: 240,
+      duration: 130,
+      easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
     }).start();
   }, [topicsSheetOpen, chevronAnim]);
@@ -377,6 +377,14 @@ function HomeScreen() {
     );
   }, []);
 
+  const handleOpenTopicsSheet = useCallback(() => {
+    setTopicsSheetOpen(true);
+  }, []);
+
+  const handleCloseTopicsSheet = useCallback(() => {
+    setTopicsSheetOpen(false);
+  }, []);
+
   const handleSetSelectedSubTopics = useCallback((selectedIds: string[]) => {
     const allowed = new Set(selectedIds);
     setChapters((prev) =>
@@ -492,22 +500,22 @@ function HomeScreen() {
                     },
                   ]}
                   onPressIn={() => {
-                    Animated.spring(topicsPillScale, {
-                      toValue: 0.94,
-                      damping: 15,
-                      stiffness: 320,
+                    Animated.timing(topicsPillScale, {
+                      toValue: 0.95,
+                      duration: 40,
+                      easing: Easing.out(Easing.cubic),
                       useNativeDriver: true,
                     }).start();
                   }}
                   onPressOut={() => {
-                    Animated.spring(topicsPillScale, {
+                    Animated.timing(topicsPillScale, {
                       toValue: 1,
-                      damping: 12,
-                      stiffness: 240,
+                      duration: 90,
+                      easing: Easing.out(Easing.cubic),
                       useNativeDriver: true,
                     }).start();
                   }}
-                  onPress={() => setTopicsSheetOpen(true)}
+                  onPress={handleOpenTopicsSheet}
                 >
                   <Text
                     style={[styles.coursePillText, { color: theme.textPrimary }]}
@@ -616,7 +624,7 @@ function HomeScreen() {
             onLanguageChange={setSelectedLang}
             chapters={chapters}
             topicCount={selectedCount}
-            onOpenTopics={() => setTopicsSheetOpen(true)}
+            onOpenTopics={handleOpenTopicsSheet}
             liveElo={displayedElo}
             onDeltaElo={handleDeltaElo}
             onExit={handleExitPractice}
@@ -656,7 +664,7 @@ function HomeScreen() {
         onToggleSubTopic={handleToggleSubTopic}
         onSetAllTopics={handleSetAllTopics}
         onSetSelectedSubTopics={handleSetSelectedSubTopics}
-        onClose={() => setTopicsSheetOpen(false)}
+        onClose={handleCloseTopicsSheet}
         theme={theme}
       />
     </View>

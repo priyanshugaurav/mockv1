@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
+  BackHandler,
   Easing,
-  Modal,
   PanResponder,
   Pressable,
   ScrollView,
@@ -13,7 +13,6 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AtmosphericBackground } from './AtmosphericBackground';
 import { CharacterMascot } from './CharacterMascot';
 import {
   ArrowLeftIcon,
@@ -747,12 +746,20 @@ interface TopicsBottomSheetProps {
   theme: ThemePalette;
 }
 
+function setsEqual(a: Set<string>, b: Set<string>): boolean {
+  if (a.size !== b.size) return false;
+  for (const id of a) {
+    if (!b.has(id)) return false;
+  }
+  return true;
+}
+
 /**
- * Playful, minimal Topics Deck (80% height) with subtle <150ms transitions,
- * encouraging LVL mastery pips, tactile preset chips, clear controls,
- * and a companion mascot cameo.
+ * Playful, minimal Topics Deck (80% height) pre-warmed as an in-tree overlay
+ * (no native Modal stall), with subtle <150ms transitions, full-sheet pull-down
+ * to dismiss when scrolled to top, encouraging LVL pips, and crisp typography.
  */
-export function TopicsBottomSheet({
+export const TopicsBottomSheet = React.memo(function TopicsBottomSheet({
   visible,
   chapters,
   onToggleChapter,
@@ -765,8 +772,9 @@ export function TopicsBottomSheet({
   const insets = useSafeAreaInsets();
   const { height: screenHeight } = useWindowDimensions();
   const sheetHeight = Math.round(screenHeight * 0.8);
+  const closedY = sheetHeight + 12;
 
-  const [mounted, setMounted] = useState(visible);
+  const [warmed, setWarmed] = useState(visible);
   const [prevVisible, setPrevVisible] = useState(visible);
   const [selectedIdSet, setSelectedIdSet] = useState<Set<string>>(() =>
     buildSelectedSet(chapters)
@@ -774,18 +782,36 @@ export function TopicsBottomSheet({
   const [drillChapterId, setDrillChapterId] = useState<string | null>(null);
   const [isDrilling, setIsDrilling] = useState(false);
 
-  const [backdropOpacity] = useState(() => new Animated.Value(0));
-  const [translateY] = useState(() => new Animated.Value(sheetHeight));
+  const [translateY] = useState(() =>
+    new Animated.Value(visible ? 0 : closedY)
+  );
   const [drillAnim] = useState(() => new Animated.Value(0));
   const [savePressAnim] = useState(() => new Animated.Value(0));
   const [countScale] = useState(() => new Animated.Value(1));
+  const [gestureState] = useState(() => ({
+    mainY: 0,
+    detailY: 0,
+    drilling: false,
+  }));
 
-  // Sync local draft set when sheet opens without re-rendering HomeScreen per tap
+  // Pre-warm once on idle frame after Home mounts so opening is instant
+  useEffect(() => {
+    if (warmed) return;
+    const id = requestAnimationFrame(() => {
+      setWarmed(true);
+    });
+    return () => cancelAnimationFrame(id);
+  }, [warmed]);
+
+  // Sync local draft set when sheet opens only if external state diverged
   if (visible !== prevVisible) {
     setPrevVisible(visible);
     if (visible) {
-      setMounted(true);
-      setSelectedIdSet(buildSelectedSet(chapters));
+      if (!warmed) setWarmed(true);
+      const incoming = buildSelectedSet(chapters);
+      if (!setsEqual(incoming, selectedIdSet)) {
+        setSelectedIdSet(incoming);
+      }
     }
   }
 
@@ -799,85 +825,57 @@ export function TopicsBottomSheet({
   useEffect(() => {
     if (visible) {
       isDirtyRef.current = false;
-    }
-  }, [visible]);
-
-  useEffect(() => {
-    if (!mounted && isDirtyRef.current) {
+    } else if (isDirtyRef.current) {
       isDirtyRef.current = false;
       if (onSetSelectedSubTopics) {
         onSetSelectedSubTopics(Array.from(latestSelectedRef.current));
       }
     }
-  }, [mounted, onSetSelectedSubTopics]);
+  }, [onSetSelectedSubTopics, visible]);
 
   const animateClose = useCallback(() => {
-    Animated.parallel([
-      Animated.timing(backdropOpacity, {
-        toValue: 0,
-        duration: 120,
-        easing: SUBTLE_EASE,
-        useNativeDriver: true,
-      }),
-      Animated.timing(translateY, {
-        toValue: sheetHeight,
-        duration: 135,
-        easing: Easing.in(Easing.cubic),
-        useNativeDriver: true,
-      }),
-    ]).start(({ finished }) => {
+    translateY.stopAnimation();
+    Animated.timing(translateY, {
+      toValue: closedY,
+      duration: 135,
+      easing: Easing.in(Easing.cubic),
+      useNativeDriver: true,
+    }).start(({ finished }) => {
       if (finished) {
+        gestureState.drilling = false;
+        gestureState.detailY = 0;
         drillAnim.setValue(0);
         setIsDrilling(false);
         setDrillChapterId(null);
-        setMounted(false);
         onClose();
       }
     });
-  }, [backdropOpacity, drillAnim, onClose, sheetHeight, translateY]);
+  }, [closedY, drillAnim, gestureState, onClose, translateY]);
 
   useEffect(() => {
     if (visible) {
-      translateY.setValue(sheetHeight);
-      backdropOpacity.setValue(0);
+      gestureState.drilling = false;
+      gestureState.detailY = 0;
       drillAnim.setValue(0);
-      Animated.parallel([
-        Animated.timing(backdropOpacity, {
-          toValue: 1,
-          duration: 130,
-          easing: SUBTLE_EASE,
-          useNativeDriver: true,
-        }),
+      translateY.stopAnimation();
+      translateY.setValue(closedY);
+      const raf = requestAnimationFrame(() => {
         Animated.timing(translateY, {
           toValue: 0,
           duration: 145,
           easing: PRO_EASE,
           useNativeDriver: true,
-        }),
-      ]).start();
-    } else if (mounted) {
-      Animated.parallel([
-        Animated.timing(backdropOpacity, {
-          toValue: 0,
-          duration: 120,
-          useNativeDriver: true,
-        }),
-        Animated.timing(translateY, {
-          toValue: sheetHeight,
-          duration: 135,
-          useNativeDriver: true,
-        }),
-      ]).start(() => {
-        drillAnim.setValue(0);
-        setIsDrilling(false);
-        setDrillChapterId(null);
-        setMounted(false);
+        }).start();
       });
+      return () => cancelAnimationFrame(raf);
     }
-  }, [backdropOpacity, drillAnim, mounted, sheetHeight, translateY, visible]);
+    translateY.setValue(closedY);
+  }, [closedY, drillAnim, gestureState, translateY, visible]);
 
   const openChapter = useCallback(
     (chapterId: string) => {
+      gestureState.detailY = 0;
+      gestureState.drilling = true;
       setDrillChapterId(chapterId);
       setIsDrilling(true);
       drillAnim.stopAnimation();
@@ -888,10 +886,11 @@ export function TopicsBottomSheet({
         useNativeDriver: true,
       }).start();
     },
-    [drillAnim]
+    [drillAnim, gestureState]
   );
 
   const backToChapters = useCallback(() => {
+    gestureState.drilling = false;
     setIsDrilling(false);
     drillAnim.stopAnimation();
     Animated.timing(drillAnim, {
@@ -904,7 +903,7 @@ export function TopicsBottomSheet({
         setDrillChapterId(null);
       }
     });
-  }, [drillAnim]);
+  }, [drillAnim, gestureState]);
 
   const handleRequestClose = useCallback(() => {
     if (isDrilling) {
@@ -914,18 +913,27 @@ export function TopicsBottomSheet({
     animateClose();
   }, [animateClose, backToChapters, isDrilling]);
 
+  useEffect(() => {
+    if (!visible) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      handleRequestClose();
+      return true;
+    });
+    return () => sub.remove();
+  }, [handleRequestClose, visible]);
+
   const handlePanResponder = useMemo(
     () =>
       PanResponder.create({
         onStartShouldSetPanResponder: () => true,
-        onMoveShouldSetPanResponder: (_, gs) => gs.dy > 5,
+        onMoveShouldSetPanResponder: (_, gs) =>
+          gs.dy > 5 && Math.abs(gs.dy) > Math.abs(gs.dx) * 1.2,
+        onPanResponderTerminationRequest: () => false,
         onPanResponderMove: (_, gs) => {
-          if (gs.dy > 0) {
-            translateY.setValue(gs.dy);
-          }
+          translateY.setValue(Math.max(0, gs.dy));
         },
         onPanResponderRelease: (_, gs) => {
-          if (gs.dy > 80 || gs.vy > 0.6) {
+          if (gs.dy > 80 || gs.vy > 0.55) {
             animateClose();
           } else {
             Animated.timing(translateY, {
@@ -936,8 +944,67 @@ export function TopicsBottomSheet({
             }).start();
           }
         },
+        onPanResponderTerminate: () => {
+          Animated.timing(translateY, {
+            toValue: 0,
+            duration: 120,
+            easing: SUBTLE_EASE,
+            useNativeDriver: true,
+          }).start();
+        },
       }),
     [animateClose, translateY]
+  );
+
+  // Captures downward pulls from anywhere inside the sheet when active list is at top
+  const sheetPanResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => false,
+        onMoveShouldSetPanResponderCapture: (_, gs) => {
+          const activeY = gestureState.drilling
+            ? gestureState.detailY
+            : gestureState.mainY;
+          const isVerticalDown =
+            gs.dy > 8 && Math.abs(gs.dy) > Math.abs(gs.dx) * 1.4;
+          return activeY <= 2 && isVerticalDown;
+        },
+        onPanResponderTerminationRequest: () => false,
+        onPanResponderMove: (_, gs) => {
+          translateY.setValue(Math.max(0, gs.dy));
+        },
+        onPanResponderRelease: (_, gs) => {
+          if (gs.dy > 85 || gs.vy > 0.55) {
+            animateClose();
+          } else {
+            Animated.timing(translateY, {
+              toValue: 0,
+              duration: 120,
+              easing: SUBTLE_EASE,
+              useNativeDriver: true,
+            }).start();
+          }
+        },
+        onPanResponderTerminate: () => {
+          Animated.timing(translateY, {
+            toValue: 0,
+            duration: 120,
+            easing: SUBTLE_EASE,
+            useNativeDriver: true,
+          }).start();
+        },
+      }),
+    [animateClose, gestureState, translateY]
+  );
+
+  const backdropOpacity = useMemo(
+    () =>
+      translateY.interpolate({
+        inputRange: [0, sheetHeight],
+        outputRange: [1, 0],
+        extrapolate: 'clamp',
+      }),
+    [sheetHeight, translateY]
   );
 
   const chaptersById = useMemo(() => {
@@ -1191,65 +1258,57 @@ export function TopicsBottomSheet({
     ? 'rgba(255, 255, 255, 0.085)'
     : 'rgba(30, 27, 24, 0.095)';
 
-  // High-clarity local ink hierarchy so text never washes out over the rug texture
+  // High-clarity local ink hierarchy on a crisp solid surface (zero SVG/texture drag)
   const inkPrimary = theme.textPrimary;
   const inkSecondary = theme.isDark ? '#C9C3BC' : '#57524C';
   const inkSubtle = theme.isDark ? '#9E978F' : '#6B655D';
   const inkOff = theme.isDark ? '#8B857E' : '#736D65';
-  const readingScrim = theme.isDark
-    ? 'rgba(13, 12, 16, 0.34)'
-    : 'rgba(250, 248, 244, 0.44)';
+  const sheetBg = theme.isDark ? '#141318' : '#F4F0E9';
 
   const saveLedgeColor = theme.isDark ? '#B7AEA0' : '#090807';
 
-  if (!mounted) return null;
+  if (!warmed) return null;
 
   return (
-    <Modal
-      transparent
-      visible={mounted}
-      animationType="none"
-      statusBarTranslucent
-      onRequestClose={handleRequestClose}
+    <View
+      style={[StyleSheet.absoluteFill, styles.overlayRoot]}
+      pointerEvents={visible ? 'auto' : 'none'}
+      accessibilityElementsHidden={!visible}
+      importantForAccessibility={visible ? 'yes' : 'no-hide-descendants'}
     >
-      <View style={styles.modalRoot}>
-        <Animated.View
-          style={[
-            StyleSheet.absoluteFill,
-            styles.backdrop,
-            { opacity: backdropOpacity },
-          ]}
-        >
-          <Pressable style={StyleSheet.absoluteFill} onPress={animateClose} />
-        </Animated.View>
+      <Animated.View
+        style={[
+          StyleSheet.absoluteFill,
+          styles.backdrop,
+          { opacity: backdropOpacity },
+        ]}
+      >
+        <Pressable style={StyleSheet.absoluteFill} onPress={animateClose} />
+      </Animated.View>
 
-        <Animated.View
-          style={[
-            styles.sheet,
-            {
-              height: sheetHeight,
-              backgroundColor: theme.bgEdge,
-              borderColor: theme.border,
-              transform: [{ translateY }],
-            },
-          ]}
-        >
-          <AtmosphericBackground theme={theme} />
-
-          {/* Drag Handle Strip */}
-          <View {...handlePanResponder.panHandlers} style={styles.handleArea}>
-            <View
-              style={[styles.handlePill, { backgroundColor: theme.border }]}
-            />
-          </View>
-
-          {/* Subtle <150ms Cross-Fade Overlay: [0: All Chapters] <-> [1: Chapter Sub-Topics] */}
+      <Animated.View
+        style={[
+          styles.sheet,
+          {
+            height: sheetHeight,
+            backgroundColor: sheetBg,
+            borderColor: theme.border,
+            transform: [{ translateY }],
+          },
+        ]}
+      >
+        {/* Drag Handle Strip */}
+        <View {...handlePanResponder.panHandlers} style={styles.handleArea}>
           <View
-            style={[
-              styles.deckViewport,
-              { backgroundColor: readingScrim },
-            ]}
-          >
+            style={[styles.handlePill, { backgroundColor: theme.border }]}
+          />
+        </View>
+
+        {/* Subtle <150ms Cross-Fade Overlay: [0: All Chapters] <-> [1: Chapter Sub-Topics] */}
+        <View
+          {...sheetPanResponder.panHandlers}
+          style={styles.deckViewport}
+        >
             {/* PAGE 0: Main Chapters List */}
             <Animated.View
               style={[StyleSheet.absoluteFill, listLayerStyle]}
@@ -1344,6 +1403,11 @@ export function TopicsBottomSheet({
                   style={styles.scrollList}
                   contentContainerStyle={styles.scrollContent}
                   showsVerticalScrollIndicator={false}
+                  overScrollMode="never"
+                  scrollEventThrottle={16}
+                  onScroll={(e) => {
+                    gestureState.mainY = e.nativeEvent.contentOffset.y;
+                  }}
                 >
                   {CATEGORY_SECTIONS.map((section, secIdx) => {
                     const sectionChapters = chapters.filter(
@@ -1595,6 +1659,11 @@ export function TopicsBottomSheet({
                     style={styles.scrollList}
                     contentContainerStyle={styles.detailScrollContent}
                     showsVerticalScrollIndicator={false}
+                    overScrollMode="never"
+                    scrollEventThrottle={16}
+                    onScroll={(e) => {
+                      gestureState.detailY = e.nativeEvent.contentOffset.y;
+                    }}
                   >
                     {drillChapter.subTopics.map((sub) => (
                       <SubTopicRow
@@ -1621,7 +1690,7 @@ export function TopicsBottomSheet({
               styles.footerBar,
               {
                 borderTopColor: hairlineColor,
-                backgroundColor: theme.bgEdge,
+                backgroundColor: sheetBg,
                 paddingBottom: Math.max(insets.bottom, 14) + 2,
               },
             ]}
@@ -1702,15 +1771,15 @@ export function TopicsBottomSheet({
             )}
           </View>
         </Animated.View>
-      </View>
-    </Modal>
+    </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
-  modalRoot: {
-    flex: 1,
+  overlayRoot: {
     justifyContent: 'flex-end',
+    zIndex: 999,
+    elevation: 999,
   },
   backdrop: {
     backgroundColor: 'rgba(10, 10, 12, 0.54)',

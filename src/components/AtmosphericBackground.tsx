@@ -12,7 +12,9 @@ const RUG_TEXTURE = require('../../assets/rug-texture.png');
 /**
  * Full-screen atmospheric radial gradient layered with a soft woven old-rug texture.
  */
-export function AtmosphericBackground({ theme }: AtmosphericBackgroundProps) {
+export const AtmosphericBackground = React.memo(function AtmosphericBackground({
+  theme,
+}: AtmosphericBackgroundProps) {
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
       <Svg width="100%" height="100%" preserveAspectRatio="none">
@@ -45,7 +47,7 @@ export function AtmosphericBackground({ theme }: AtmosphericBackgroundProps) {
       />
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   textureOverlay: {
