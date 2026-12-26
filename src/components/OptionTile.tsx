@@ -13,12 +13,13 @@ interface OptionTileProps {
   isAnswered: boolean;
   isChosen: boolean;
   isCorrect: boolean;
+  practiceMode?: boolean;
   onPress: () => void;
 }
 
 /**
  * Instant-response 2x2 option tile with crisp pop & burst ring on answer
- * reveal and zero scroll-hold delay.
+ * reveal and zero scroll-hold delay. Supports a calmer, ELO-free practiceMode.
  */
 export const OptionTile = React.memo(function OptionTile({
   letter,
@@ -29,6 +30,7 @@ export const OptionTile = React.memo(function OptionTile({
   isAnswered,
   isChosen,
   isCorrect,
+  practiceMode = false,
   onPress,
 }: OptionTileProps) {
   const [popAnim] = useState(() => new Animated.Value(1));
@@ -87,17 +89,25 @@ export const OptionTile = React.memo(function OptionTile({
     }
   }, [burstAnim, isAnswered, isChosen, isCorrect, popAnim, shakeAnim]);
 
-  const surfaceTint = theme.isDark
-    ? 'rgba(255, 255, 255, 0.045)'
-    : 'rgba(30, 27, 24, 0.04)';
+  const surfaceTint = practiceMode
+    ? theme.isDark
+      ? 'rgba(255, 255, 255, 0.055)'
+      : '#FFFFFF'
+    : theme.isDark
+      ? 'rgba(255, 255, 255, 0.045)'
+      : 'rgba(30, 27, 24, 0.04)';
 
   let tileBg = surfaceTint;
-  let tileBorder = theme.border;
+  let tileBorder = practiceMode
+    ? theme.isDark
+      ? 'rgba(255, 255, 255, 0.10)'
+      : '#E6DFD5'
+    : theme.border;
   let valueColor = theme.textPrimary;
   let subColor = theme.textSecondary;
   let badgeBg = theme.isDark
     ? 'rgba(255, 255, 255, 0.08)'
-    : 'rgba(30, 27, 24, 0.08)';
+    : 'rgba(30, 27, 24, 0.07)';
   let badgeColor = theme.textPrimary;
   let cornerTag: string | null = null;
   let statusText: string | null = null;
@@ -107,34 +117,34 @@ export const OptionTile = React.memo(function OptionTile({
     if (isCorrect && isChosen) {
       tileBg = theme.isDark
         ? 'rgba(46, 125, 79, 0.24)'
-        : 'rgba(46, 125, 79, 0.15)';
-      tileBorder = '#2E7D4F';
-      badgeBg = '#2E7D4F';
+        : 'rgba(46, 125, 79, 0.12)';
+      tileBorder = theme.isDark ? '#43A06A' : '#2E7D4F';
+      badgeBg = theme.isDark ? '#43A06A' : '#2E7D4F';
       badgeColor = '#FAF8F4';
-      subColor = '#2E7D4F';
-      cornerTag = '+5 ELO';
-      statusText = 'Correct';
+      subColor = theme.isDark ? '#6AD095' : '#2E7D4F';
+      cornerTag = practiceMode ? null : '+5 ELO';
+      statusText = practiceMode ? 'Nice!' : 'Correct';
     } else if (isCorrect) {
       tileBg = theme.isDark
-        ? 'rgba(46, 125, 79, 0.16)'
-        : 'rgba(46, 125, 79, 0.10)';
-      tileBorder = '#2E7D4F';
-      badgeBg = '#2E7D4F';
+        ? 'rgba(46, 125, 79, 0.15)'
+        : 'rgba(46, 125, 79, 0.08)';
+      tileBorder = theme.isDark ? '#43A06A' : '#2E7D4F';
+      badgeBg = theme.isDark ? '#43A06A' : '#2E7D4F';
       badgeColor = '#FAF8F4';
-      subColor = '#2E7D4F';
-      statusText = 'Right answer';
+      subColor = theme.isDark ? '#6AD095' : '#2E7D4F';
+      statusText = practiceMode ? 'Answer' : 'Right answer';
     } else if (isChosen) {
       tileBg = theme.isDark
-        ? 'rgba(168, 88, 79, 0.22)'
-        : 'rgba(148, 76, 68, 0.14)';
-      tileBorder = theme.accentCrimson;
-      badgeBg = theme.accentCrimson;
+        ? 'rgba(168, 88, 79, 0.20)'
+        : 'rgba(148, 76, 68, 0.10)';
+      tileBorder = theme.isDark ? '#D47B70' : theme.accentCrimson;
+      badgeBg = theme.isDark ? '#D47B70' : theme.accentCrimson;
       badgeColor = '#FAF8F4';
-      subColor = theme.accentCrimson;
-      cornerTag = '−2 ELO';
-      statusText = 'Incorrect';
+      subColor = theme.isDark ? '#E39A90' : theme.accentCrimson;
+      cornerTag = practiceMode ? null : '−2 ELO';
+      statusText = practiceMode ? 'Not quite' : 'Incorrect';
     } else {
-      tileOpacity = 0.55;
+      tileOpacity = 0.52;
     }
   }
 

@@ -45,6 +45,7 @@ import { SolutionSheet } from '../components/SolutionSheet';
 import { MathsChapter } from '../components/TopicsBottomSheet';
 import { PRACTICE_QUESTIONS, PracticeQuestion } from '../data/practiceQuestions';
 import { ThemePalette } from '../theme/colors';
+import { hapticSuccess, hapticWarning } from '../utils/haptics';
 
 interface ReelQuestionInstance {
   instanceKey: string;
@@ -76,6 +77,7 @@ function computeSpeedPercentile(elapsedSec: number, avgSec: number): number {
 interface ReelSlideProps {
   item: ReelQuestionInstance;
   theme: ThemePalette;
+  isFeed: boolean;
   language: LangCode;
   viewportHeight: number;
   bottomPad: number;
@@ -110,6 +112,7 @@ interface ReelSlideProps {
 const ReelSlide = React.memo(function ReelSlide({
   item,
   theme,
+  isFeed,
   language,
   viewportHeight,
   bottomPad,
@@ -141,19 +144,44 @@ const ReelSlide = React.memo(function ReelSlide({
   const isAnswered = chosenIndex !== undefined;
   const isBadgeHere = celebration?.key === instanceKey;
 
-  const surfaceTint = theme.isDark
-    ? 'rgba(255, 255, 255, 0.045)'
-    : 'rgba(30, 27, 24, 0.04)';
+  const surfaceTint = isFeed
+    ? theme.isDark
+      ? 'rgba(255, 255, 255, 0.06)'
+      : '#FFFFFF'
+    : theme.isDark
+      ? 'rgba(255, 255, 255, 0.045)'
+      : 'rgba(30, 27, 24, 0.04)';
 
-  const mascotSize = viewportHeight < 640 ? 86 : 104;
-  const stageBottomShift =
-    viewportHeight < 640 ? 22 : Math.round(viewportHeight * 0.085);
+  const mascotSize = isFeed
+    ? viewportHeight < 580
+      ? 72
+      : 88
+    : viewportHeight < 640
+      ? 86
+      : 104;
+  const stageBottomShift = isFeed
+    ? viewportHeight < 580
+      ? 12
+      : Math.round(viewportHeight * 0.045)
+    : viewportHeight < 640
+      ? 22
+      : Math.round(viewportHeight * 0.085);
 
   const statsAccent = record
     ? record.correct
-      ? '#2E7D4F'
-      : theme.accentCrimson
+      ? theme.isDark
+        ? '#52BE80'
+        : '#2E7D4F'
+      : theme.isDark
+        ? '#D47B70'
+        : theme.accentCrimson
     : theme.textMuted;
+
+  const pillBorder = isFeed
+    ? theme.isDark
+      ? 'rgba(255, 255, 255, 0.10)'
+      : '#E6DFD5'
+    : theme.border;
 
   return (
     <View
@@ -185,10 +213,19 @@ const ReelSlide = React.memo(function ReelSlide({
               <View
                 style={[
                   styles.credibilityPill,
-                  { backgroundColor: surfaceTint, borderColor: theme.border },
+                  { backgroundColor: surfaceTint, borderColor: pillBorder },
                 ]}
               >
-                <ShieldCheck size={14} color={theme.accentWarm} />
+                <ShieldCheck
+                  size={14}
+                  color={
+                    isFeed
+                      ? theme.isDark
+                        ? '#52BE80'
+                        : '#2E7D4F'
+                      : theme.accentWarm
+                  }
+                />
                 <Text
                   style={[styles.credibilityText, { color: theme.textPrimary }]}
                   numberOfLines={1}
@@ -201,11 +238,26 @@ const ReelSlide = React.memo(function ReelSlide({
                 <View
                   style={[
                     styles.topicDot,
-                    { backgroundColor: theme.accentCrimson },
+                    {
+                      backgroundColor: isFeed
+                        ? theme.isDark
+                          ? '#52BE80'
+                          : '#2E7D4F'
+                        : theme.accentCrimson,
+                    },
                   ]}
                 />
                 <Text
-                  style={[styles.topicLabel, { color: theme.accentCrimson }]}
+                  style={[
+                    styles.topicLabel,
+                    {
+                      color: isFeed
+                        ? theme.isDark
+                          ? '#A7D7B9'
+                          : '#2E7D4F'
+                        : theme.accentCrimson,
+                    },
+                  ]}
                 >
                   {question.topic}
                 </Text>
@@ -217,8 +269,8 @@ const ReelSlide = React.memo(function ReelSlide({
             <MathText
               text={question.prompt[language]}
               color={theme.textPrimary}
-              fontSize={25.5}
-              lineHeight={36}
+              fontSize={isFeed ? 23.5 : 25.5}
+              lineHeight={isFeed ? 33 : 36}
             />
           </View>
         </View>
@@ -364,6 +416,7 @@ const ReelSlide = React.memo(function ReelSlide({
                 isAnswered={isAnswered}
                 isChosen={chosenIndex === idx}
                 isCorrect={idx === question.correctIndex}
+                practiceMode={isFeed}
                 onPress={() => onPickOption(item, idx)}
               />
             ))}
@@ -404,6 +457,7 @@ const ReelSlide = React.memo(function ReelSlide({
 });
 
 interface PracticeScreenProps {
+  mode?: 'arena' | 'feed';
   theme: ThemePalette;
   isDark: boolean;
   onToggleTheme: () => void;
@@ -414,15 +468,19 @@ interface PracticeScreenProps {
   onOpenTopics: () => void;
   liveElo: number;
   onDeltaElo: (delta: number) => void;
-  onExit: () => void;
+  onExit?: () => void;
 }
 
 /**
  * High-speed unlimited vertical Reels arena with direct touch FlatList (zero outer
  * ScrollView contention) and lazy-mounted swipe-in Stats (left) and Solution (right)
  * panels unlocked strictly after answering.
+ *
+ * `mode="feed"` presents a lighter, relaxed practice desk personality without
+ * ELO penalty scrims so it pairs cleanly with the visible 5-tab bottom navigation.
  */
 export function PracticeScreen({
+  mode = 'arena',
   theme,
   isDark,
   onToggleTheme,
@@ -435,11 +493,15 @@ export function PracticeScreen({
   onDeltaElo,
   onExit,
 }: PracticeScreenProps) {
+  const isFeed = mode === 'feed';
   const insets = useSafeAreaInsets();
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
 
   const [viewportHeight, setViewportHeight] = useState(() =>
-    Math.max(480, screenHeight - Math.max(insets.top, 10) - 52)
+    Math.max(
+      420,
+      screenHeight - Math.max(insets.top, 10) - (isFeed ? 128 : 52)
+    )
   );
   const [bottomZoneY, setBottomZoneY] = useState(() =>
     Math.round(viewportHeight * 0.44)
@@ -622,32 +684,54 @@ export function PracticeScreen({
       setAnswers((prev) => ({ ...prev, [item.instanceKey]: optionIdx }));
       setRecordsByKey((prev) => ({ ...prev, [item.instanceKey]: record }));
       setSolvedHistory((prev) => [record, ...prev]);
-      onDeltaElo(eloDelta);
-      bounceTopElo();
 
-      focusScrimAnim.setValue(0);
-      Animated.timing(focusScrimAnim, {
-        toValue: 1,
-        duration: 200,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }).start();
+      if (isFeed) {
+        if (isRight) hapticSuccess();
+        else hapticWarning();
+        bounceTopElo();
+        setLandedKey(item.instanceKey);
+        Animated.sequence([
+          Animated.spring(statsBtnBounce, {
+            toValue: 1.16,
+            damping: 11,
+            stiffness: 320,
+            useNativeDriver: true,
+          }),
+          Animated.spring(statsBtnBounce, {
+            toValue: 1,
+            damping: 14,
+            stiffness: 220,
+            useNativeDriver: true,
+          }),
+        ]).start();
+      } else {
+        onDeltaElo(eloDelta);
+        bounceTopElo();
 
-      setCelebration({
-        key: item.instanceKey,
-        correct: isRight,
-        eloDelta,
-        seconds: elapsedSec,
-        percentileBeaten,
-        avgSeconds: item.question.avgSeconds,
-      });
+        focusScrimAnim.setValue(0);
+        Animated.timing(focusScrimAnim, {
+          toValue: 1,
+          duration: 200,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true,
+        }).start();
+
+        setCelebration({
+          key: item.instanceKey,
+          correct: isRight,
+          eloDelta,
+          seconds: elapsedSec,
+          percentileBeaten,
+          avgSeconds: item.question.avgSeconds,
+        });
+      }
 
       setDeferPanelsKey(item.instanceKey);
       requestAnimationFrame(() => {
         setDeferPanelsKey((prev) => (prev === item.instanceKey ? null : prev));
       });
     },
-    [answers, bounceTopElo, focusScrimAnim, onDeltaElo]
+    [answers, bounceTopElo, focusScrimAnim, isFeed, onDeltaElo, statsBtnBounce]
   );
 
   const handleToggleSave = useCallback((questionId: string) => {
@@ -814,20 +898,39 @@ export function PracticeScreen({
     ? 'rgba(9, 9, 11, 0.78)'
     : 'rgba(229, 221, 213, 0.86)';
 
-  const gridGap = 11;
+  const gridGap = isFeed ? 10 : 11;
   const horizontalPad = 20;
   const tileWidth = Math.floor((screenWidth - horizontalPad * 2 - gridGap) / 2);
-  const tileHeight = Math.round(
-    Math.min(162, Math.max(132, viewportHeight * 0.23))
+  const tileHeight = isFeed
+    ? Math.round(Math.min(144, Math.max(114, viewportHeight * 0.215)))
+    : Math.round(Math.min(162, Math.max(132, viewportHeight * 0.23)));
+  const bottomPad = isFeed
+    ? 14
+    : Math.max(insets.bottom, 16) + 16 + Math.round(viewportHeight * 0.02);
+
+  const feedDoneCount = solvedHistory.length;
+  const feedCorrectCount = useMemo(
+    () => solvedHistory.reduce((acc, r) => acc + (r.correct ? 1 : 0), 0),
+    [solvedHistory]
   );
-  const bottomPad =
-    Math.max(insets.bottom, 16) + 16 + Math.round(viewportHeight * 0.02);
+  const feedAccuracy =
+    feedDoneCount > 0 ? Math.round((feedCorrectCount / feedDoneCount) * 100) : 0;
+  const feedBgColor = theme.isDark ? '#1A1D21' : '#FAF7F2';
+  const feedHaloColor = theme.isDark
+    ? 'rgba(82, 190, 128, 0.065)'
+    : 'rgba(46, 125, 79, 0.05)';
+  const feedDotColor = theme.isDark ? '#52BE80' : '#2E7D4F';
+  const feedPillBg = theme.isDark ? 'rgba(255, 255, 255, 0.06)' : '#FFFFFF';
+  const feedPillBorder = theme.isDark
+    ? 'rgba(255, 255, 255, 0.10)'
+    : '#E6DFD5';
 
   const renderReel = useCallback(
     ({ item }: { item: ReelQuestionInstance }) => (
       <ReelSlide
         item={item}
         theme={theme}
+        isFeed={isFeed}
         language={language}
         viewportHeight={viewportHeight}
         bottomPad={bottomPad}
@@ -863,6 +966,7 @@ export function PracticeScreen({
       celebration,
       flaggedIds,
       focusScrimAnim,
+      gridGap,
       handleBadgeLanded,
       handleBottomZoneLayout,
       handleCollapseStart,
@@ -870,6 +974,7 @@ export function PracticeScreen({
       handleOpenStats,
       handlePickOption,
       handleToggleSave,
+      isFeed,
       landedKey,
       language,
       recordsByKey,
@@ -886,7 +991,21 @@ export function PracticeScreen({
   );
 
   return (
-    <View style={styles.root}>
+    <View
+      style={[
+        styles.root,
+        isFeed && { backgroundColor: feedBgColor },
+      ]}
+    >
+      {isFeed ? (
+        <View
+          pointerEvents="none"
+          style={[
+            styles.feedHalo,
+            { backgroundColor: feedHaloColor },
+          ]}
+        />
+      ) : null}
       {/* Native UI-thread horizontal pager: [Stats (0) | Question Reel (1) | Solution (2)] */}
       <ScrollView
         ref={pagerRef}
@@ -938,43 +1057,91 @@ export function PracticeScreen({
           ]}
         >
         {/* Minimal Single-Row Header */}
-        <View style={styles.topHeader}>
+        <View style={[styles.topHeader, isFeed && styles.feedTopHeader]}>
           <View style={styles.topUtilityRow}>
-            <View style={styles.topLeftGroup}>
-              <ScaleButton
-                style={[
-                  styles.iconCircle,
-                  { backgroundColor: theme.surface, borderColor: theme.border },
-                ]}
-                onPress={onExit}
-                accessibilityLabel="Back to Home"
-              >
-                <ArrowLeftIcon size={17.5} color={theme.textPrimary} />
-              </ScaleButton>
+            {isFeed ? (
+              <View style={styles.feedHeaderLeft}>
+                <View style={styles.feedTitleRow}>
+                  <View
+                    style={[
+                      styles.feedDot,
+                      { backgroundColor: feedDotColor },
+                    ]}
+                  />
+                  <Text
+                    style={[
+                      styles.feedTitleText,
+                      { color: theme.textPrimary },
+                    ]}
+                  >
+                    Practice
+                  </Text>
+                </View>
 
-              <Animated.View
-                style={{ transform: [{ scale: eloBounceAnim }] }}
-              >
+                <Animated.View
+                  style={{ transform: [{ scale: eloBounceAnim }] }}
+                >
+                  <ScaleButton
+                    style={[
+                      styles.feedSessionPill,
+                      {
+                        backgroundColor: feedPillBg,
+                        borderColor: feedPillBorder,
+                      },
+                    ]}
+                    onPress={() => setOverallStatsOpen(true)}
+                    accessibilityLabel="View practice session summary"
+                  >
+                    <Text
+                      style={[
+                        styles.feedSessionText,
+                        { color: theme.textSecondary },
+                      ]}
+                    >
+                      {feedDoneCount === 0
+                        ? '0 done'
+                        : `${feedDoneCount} done · ${feedAccuracy}%`}
+                    </Text>
+                  </ScaleButton>
+                </Animated.View>
+              </View>
+            ) : (
+              <View style={styles.topLeftGroup}>
                 <ScaleButton
                   style={[
-                    styles.overallEloPill,
-                    {
-                      backgroundColor: theme.surface,
-                      borderColor: theme.border,
-                    },
+                    styles.iconCircle,
+                    { backgroundColor: theme.surface, borderColor: theme.border },
                   ]}
-                  onPress={() => setOverallStatsOpen(true)}
-                  accessibilityLabel="View overall ELO and session stats"
+                  onPress={() => onExit?.()}
+                  accessibilityLabel="Back to Home"
                 >
-                  <CrownIcon size={13.5} color={theme.accentWarm} />
-                  <Text
-                    style={[styles.liveEloText, { color: theme.textPrimary }]}
-                  >
-                    {liveElo.toLocaleString('en-US')}
-                  </Text>
+                  <ArrowLeftIcon size={17.5} color={theme.textPrimary} />
                 </ScaleButton>
-              </Animated.View>
-            </View>
+
+                <Animated.View
+                  style={{ transform: [{ scale: eloBounceAnim }] }}
+                >
+                  <ScaleButton
+                    style={[
+                      styles.overallEloPill,
+                      {
+                        backgroundColor: theme.surface,
+                        borderColor: theme.border,
+                      },
+                    ]}
+                    onPress={() => setOverallStatsOpen(true)}
+                    accessibilityLabel="View overall ELO and session stats"
+                  >
+                    <CrownIcon size={13.5} color={theme.accentWarm} />
+                    <Text
+                      style={[styles.liveEloText, { color: theme.textPrimary }]}
+                    >
+                      {liveElo.toLocaleString('en-US')}
+                    </Text>
+                  </ScaleButton>
+                </Animated.View>
+              </View>
+            )}
 
             <View style={styles.topRightGroup}>
               <ScaleButton
@@ -983,10 +1150,14 @@ export function PracticeScreen({
                   {
                     backgroundColor: langPopoverOpen
                       ? theme.activePillBg
-                      : theme.surface,
+                      : isFeed
+                        ? feedPillBg
+                        : theme.surface,
                     borderColor: langPopoverOpen
                       ? theme.activePillBg
-                      : theme.border,
+                      : isFeed
+                        ? feedPillBorder
+                        : theme.border,
                   },
                 ]}
                 onPress={() => setLangPopoverOpen((v) => !v)}
@@ -1022,7 +1193,10 @@ export function PracticeScreen({
               <ScaleButton
                 style={[
                   styles.compactPill,
-                  { backgroundColor: theme.surface, borderColor: theme.border },
+                  {
+                    backgroundColor: isFeed ? feedPillBg : theme.surface,
+                    borderColor: isFeed ? feedPillBorder : theme.border,
+                  },
                 ]}
                 onPress={() => {
                   setLangPopoverOpen(false);
@@ -1040,7 +1214,10 @@ export function PracticeScreen({
               <ScaleButton
                 style={[
                   styles.iconCircle,
-                  { backgroundColor: theme.surface, borderColor: theme.border },
+                  {
+                    backgroundColor: isFeed ? feedPillBg : theme.surface,
+                    borderColor: isFeed ? feedPillBorder : theme.border,
+                  },
                 ]}
                 onPress={onToggleTheme}
                 accessibilityLabel="Toggle dark and light mode"
@@ -1174,6 +1351,15 @@ export function PracticeScreen({
 const styles = StyleSheet.create({
   root: {
     flex: 1,
+    overflow: 'hidden',
+  },
+  feedHalo: {
+    position: 'absolute',
+    top: -120,
+    right: -90,
+    width: 340,
+    height: 340,
+    borderRadius: 170,
   },
   pagerScroll: {
     flex: 1,
@@ -1188,6 +1374,41 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingBottom: 6,
     zIndex: 20,
+  },
+  feedTopHeader: {
+    paddingHorizontal: 18,
+    paddingBottom: 8,
+  },
+  feedHeaderLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  feedTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  feedDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+  },
+  feedTitleText: {
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontSize: 19,
+    letterSpacing: -0.4,
+  },
+  feedSessionPill: {
+    paddingHorizontal: 9.5,
+    paddingVertical: 5,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  feedSessionText: {
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontSize: 11.5,
+    fontVariant: ['tabular-nums'],
   },
   topUtilityRow: {
     flexDirection: 'row',

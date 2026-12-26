@@ -86,6 +86,7 @@ function HomeScreen() {
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
   const [isDark, setIsDark] = useState(true);
   const [activeTab, setActiveTab] = useState<TabId>('home');
+  const [feedMounted, setFeedMounted] = useState(false);
   const [activeMode, setActiveMode] = useState<PracticeModeCardMeta>(
     PRACTICE_MODES[0]
   );
@@ -113,8 +114,10 @@ function HomeScreen() {
   const [eloPopScale] = useState(() => new Animated.Value(1));
   const [homeExitAnim] = useState(() => new Animated.Value(1));
   const [handoffAnim] = useState(() => new Animated.Value(0));
+  const [feedTabAnim] = useState(() => new Animated.Value(0));
 
   const theme = isDark ? DARK_THEME : LIGHT_THEME;
+  const isFeedTab = activeTab === 'feed';
 
   useEffect(() => {
     setStatusBarStyle(isDark ? 'light' : 'dark', true);
@@ -385,6 +388,22 @@ function HomeScreen() {
     setTopicsSheetOpen(false);
   }, []);
 
+  const handleTabChange = useCallback(
+    (tab: TabId) => {
+      if (tab === 'feed') {
+        setFeedMounted(true);
+      }
+      setActiveTab(tab);
+      Animated.timing(feedTabAnim, {
+        toValue: tab === 'feed' ? 1 : 0,
+        duration: 120,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }).start();
+    },
+    [feedTabAnim]
+  );
+
   const handleSetSelectedSubTopics = useCallback((selectedIds: string[]) => {
     const allowed = new Set(selectedIds);
     setChapters((prev) =>
@@ -413,6 +432,13 @@ function HomeScreen() {
     outputRange: [screenWidth, 0],
   });
 
+  const homeTabOpacity = feedTabAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [1, 0],
+  });
+
+  const feedNavBg = isDark ? '#1A1D21' : '#FAF7F2';
+
   return (
     <View
       style={[
@@ -431,12 +457,24 @@ function HomeScreen() {
           style={[
             styles.homeWrapper,
             {
-              paddingTop: Math.max(insets.top, 16) + 4,
               opacity: homeExitAnim,
               transform: [{ scale: homeExitScale }],
             },
           ]}
         >
+          {/* Main tab stage above persistent 5-tab navigation */}
+          <View style={styles.tabStage}>
+            <Animated.View
+              pointerEvents={isFeedTab ? 'none' : 'auto'}
+              style={[
+                StyleSheet.absoluteFill,
+                styles.homeTabPane,
+                {
+                  paddingTop: Math.max(insets.top, 16) + 4,
+                  opacity: homeTabOpacity,
+                },
+              ]}
+            >
 
           {/* 1. Top Header: Greeting + Theme Toggle + Sliding Language Switcher + Topics Trigger */}
           <Animated.View style={[styles.topSection, topStyle]}>
@@ -596,14 +634,48 @@ function HomeScreen() {
               language={selectedLang}
             />
           </Animated.View>
+            </Animated.View>
 
-          {/* 4. Hairline-Notch 5-Tab Bottom Navigation */}
-          <FloatingBottomNav
-            activeTab={activeTab}
-            onTabChange={setActiveTab}
-            theme={theme}
-            mistakesCount={3}
-          />
+            {/* FEED Tab: Relaxed MCQ Reel Practice (lazy-mounted, persistent bottom nav) */}
+            {feedMounted ? (
+              <Animated.View
+                pointerEvents={isFeedTab ? 'auto' : 'none'}
+                style={[
+                  StyleSheet.absoluteFill,
+                  { opacity: feedTabAnim },
+                ]}
+              >
+                <PracticeScreen
+                  mode="feed"
+                  theme={theme}
+                  isDark={isDark}
+                  onToggleTheme={handleToggleTheme}
+                  language={selectedLang}
+                  onLanguageChange={setSelectedLang}
+                  chapters={chapters}
+                  topicCount={selectedCount}
+                  onOpenTopics={handleOpenTopicsSheet}
+                  liveElo={displayedElo}
+                  onDeltaElo={handleDeltaElo}
+                />
+              </Animated.View>
+            ) : null}
+          </View>
+
+          {/* 4. Hairline-Notch 5-Tab Bottom Navigation (visible on Home & Feed) */}
+          <View
+            style={[
+              styles.bottomNavHost,
+              isFeedTab && { backgroundColor: feedNavBg },
+            ]}
+          >
+            <FloatingBottomNav
+              activeTab={activeTab}
+              onTabChange={handleTabChange}
+              theme={theme}
+              mistakesCount={3}
+            />
+          </View>
         </Animated.View>
       ) : null}
 
@@ -705,7 +777,17 @@ const styles = StyleSheet.create({
   },
   homeWrapper: {
     flex: 1,
+  },
+  tabStage: {
+    flex: 1,
+    position: 'relative',
+  },
+  homeTabPane: {
     justifyContent: 'space-between',
+    paddingBottom: 6,
+  },
+  bottomNavHost: {
+    width: '100%',
   },
   topSection: {
     paddingHorizontal: 22,
