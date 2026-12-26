@@ -262,9 +262,9 @@ function getLevelInfo(accuracy: number) {
 }
 
 function getLevelAccent(level: number, theme: ThemePalette): string {
-  if (level === 1) return theme.isDark ? '#D46B5E' : '#944C44';
+  if (level === 1) return theme.isDark ? '#EA8074' : '#A13D32';
   if (level === 2) return theme.accentWarm;
-  return theme.isDark ? '#43A06A' : '#2E7D4F';
+  return theme.isDark ? '#52BE80' : '#1E6E3F';
 }
 
 function getPresetSubTopicIds(
@@ -862,8 +862,17 @@ export function TopicsBottomSheet({
   });
 
   const hairlineColor = theme.isDark
-    ? 'rgba(255, 255, 255, 0.075)'
-    : 'rgba(30, 27, 24, 0.085)';
+    ? 'rgba(255, 255, 255, 0.085)'
+    : 'rgba(30, 27, 24, 0.095)';
+
+  // High-clarity local ink hierarchy so text never washes out over the rug texture
+  const inkPrimary = theme.textPrimary;
+  const inkSecondary = theme.isDark ? '#C9C3BC' : '#57524C';
+  const inkSubtle = theme.isDark ? '#9E978F' : '#6B655D';
+  const inkOff = theme.isDark ? '#8B857E' : '#736D65';
+  const readingScrim = theme.isDark
+    ? 'rgba(13, 12, 16, 0.34)'
+    : 'rgba(250, 248, 244, 0.44)';
 
   const saveLedgeColor = theme.isDark ? '#B7AEA0' : '#090807';
 
@@ -909,7 +918,12 @@ export function TopicsBottomSheet({
           </View>
 
           {/* Subtle <150ms Cross-Fade Overlay: [0: All Chapters] <-> [1: Chapter Sub-Topics] */}
-          <View style={styles.deckViewport}>
+          <View
+            style={[
+              styles.deckViewport,
+              { backgroundColor: readingScrim },
+            ]}
+          >
             {/* PAGE 0: Main Chapters List */}
             <Animated.View
               style={[StyleSheet.absoluteFill, listLayerStyle]}
@@ -919,16 +933,11 @@ export function TopicsBottomSheet({
                 <View style={styles.headerLeftGroup}>
                   <CharacterMascot size={40} align="trim" />
                   <View style={styles.titleStack}>
-                    <Text
-                      style={[styles.sheetTitle, { color: theme.textPrimary }]}
-                    >
+                    <Text style={[styles.sheetTitle, { color: inkPrimary }]}>
                       Choose Quests
                     </Text>
                     <Text
-                      style={[
-                        styles.headerTagline,
-                        { color: theme.textSecondary },
-                      ]}
+                      style={[styles.headerTagline, { color: inkSecondary }]}
                     >
                       {headerTagline}
                     </Text>
@@ -942,24 +951,14 @@ export function TopicsBottomSheet({
                       activeOpacity={0.65}
                       hitSlop={10}
                     >
-                      <Text
-                        style={[
-                          styles.actionLink,
-                          { color: theme.textSecondary },
-                        ]}
-                      >
+                      <Text style={[styles.actionLink, { color: inkPrimary }]}>
                         All
                       </Text>
                     </TouchableOpacity>
                   ) : null}
 
                   {!allSelected && selectedSubTopics > 0 ? (
-                    <Text
-                      style={[
-                        styles.actionSep,
-                        { color: theme.textMuted },
-                      ]}
-                    >
+                    <Text style={[styles.actionSep, { color: inkSubtle }]}>
                       ·
                     </Text>
                   ) : null}
@@ -970,12 +969,7 @@ export function TopicsBottomSheet({
                       activeOpacity={0.65}
                       hitSlop={10}
                     >
-                      <Text
-                        style={[
-                          styles.actionLink,
-                          { color: theme.textSecondary },
-                        ]}
-                      >
+                      <Text style={[styles.actionLink, { color: inkPrimary }]}>
                         Clear
                       </Text>
                     </TouchableOpacity>
@@ -1051,10 +1045,7 @@ export function TopicsBottomSheet({
                           ]}
                         >
                           <Text
-                            style={[
-                              styles.sectionLabel,
-                              { color: theme.textMuted },
-                            ]}
+                            style={[styles.sectionLabel, { color: inkSubtle }]}
                           >
                             {section.title} ({sectionTotal})
                           </Text>
@@ -1071,8 +1062,8 @@ export function TopicsBottomSheet({
                                 styles.sectionToggleText,
                                 {
                                   color: sectionAllOn
-                                    ? theme.textMuted
-                                    : theme.textSecondary,
+                                    ? inkSubtle
+                                    : inkSecondary,
                                 },
                               ]}
                             >
@@ -1157,8 +1148,8 @@ export function TopicsBottomSheet({
                                         {
                                           color:
                                             activeCount > 0
-                                              ? theme.textPrimary
-                                              : theme.textMuted,
+                                              ? inkPrimary
+                                              : inkOff,
                                         },
                                       ]}
                                     >
@@ -1175,8 +1166,8 @@ export function TopicsBottomSheet({
                                         {
                                           color:
                                             activeCount > 0
-                                              ? theme.textPrimary
-                                              : theme.textMuted,
+                                              ? inkPrimary
+                                              : inkOff,
                                         },
                                       ]}
                                       numberOfLines={1}
@@ -1208,7 +1199,7 @@ export function TopicsBottomSheet({
                                           color:
                                             lvl.level === 1
                                               ? lvlColor
-                                              : theme.textMuted,
+                                              : inkSubtle,
                                         },
                                       ]}
                                     >
@@ -1228,7 +1219,7 @@ export function TopicsBottomSheet({
                                   <Text
                                     style={[
                                       styles.fractionText,
-                                      { color: theme.textMuted },
+                                      { color: inkSecondary },
                                     ]}
                                   >
                                     {activeCount}/{totalCount}
@@ -1236,8 +1227,8 @@ export function TopicsBottomSheet({
                                   <View style={styles.chevronSide}>
                                     <ChevronDownIcon
                                       size={12}
-                                      color={theme.textMuted}
-                                      strokeWidth={2.2}
+                                      color={inkSubtle}
+                                      strokeWidth={2.4}
                                     />
                                   </View>
                                 </TouchableOpacity>
@@ -1334,10 +1325,7 @@ export function TopicsBottomSheet({
 
                       <View style={styles.detailTitleTextCol}>
                         <Text
-                          style={[
-                            styles.detailTitle,
-                            { color: theme.textPrimary },
-                          ]}
+                          style={[styles.detailTitle, { color: inkPrimary }]}
                           numberOfLines={1}
                         >
                           {drillChapter.name}
@@ -1345,7 +1333,7 @@ export function TopicsBottomSheet({
                         <Text
                           style={[
                             styles.detailSubtitle,
-                            { color: theme.textSecondary },
+                            { color: inkSecondary },
                           ]}
                         >
                           {drillActiveCount}/{drillTotalCount} active ·{' '}
@@ -1364,10 +1352,7 @@ export function TopicsBottomSheet({
                           hitSlop={10}
                         >
                           <Text
-                            style={[
-                              styles.actionLink,
-                              { color: theme.textSecondary },
-                            ]}
+                            style={[styles.actionLink, { color: inkPrimary }]}
                           >
                             All
                           </Text>
@@ -1377,10 +1362,7 @@ export function TopicsBottomSheet({
                       {drillActiveCount > 0 &&
                       drillActiveCount < drillTotalCount ? (
                         <Text
-                          style={[
-                            styles.actionSep,
-                            { color: theme.textMuted },
-                          ]}
+                          style={[styles.actionSep, { color: inkSubtle }]}
                         >
                           ·
                         </Text>
@@ -1393,10 +1375,7 @@ export function TopicsBottomSheet({
                           hitSlop={10}
                         >
                           <Text
-                            style={[
-                              styles.actionLink,
-                              { color: theme.textSecondary },
-                            ]}
+                            style={[styles.actionLink, { color: inkPrimary }]}
                           >
                             Clear
                           </Text>
@@ -1425,7 +1404,7 @@ export function TopicsBottomSheet({
                             color:
                               drillLevel.level === 1
                                 ? drillLevelColor
-                                : theme.textSecondary,
+                                : inkSecondary,
                           },
                         ]}
                       >
@@ -1434,10 +1413,7 @@ export function TopicsBottomSheet({
                     </View>
 
                     <Text
-                      style={[
-                        styles.detailEloStat,
-                        { color: theme.textMuted },
-                      ]}
+                      style={[styles.detailEloStat, { color: inkSubtle }]}
                     >
                       {drillMastery.accuracy}% · {drillMastery.elo} Elo
                     </Text>
@@ -1454,7 +1430,7 @@ export function TopicsBottomSheet({
                       const subLvl = meta ? getLevelInfo(meta.accuracy) : null;
                       const subColor = subLvl
                         ? getLevelAccent(subLvl.level, theme)
-                        : theme.textMuted;
+                        : inkSubtle;
 
                       return (
                         <Pressable
@@ -1479,9 +1455,7 @@ export function TopicsBottomSheet({
                               style={[
                                 styles.subRowTitle,
                                 {
-                                  color: sub.selected
-                                    ? theme.textPrimary
-                                    : theme.textMuted,
+                                  color: sub.selected ? inkPrimary : inkOff,
                                 },
                               ]}
                             >
@@ -1492,15 +1466,17 @@ export function TopicsBottomSheet({
                               <View style={styles.subRowMeta}>
                                 <MasteryPips
                                   filledCount={subLvl.pips}
-                                  color={
-                                    sub.selected ? subColor : theme.textMuted
-                                  }
+                                  color={sub.selected ? subColor : inkOff}
                                   trackColor={theme.track}
                                 />
                                 <Text
                                   style={[
                                     styles.subRowMetaText,
-                                    { color: theme.textMuted },
+                                    {
+                                      color: sub.selected
+                                        ? inkSubtle
+                                        : inkOff,
+                                    },
                                   ]}
                                 >
                                   {meta.questions} Qs · {meta.elo} Elo
@@ -1602,9 +1578,7 @@ export function TopicsBottomSheet({
                   },
                 ]}
               >
-                <Text
-                  style={[styles.saveCtaText, { color: theme.textMuted }]}
-                >
+                <Text style={[styles.saveCtaText, { color: inkSubtle }]}>
                   Pick at least 1 topic
                 </Text>
               </View>
@@ -1678,17 +1652,18 @@ const styles = StyleSheet.create({
   },
   sheetTitle: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 21,
-    letterSpacing: -0.5,
+    fontSize: 22,
+    letterSpacing: -0.4,
   },
   headerTagline: {
     fontFamily: 'PlusJakartaSans_500Medium',
-    fontSize: 12,
+    fontSize: 13,
+    lineHeight: 17,
     fontVariant: ['tabular-nums'],
   },
   actionLink: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontSize: 13.5,
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 14,
   },
   presetRow: {
     paddingBottom: 12,
@@ -1718,8 +1693,8 @@ const styles = StyleSheet.create({
   },
   presetChipText: {
     fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontSize: 12.5,
-    lineHeight: 15,
+    fontSize: 13,
+    lineHeight: 16,
   },
   presetChipTextActive: {
     fontFamily: 'PlusJakartaSans_700Bold',
@@ -1739,27 +1714,27 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingBottom: 7,
+    paddingBottom: 8,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   sectionHeaderSpaced: {
-    marginTop: 20,
+    marginTop: 22,
   },
   sectionLabel: {
     fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 10,
-    letterSpacing: 1.5,
+    fontSize: 11.5,
+    letterSpacing: 1.2,
     fontVariant: ['tabular-nums'],
   },
   sectionToggleText: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontSize: 11.5,
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 12.5,
   },
   chapterRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 12.5,
+    paddingVertical: 13.5,
     gap: 10,
     borderBottomWidth: 1,
   },
@@ -1767,7 +1742,7 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 13,
   },
   glyphWell: {
     width: 34,
@@ -1785,12 +1760,12 @@ const styles = StyleSheet.create({
   },
   glyphText: {
     fontFamily: 'STIXTwoText_700Bold',
-    fontSize: 16,
-    lineHeight: 19,
+    fontSize: 15.5,
+    lineHeight: 18,
   },
   chapterTextStack: {
     flex: 1,
-    gap: 5,
+    gap: 4,
   },
   chapterTitleRow: {
     flexDirection: 'row',
@@ -1798,15 +1773,17 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   chapterName: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontSize: 14.5,
-    letterSpacing: -0.2,
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 15.5,
+    lineHeight: 20,
+    letterSpacing: -0.15,
     flexShrink: 1,
   },
   highYieldDot: {
     width: 5,
     height: 5,
     borderRadius: 2.5,
+    marginTop: 1,
   },
   levelMetaRow: {
     flexDirection: 'row',
@@ -1816,17 +1793,18 @@ const styles = StyleSheet.create({
   pipsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
+    gap: 2.5,
   },
   pipDot: {
-    width: 9,
-    height: 3.5,
-    borderRadius: 2,
+    width: 7.5,
+    height: 3,
+    borderRadius: 1.5,
   },
   levelTagText: {
     fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontSize: 10.5,
-    letterSpacing: 0.2,
+    fontSize: 12,
+    lineHeight: 15,
+    letterSpacing: 0.1,
     fontVariant: ['tabular-nums'],
   },
   chapterRightGroup: {
@@ -1841,8 +1819,8 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   fractionText: {
-    fontFamily: 'PlusJakartaSans_500Medium',
-    fontSize: 12,
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontSize: 13,
     fontVariant: ['tabular-nums'],
   },
   chevronSide: {
@@ -1890,12 +1868,14 @@ const styles = StyleSheet.create({
   },
   detailTitle: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 16.5,
-    letterSpacing: -0.3,
+    fontSize: 17.5,
+    lineHeight: 22,
+    letterSpacing: -0.25,
   },
   detailSubtitle: {
     fontFamily: 'PlusJakartaSans_500Medium',
-    fontSize: 11.5,
+    fontSize: 12.5,
+    lineHeight: 16,
     fontVariant: ['tabular-nums'],
   },
   detailMetaStrip: {
@@ -1914,12 +1894,13 @@ const styles = StyleSheet.create({
   },
   detailLevelLabel: {
     fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontSize: 11,
-    letterSpacing: 0.2,
+    fontSize: 12,
+    lineHeight: 15,
+    letterSpacing: 0.1,
   },
   detailEloStat: {
-    fontFamily: 'PlusJakartaSans_500Medium',
-    fontSize: 11.5,
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontSize: 12.5,
     fontVariant: ['tabular-nums'],
   },
   detailScrollContent: {
@@ -1930,18 +1911,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 22,
-    paddingVertical: 14,
+    paddingVertical: 14.5,
     gap: 12,
     borderBottomWidth: 1,
   },
   subRowLeft: {
     flex: 1,
-    gap: 5,
+    gap: 4.5,
   },
   subRowTitle: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontSize: 14.5,
-    lineHeight: 19,
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 15.5,
+    lineHeight: 21,
     letterSpacing: -0.15,
   },
   subRowMeta: {
@@ -1950,8 +1931,8 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   subRowMetaText: {
-    fontFamily: 'PlusJakartaSans_500Medium',
-    fontSize: 11.5,
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontSize: 12.5,
     fontVariant: ['tabular-nums'],
   },
   checkCircle: {
@@ -2003,8 +1984,8 @@ const styles = StyleSheet.create({
   },
   saveCtaText: {
     fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 14.5,
-    letterSpacing: -0.2,
+    fontSize: 15,
+    letterSpacing: -0.1,
     fontVariant: ['tabular-nums'],
   },
 });
