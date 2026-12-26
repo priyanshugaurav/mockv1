@@ -292,7 +292,17 @@ function getPresetSubTopicIds(
   return ids;
 }
 
-function MasteryPips({
+function buildSelectedSet(chapters: MathsChapter[]): Set<string> {
+  const set = new Set<string>();
+  for (const ch of chapters) {
+    for (const s of ch.subTopics) {
+      if (s.selected) set.add(s.id);
+    }
+  }
+  return set;
+}
+
+const MasteryPips = React.memo(function MasteryPips({
   filledCount,
   color,
   trackColor,
@@ -314,22 +324,24 @@ function MasteryPips({
       ))}
     </View>
   );
-}
+});
 
 interface PresetChipProps {
+  presetKey: PresetKey;
   label: string;
   dotColor?: string;
   isActive: boolean;
   theme: ThemePalette;
-  onPress: () => void;
+  onPressPreset: (preset: PresetKey) => void;
 }
 
-function PresetChip({
+const PresetChip = React.memo(function PresetChip({
+  presetKey,
   label,
   dotColor,
   isActive,
   theme,
-  onPress,
+  onPressPreset,
 }: PresetChipProps) {
   const [pressAnim] = useState(() => new Animated.Value(0));
 
@@ -381,7 +393,7 @@ function PresetChip({
           onPressIn={() => {
             Animated.timing(pressAnim, {
               toValue: 1,
-              duration: 35,
+              duration: 25,
               easing: SUBTLE_EASE,
               useNativeDriver: true,
             }).start();
@@ -389,12 +401,12 @@ function PresetChip({
           onPressOut={() => {
             Animated.timing(pressAnim, {
               toValue: 0,
-              duration: 95,
+              duration: 75,
               easing: SUBTLE_EASE,
               useNativeDriver: true,
             }).start();
           }}
-          onPress={onPress}
+          onPress={() => onPressPreset(presetKey)}
           accessibilityRole="button"
           accessibilityState={{ selected: isActive }}
         >
@@ -416,7 +428,7 @@ function PresetChip({
       </Animated.View>
     </View>
   );
-}
+});
 
 interface CrispCheckProps {
   checked: boolean;
@@ -425,13 +437,12 @@ interface CrispCheckProps {
   theme: ThemePalette;
 }
 
-function CrispCheck({
+const CrispCheck = React.memo(function CrispCheck({
   checked,
   partial = false,
   size = 20,
   theme,
 }: CrispCheckProps) {
-  const [anim] = useState(() => new Animated.Value(checked ? 1 : 0));
   const [scaleAnim] = useState(() => new Animated.Value(1));
   const prevCheckedRef = useRef(checked);
 
@@ -439,28 +450,15 @@ function CrispCheck({
     if (prevCheckedRef.current === checked) return;
     prevCheckedRef.current = checked;
 
-    Animated.parallel([
-      Animated.timing(anim, {
-        toValue: checked ? 1 : 0,
-        duration: 100,
-        easing: SUBTLE_EASE,
-        useNativeDriver: true,
-      }),
-      Animated.sequence([
-        Animated.timing(scaleAnim, {
-          toValue: checked ? 0.9 : 0.92,
-          duration: 35,
-          useNativeDriver: true,
-        }),
-        Animated.timing(scaleAnim, {
-          toValue: 1,
-          duration: 75,
-          easing: SUBTLE_EASE,
-          useNativeDriver: true,
-        }),
-      ]),
-    ]).start();
-  }, [anim, checked, scaleAnim]);
+    scaleAnim.stopAnimation();
+    scaleAnim.setValue(checked ? 0.78 : 0.9);
+    Animated.timing(scaleAnim, {
+      toValue: 1,
+      duration: checked ? 90 : 70,
+      easing: SUBTLE_EASE,
+      useNativeDriver: true,
+    }).start();
+  }, [checked, scaleAnim]);
 
   return (
     <Animated.View
@@ -480,26 +478,263 @@ function CrispCheck({
         },
       ]}
     >
-      <Animated.View style={{ opacity: anim }}>
+      {checked ? (
         <CheckIcon
           size={Math.round(size * 0.56)}
           color={theme.activePillText}
-          strokeWidth={2.8}
+          strokeWidth={2.9}
         />
-      </Animated.View>
-
-      {!checked && partial ? (
+      ) : partial ? (
         <View
           style={[
             styles.partialDash,
-            styles.partialDashAbs,
             { backgroundColor: theme.accentWarm },
           ]}
         />
       ) : null}
     </Animated.View>
   );
+});
+
+interface ChapterRowProps {
+  chapterId: string;
+  name: string;
+  activeCount: number;
+  totalCount: number;
+  theme: ThemePalette;
+  hairlineColor: string;
+  inkPrimary: string;
+  inkSecondary: string;
+  inkSubtle: string;
+  inkOff: string;
+  onOpenChapter: (chapterId: string) => void;
+  onToggleChapter: (chapterId: string) => void;
 }
+
+const ChapterRow = React.memo(function ChapterRow({
+  chapterId,
+  name,
+  activeCount,
+  totalCount,
+  theme,
+  hairlineColor,
+  inkPrimary,
+  inkSecondary,
+  inkSubtle,
+  inkOff,
+  onOpenChapter,
+  onToggleChapter,
+}: ChapterRowProps) {
+  const allOn = activeCount === totalCount;
+  const someOn = activeCount > 0 && activeCount < totalCount;
+  const mastery = CHAPTER_MASTERY[chapterId] ?? {
+    accuracy: 65,
+    elo: 1400,
+    highYield: false,
+    glyph: '•',
+  };
+  const lvl = getLevelInfo(mastery.accuracy);
+  const lvlColor = getLevelAccent(lvl.level, theme);
+
+  const keycapBg =
+    activeCount > 0
+      ? theme.isDark
+        ? '#232129'
+        : '#FAF7F2'
+      : theme.isDark
+        ? '#151419'
+        : '#EFECE6';
+  const keycapLedge = theme.isDark ? '#0B0A0E' : '#CFC6B9';
+  const keycapBorder =
+    activeCount > 0
+      ? theme.isDark
+        ? '#35323E'
+        : '#DAD2C6'
+      : theme.border;
+  const keycapBevel =
+    activeCount > 0
+      ? theme.isDark
+        ? '#454150'
+        : '#FFFFFF'
+      : theme.border;
+
+  return (
+    <Pressable
+      style={({ pressed }) => [
+        styles.chapterRow,
+        { borderBottomColor: hairlineColor },
+        pressed && {
+          backgroundColor: theme.isDark
+            ? 'rgba(255,255,255,0.04)'
+            : 'rgba(30,27,24,0.04)',
+        },
+      ]}
+      onPress={() => onOpenChapter(chapterId)}
+      accessibilityRole="button"
+      accessibilityLabel={`${name}, ${activeCount} of ${totalCount} selected`}
+    >
+      <View style={styles.chapterLeft}>
+        <View style={[styles.glyphWell, { backgroundColor: keycapLedge }]}>
+          <View
+            style={[
+              styles.glyphCap,
+              {
+                backgroundColor: keycapBg,
+                borderColor: keycapBorder,
+                borderTopColor: keycapBevel,
+              },
+            ]}
+          >
+            <Text
+              style={[
+                styles.glyphText,
+                { color: activeCount > 0 ? inkPrimary : inkOff },
+              ]}
+            >
+              {mastery.glyph}
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.chapterTextStack}>
+          <View style={styles.chapterTitleRow}>
+            <Text
+              style={[
+                styles.chapterName,
+                { color: activeCount > 0 ? inkPrimary : inkOff },
+              ]}
+              numberOfLines={1}
+            >
+              {name}
+            </Text>
+            {mastery.highYield ? (
+              <View
+                style={[
+                  styles.highYieldDot,
+                  { backgroundColor: theme.accentWarm },
+                ]}
+              />
+            ) : null}
+          </View>
+
+          <View style={styles.levelMetaRow}>
+            <MasteryPips
+              filledCount={lvl.pips}
+              color={lvlColor}
+              trackColor={theme.track}
+            />
+            <Text
+              style={[
+                styles.levelTagText,
+                { color: lvl.level === 1 ? lvlColor : inkSubtle },
+              ]}
+            >
+              LVL {lvl.level} · {lvl.label}
+            </Text>
+          </View>
+        </View>
+      </View>
+
+      <View style={styles.chapterRightGroup}>
+        <View style={styles.drillBtn}>
+          <Text style={[styles.fractionText, { color: inkSecondary }]}>
+            {activeCount}/{totalCount}
+          </Text>
+          <View style={styles.chevronSide}>
+            <ChevronDownIcon size={12} color={inkSubtle} strokeWidth={2.4} />
+          </View>
+        </View>
+
+        <Pressable
+          onPress={() => onToggleChapter(chapterId)}
+          hitSlop={12}
+          accessibilityRole="checkbox"
+          accessibilityState={{
+            checked: allOn ? true : someOn ? 'mixed' : false,
+          }}
+        >
+          <CrispCheck checked={allOn} partial={someOn} size={20} theme={theme} />
+        </Pressable>
+      </View>
+    </Pressable>
+  );
+});
+
+interface SubTopicRowProps {
+  subId: string;
+  name: string;
+  selected: boolean;
+  theme: ThemePalette;
+  hairlineColor: string;
+  inkPrimary: string;
+  inkSubtle: string;
+  inkOff: string;
+  onToggleSubTopic: (subId: string) => void;
+}
+
+const SubTopicRow = React.memo(function SubTopicRow({
+  subId,
+  name,
+  selected,
+  theme,
+  hairlineColor,
+  inkPrimary,
+  inkSubtle,
+  inkOff,
+  onToggleSubTopic,
+}: SubTopicRowProps) {
+  const meta = SUB_TOPIC_META[subId];
+  const subLvl = meta ? getLevelInfo(meta.accuracy) : null;
+  const subColor = subLvl ? getLevelAccent(subLvl.level, theme) : inkSubtle;
+
+  return (
+    <Pressable
+      style={({ pressed }) => [
+        styles.subRow,
+        { borderBottomColor: hairlineColor },
+        pressed && {
+          backgroundColor: theme.isDark
+            ? 'rgba(255,255,255,0.035)'
+            : 'rgba(30,27,24,0.035)',
+        },
+      ]}
+      onPress={() => onToggleSubTopic(subId)}
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked: selected }}
+    >
+      <View style={styles.subRowLeft}>
+        <Text
+          style={[
+            styles.subRowTitle,
+            { color: selected ? inkPrimary : inkOff },
+          ]}
+        >
+          {name}
+        </Text>
+
+        {meta && subLvl ? (
+          <View style={styles.subRowMeta}>
+            <MasteryPips
+              filledCount={subLvl.pips}
+              color={selected ? subColor : inkOff}
+              trackColor={theme.track}
+            />
+            <Text
+              style={[
+                styles.subRowMetaText,
+                { color: selected ? inkSubtle : inkOff },
+              ]}
+            >
+              {meta.questions} Qs · {meta.elo} Elo
+            </Text>
+          </View>
+        ) : null}
+      </View>
+
+      <CrispCheck checked={selected} size={20} theme={theme} />
+    </Pressable>
+  );
+});
 
 interface TopicsBottomSheetProps {
   visible: boolean;
@@ -532,6 +767,10 @@ export function TopicsBottomSheet({
   const sheetHeight = Math.round(screenHeight * 0.8);
 
   const [mounted, setMounted] = useState(visible);
+  const [prevVisible, setPrevVisible] = useState(visible);
+  const [selectedIdSet, setSelectedIdSet] = useState<Set<string>>(() =>
+    buildSelectedSet(chapters)
+  );
   const [drillChapterId, setDrillChapterId] = useState<string | null>(null);
   const [isDrilling, setIsDrilling] = useState(false);
 
@@ -541,9 +780,36 @@ export function TopicsBottomSheet({
   const [savePressAnim] = useState(() => new Animated.Value(0));
   const [countScale] = useState(() => new Animated.Value(1));
 
-  if (visible && !mounted) {
-    setMounted(true);
+  // Sync local draft set when sheet opens without re-rendering HomeScreen per tap
+  if (visible !== prevVisible) {
+    setPrevVisible(visible);
+    if (visible) {
+      setMounted(true);
+      setSelectedIdSet(buildSelectedSet(chapters));
+    }
   }
+
+  const latestSelectedRef = useRef<Set<string>>(selectedIdSet);
+  const isDirtyRef = useRef(false);
+
+  useEffect(() => {
+    latestSelectedRef.current = selectedIdSet;
+  }, [selectedIdSet]);
+
+  useEffect(() => {
+    if (visible) {
+      isDirtyRef.current = false;
+    }
+  }, [visible]);
+
+  useEffect(() => {
+    if (!mounted && isDirtyRef.current) {
+      isDirtyRef.current = false;
+      if (onSetSelectedSubTopics) {
+        onSetSelectedSubTopics(Array.from(latestSelectedRef.current));
+      }
+    }
+  }, [mounted, onSetSelectedSubTopics]);
 
   const animateClose = useCallback(() => {
     Animated.parallel([
@@ -674,20 +940,21 @@ export function TopicsBottomSheet({
     [animateClose, translateY]
   );
 
-  const selectedIdSet = useMemo(() => {
-    const set = new Set<string>();
-    for (const ch of chapters) {
-      for (const s of ch.subTopics) {
-        if (s.selected) set.add(s.id);
-      }
-    }
-    return set;
+  const chaptersById = useMemo(() => {
+    const map = new Map<string, MathsChapter>();
+    for (const ch of chapters) map.set(ch.id, ch);
+    return map;
   }, [chapters]);
 
-  const totalSubTopics = useMemo(
-    () => chapters.reduce((acc, ch) => acc + ch.subTopics.length, 0),
-    [chapters]
-  );
+  const allSubTopicIds = useMemo(() => {
+    const ids: string[] = [];
+    for (const ch of chapters) {
+      for (const s of ch.subTopics) ids.push(s.id);
+    }
+    return ids;
+  }, [chapters]);
+
+  const totalSubTopics = allSubTopicIds.length;
   const selectedSubTopics = selectedIdSet.size;
   const allSelected = selectedSubTopics === totalSubTopics;
 
@@ -703,16 +970,17 @@ export function TopicsBottomSheet({
   useEffect(() => {
     if (prevCountRef.current !== selectedSubTopics) {
       prevCountRef.current = selectedSubTopics;
+      countScale.stopAnimation();
       Animated.sequence([
         Animated.timing(countScale, {
-          toValue: 1.04,
-          duration: 45,
+          toValue: 1.03,
+          duration: 35,
           easing: Easing.out(Easing.quad),
           useNativeDriver: true,
         }),
         Animated.timing(countScale, {
           toValue: 1,
-          duration: 80,
+          duration: 70,
           easing: SUBTLE_EASE,
           useNativeDriver: true,
         }),
@@ -734,64 +1002,119 @@ export function TopicsBottomSheet({
     return null;
   }, [chapters, selectedIdSet, selectedSubTopics]);
 
-  const applySelectionIds = useCallback(
-    (ids: string[]) => {
-      if (onSetSelectedSubTopics) {
-        onSetSelectedSubTopics(ids);
+  const handleSetAllLocal = useCallback(
+    (enabled: boolean) => {
+      if (!onSetSelectedSubTopics) {
+        onSetAllTopics(enabled);
       }
+      isDirtyRef.current = true;
+      setSelectedIdSet(enabled ? new Set(allSubTopicIds) : new Set());
     },
-    [onSetSelectedSubTopics]
+    [allSubTopicIds, onSetAllTopics, onSetSelectedSubTopics]
   );
 
-  const handlePressPreset = (preset: PresetKey) => {
-    if (preset === 'ALL') {
-      onSetAllTopics(true);
-      return;
-    }
-    applySelectionIds(getPresetSubTopicIds(chapters, preset));
-  };
-
-  const handleToggleSection = (category: MathsCategory, turnOn: boolean) => {
-    const next = new Set(selectedIdSet);
-    for (const ch of chapters) {
-      if (ch.category !== category) continue;
-      for (const s of ch.subTopics) {
-        if (turnOn) next.add(s.id);
-        else next.delete(s.id);
+  const handlePressPreset = useCallback(
+    (preset: PresetKey) => {
+      if (preset === 'ALL') {
+        handleSetAllLocal(true);
+        return;
       }
-    }
-    applySelectionIds(Array.from(next));
-  };
+      isDirtyRef.current = true;
+      setSelectedIdSet(new Set(getPresetSubTopicIds(chapters, preset)));
+    },
+    [chapters, handleSetAllLocal]
+  );
+
+  const handleToggleSection = useCallback(
+    (category: MathsCategory, turnOn: boolean) => {
+      isDirtyRef.current = true;
+      setSelectedIdSet((prev) => {
+        const next = new Set(prev);
+        for (const ch of chapters) {
+          if (ch.category !== category) continue;
+          for (const s of ch.subTopics) {
+            if (turnOn) next.add(s.id);
+            else next.delete(s.id);
+          }
+        }
+        return next;
+      });
+    },
+    [chapters]
+  );
+
+  const handleToggleChapterLocal = useCallback(
+    (chapterId: string) => {
+      const target = chaptersById.get(chapterId);
+      if (!target) return;
+      if (!onSetSelectedSubTopics) {
+        onToggleChapter(chapterId);
+      }
+      isDirtyRef.current = true;
+      setSelectedIdSet((prev) => {
+        const next = new Set(prev);
+        const allOn = target.subTopics.every((s) => next.has(s.id));
+        for (const s of target.subTopics) {
+          if (allOn) next.delete(s.id);
+          else next.add(s.id);
+        }
+        return next;
+      });
+    },
+    [chaptersById, onSetSelectedSubTopics, onToggleChapter]
+  );
+
+  const handleToggleSubTopicLocal = useCallback(
+    (subTopicId: string) => {
+      if (!onSetSelectedSubTopics && drillChapterId) {
+        onToggleSubTopic(drillChapterId, subTopicId);
+      }
+      isDirtyRef.current = true;
+      setSelectedIdSet((prev) => {
+        const next = new Set(prev);
+        if (next.has(subTopicId)) next.delete(subTopicId);
+        else next.add(subTopicId);
+        return next;
+      });
+    },
+    [drillChapterId, onSetSelectedSubTopics, onToggleSubTopic]
+  );
 
   const handleClearChapter = useCallback(
     (chapterId: string) => {
-      const next = new Set(selectedIdSet);
-      const target = chapters.find((ch) => ch.id === chapterId);
+      const target = chaptersById.get(chapterId);
       if (!target) return;
-      for (const s of target.subTopics) {
-        next.delete(s.id);
-      }
-      applySelectionIds(Array.from(next));
+      isDirtyRef.current = true;
+      setSelectedIdSet((prev) => {
+        const next = new Set(prev);
+        for (const s of target.subTopics) {
+          next.delete(s.id);
+        }
+        return next;
+      });
     },
-    [applySelectionIds, chapters, selectedIdSet]
+    [chaptersById]
   );
 
   const handleSelectAllChapter = useCallback(
     (chapterId: string) => {
-      const next = new Set(selectedIdSet);
-      const target = chapters.find((ch) => ch.id === chapterId);
+      const target = chaptersById.get(chapterId);
       if (!target) return;
-      for (const s of target.subTopics) {
-        next.add(s.id);
-      }
-      applySelectionIds(Array.from(next));
+      isDirtyRef.current = true;
+      setSelectedIdSet((prev) => {
+        const next = new Set(prev);
+        for (const s of target.subTopics) {
+          next.add(s.id);
+        }
+        return next;
+      });
     },
-    [applySelectionIds, chapters, selectedIdSet]
+    [chaptersById]
   );
 
   const drillChapter = useMemo(
-    () => chapters.find((ch) => ch.id === drillChapterId) ?? null,
-    [chapters, drillChapterId]
+    () => (drillChapterId ? (chaptersById.get(drillChapterId) ?? null) : null),
+    [chaptersById, drillChapterId]
   );
   const drillMastery = drillChapter
     ? (CHAPTER_MASTERY[drillChapter.id] ?? {
@@ -806,7 +1129,10 @@ export function TopicsBottomSheet({
     ? getLevelAccent(drillLevel.level, theme)
     : theme.textSecondary;
   const drillActiveCount = drillChapter
-    ? drillChapter.subTopics.filter((s) => s.selected).length
+    ? drillChapter.subTopics.reduce(
+        (sum, s) => sum + (selectedIdSet.has(s.id) ? 1 : 0),
+        0
+      )
     : 0;
   const drillTotalCount = drillChapter ? drillChapter.subTopics.length : 0;
   const drillQuestionCount = drillChapter
@@ -947,7 +1273,7 @@ export function TopicsBottomSheet({
                 <View style={styles.headerActions}>
                   {!allSelected ? (
                     <TouchableOpacity
-                      onPress={() => onSetAllTopics(true)}
+                      onPress={() => handleSetAllLocal(true)}
                       activeOpacity={0.65}
                       hitSlop={10}
                     >
@@ -965,7 +1291,7 @@ export function TopicsBottomSheet({
 
                   {selectedSubTopics > 0 ? (
                     <TouchableOpacity
-                      onPress={() => onSetAllTopics(false)}
+                      onPress={() => handleSetAllLocal(false)}
                       activeOpacity={0.65}
                       hitSlop={10}
                     >
@@ -998,11 +1324,12 @@ export function TopicsBottomSheet({
                       return (
                         <PresetChip
                           key={preset.key}
+                          presetKey={preset.key}
                           label={preset.label}
                           dotColor={dotColor}
                           isActive={isActive}
                           theme={theme}
-                          onPress={() => handlePressPreset(preset.key)}
+                          onPressPreset={handlePressPreset}
                         />
                       );
                     })}
@@ -1030,7 +1357,12 @@ export function TopicsBottomSheet({
                     );
                     const sectionSelected = sectionChapters.reduce(
                       (sum, ch) =>
-                        sum + ch.subTopics.filter((s) => s.selected).length,
+                        sum +
+                        ch.subTopics.reduce(
+                          (inner, s) =>
+                            inner + (selectedIdSet.has(s.id) ? 1 : 0),
+                          0
+                        ),
                       0
                     );
                     const sectionAllOn = sectionSelected === sectionTotal;
@@ -1073,187 +1405,27 @@ export function TopicsBottomSheet({
                         </View>
 
                         {sectionChapters.map((chapter) => {
-                          const activeCount = chapter.subTopics.filter(
-                            (s) => s.selected
-                          ).length;
-                          const totalCount = chapter.subTopics.length;
-                          const allOn = activeCount === totalCount;
-                          const someOn =
-                            activeCount > 0 && activeCount < totalCount;
-                          const mastery = CHAPTER_MASTERY[chapter.id] ?? {
-                            accuracy: 65,
-                            elo: 1400,
-                            highYield: false,
-                            glyph: '•',
-                          };
-                          const lvl = getLevelInfo(mastery.accuracy);
-                          const lvlColor = getLevelAccent(lvl.level, theme);
-
-                          const keycapBg =
-                            activeCount > 0
-                              ? theme.isDark
-                                ? '#232129'
-                                : '#FAF7F2'
-                              : theme.isDark
-                                ? '#151419'
-                                : '#EFECE6';
-                          const keycapLedge = theme.isDark
-                            ? '#0B0A0E'
-                            : '#CFC6B9';
-                          const keycapBorder =
-                            activeCount > 0
-                              ? theme.isDark
-                                ? '#35323E'
-                                : '#DAD2C6'
-                              : theme.border;
-                          const keycapBevel =
-                            activeCount > 0
-                              ? theme.isDark
-                                ? '#454150'
-                                : '#FFFFFF'
-                              : theme.border;
+                          const activeCount = chapter.subTopics.reduce(
+                            (sum, s) => sum + (selectedIdSet.has(s.id) ? 1 : 0),
+                            0
+                          );
 
                           return (
-                            <Pressable
+                            <ChapterRow
                               key={chapter.id}
-                              style={({ pressed }) => [
-                                styles.chapterRow,
-                                { borderBottomColor: hairlineColor },
-                                pressed && {
-                                  backgroundColor: theme.isDark
-                                    ? 'rgba(255,255,255,0.04)'
-                                    : 'rgba(30,27,24,0.04)',
-                                },
-                              ]}
-                              onPress={() => openChapter(chapter.id)}
-                              accessibilityRole="button"
-                              accessibilityLabel={`${chapter.name}, ${activeCount} of ${totalCount} selected`}
-                            >
-                              <View style={styles.chapterLeft}>
-                                <View
-                                  style={[
-                                    styles.glyphWell,
-                                    { backgroundColor: keycapLedge },
-                                  ]}
-                                >
-                                  <View
-                                    style={[
-                                      styles.glyphCap,
-                                      {
-                                        backgroundColor: keycapBg,
-                                        borderColor: keycapBorder,
-                                        borderTopColor: keycapBevel,
-                                      },
-                                    ]}
-                                  >
-                                    <Text
-                                      style={[
-                                        styles.glyphText,
-                                        {
-                                          color:
-                                            activeCount > 0
-                                              ? inkPrimary
-                                              : inkOff,
-                                        },
-                                      ]}
-                                    >
-                                      {mastery.glyph}
-                                    </Text>
-                                  </View>
-                                </View>
-
-                                <View style={styles.chapterTextStack}>
-                                  <View style={styles.chapterTitleRow}>
-                                    <Text
-                                      style={[
-                                        styles.chapterName,
-                                        {
-                                          color:
-                                            activeCount > 0
-                                              ? inkPrimary
-                                              : inkOff,
-                                        },
-                                      ]}
-                                      numberOfLines={1}
-                                    >
-                                      {chapter.name}
-                                    </Text>
-                                    {mastery.highYield ? (
-                                      <View
-                                        style={[
-                                          styles.highYieldDot,
-                                          {
-                                            backgroundColor: theme.accentWarm,
-                                          },
-                                        ]}
-                                      />
-                                    ) : null}
-                                  </View>
-
-                                  <View style={styles.levelMetaRow}>
-                                    <MasteryPips
-                                      filledCount={lvl.pips}
-                                      color={lvlColor}
-                                      trackColor={theme.track}
-                                    />
-                                    <Text
-                                      style={[
-                                        styles.levelTagText,
-                                        {
-                                          color:
-                                            lvl.level === 1
-                                              ? lvlColor
-                                              : inkSubtle,
-                                        },
-                                      ]}
-                                    >
-                                      LVL {lvl.level} · {lvl.label}
-                                    </Text>
-                                  </View>
-                                </View>
-                              </View>
-
-                              <View style={styles.chapterRightGroup}>
-                                <View style={styles.drillBtn}>
-                                  <Text
-                                    style={[
-                                      styles.fractionText,
-                                      { color: inkSecondary },
-                                    ]}
-                                  >
-                                    {activeCount}/{totalCount}
-                                  </Text>
-                                  <View style={styles.chevronSide}>
-                                    <ChevronDownIcon
-                                      size={12}
-                                      color={inkSubtle}
-                                      strokeWidth={2.4}
-                                    />
-                                  </View>
-                                </View>
-
-                                <TouchableOpacity
-                                  onPress={() => onToggleChapter(chapter.id)}
-                                  activeOpacity={0.7}
-                                  hitSlop={10}
-                                  accessibilityRole="checkbox"
-                                  accessibilityState={{
-                                    checked: allOn
-                                      ? true
-                                      : someOn
-                                        ? 'mixed'
-                                        : false,
-                                  }}
-                                >
-                                  <CrispCheck
-                                    checked={allOn}
-                                    partial={someOn}
-                                    size={20}
-                                    theme={theme}
-                                  />
-                                </TouchableOpacity>
-                              </View>
-                            </Pressable>
+                              chapterId={chapter.id}
+                              name={chapter.name}
+                              activeCount={activeCount}
+                              totalCount={chapter.subTopics.length}
+                              theme={theme}
+                              hairlineColor={hairlineColor}
+                              inkPrimary={inkPrimary}
+                              inkSecondary={inkSecondary}
+                              inkSubtle={inkSubtle}
+                              inkOff={inkOff}
+                              onOpenChapter={openChapter}
+                              onToggleChapter={handleToggleChapterLocal}
+                            />
                           );
                         })}
                       </View>
@@ -1424,74 +1596,20 @@ export function TopicsBottomSheet({
                     contentContainerStyle={styles.detailScrollContent}
                     showsVerticalScrollIndicator={false}
                   >
-                    {drillChapter.subTopics.map((sub) => {
-                      const meta = SUB_TOPIC_META[sub.id];
-                      const subLvl = meta ? getLevelInfo(meta.accuracy) : null;
-                      const subColor = subLvl
-                        ? getLevelAccent(subLvl.level, theme)
-                        : inkSubtle;
-
-                      return (
-                        <Pressable
-                          key={sub.id}
-                          style={({ pressed }) => [
-                            styles.subRow,
-                            { borderBottomColor: hairlineColor },
-                            pressed && {
-                              backgroundColor: theme.isDark
-                                ? 'rgba(255,255,255,0.035)'
-                                : 'rgba(30,27,24,0.035)',
-                            },
-                          ]}
-                          onPress={() =>
-                            onToggleSubTopic(drillChapter.id, sub.id)
-                          }
-                          accessibilityRole="checkbox"
-                          accessibilityState={{ checked: sub.selected }}
-                        >
-                          <View style={styles.subRowLeft}>
-                            <Text
-                              style={[
-                                styles.subRowTitle,
-                                {
-                                  color: sub.selected ? inkPrimary : inkOff,
-                                },
-                              ]}
-                            >
-                              {sub.name}
-                            </Text>
-
-                            {meta && subLvl ? (
-                              <View style={styles.subRowMeta}>
-                                <MasteryPips
-                                  filledCount={subLvl.pips}
-                                  color={sub.selected ? subColor : inkOff}
-                                  trackColor={theme.track}
-                                />
-                                <Text
-                                  style={[
-                                    styles.subRowMetaText,
-                                    {
-                                      color: sub.selected
-                                        ? inkSubtle
-                                        : inkOff,
-                                    },
-                                  ]}
-                                >
-                                  {meta.questions} Qs · {meta.elo} Elo
-                                </Text>
-                              </View>
-                            ) : null}
-                          </View>
-
-                          <CrispCheck
-                            checked={sub.selected}
-                            size={20}
-                            theme={theme}
-                          />
-                        </Pressable>
-                      );
-                    })}
+                    {drillChapter.subTopics.map((sub) => (
+                      <SubTopicRow
+                        key={sub.id}
+                        subId={sub.id}
+                        name={sub.name}
+                        selected={selectedIdSet.has(sub.id)}
+                        theme={theme}
+                        hairlineColor={hairlineColor}
+                        inkPrimary={inkPrimary}
+                        inkSubtle={inkSubtle}
+                        inkOff={inkOff}
+                        onToggleSubTopic={handleToggleSubTopicLocal}
+                      />
+                    ))}
                   </ScrollView>
                 </Animated.View>
               ) : null}
