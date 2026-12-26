@@ -47,6 +47,7 @@ import {
 } from './src/components/LanguageSwitcher';
 import {
   INITIAL_MATHS_CHAPTERS,
+  MathsCategory,
   MathsChapter,
   TopicsBottomSheet,
 } from './src/components/TopicsBottomSheet';
@@ -377,6 +378,18 @@ function HomeScreen() {
     );
   }, []);
 
+  const handleSetCategory = useCallback((category: MathsCategory) => {
+    setChapters((prev) =>
+      prev.map((ch) => {
+        const enable = ch.category === category;
+        return {
+          ...ch,
+          subTopics: ch.subTopics.map((s) => ({ ...s, selected: enable })),
+        };
+      })
+    );
+  }, []);
+
   const homeExitScale = homeExitAnim.interpolate({
     inputRange: [0, 1],
     outputRange: [0.94, 1],
@@ -642,6 +655,7 @@ function HomeScreen() {
         onToggleChapter={handleToggleChapter}
         onToggleSubTopic={handleToggleSubTopic}
         onSetAllTopics={handleSetAllTopics}
+        onSetCategory={handleSetCategory}
         onClose={() => setTopicsSheetOpen(false)}
         theme={theme}
       />

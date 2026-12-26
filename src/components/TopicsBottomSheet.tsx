@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Animated,
-  Dimensions,
   Easing,
   LayoutAnimation,
   Modal,
@@ -13,6 +12,7 @@ import {
   Text,
   TouchableOpacity,
   UIManager,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -165,58 +165,35 @@ export const INITIAL_MATHS_CHAPTERS: MathsChapter[] = [
   },
 ];
 
-const CATEGORY_SECTIONS: { key: MathsCategory; title: string }[] = [
-  { key: 'ARITHMETIC', title: 'ARITHMETIC' },
-  { key: 'ADVANCE', title: 'ADVANCE MATHS' },
-  { key: 'MISC', title: 'DI & STATISTICS' },
+// Compact tile display labels for instant 2-column visual scanning
+const SHORT_CHAPTER_LABELS: Record<string, string> = {
+  'ch-num': 'Number System',
+  'ch-pct': 'Ratio & %',
+  'ch-pl': 'Profit & Loss',
+  'ch-si': 'SI & CI',
+  'ch-tw': 'Time & Work',
+  'ch-tsd': 'Speed & Dist.',
+  'ch-alg': 'Algebra',
+  'ch-geo': 'Geometry',
+  'ch-mens': 'Mensuration',
+  'ch-trig': 'Trigonometry',
+  'ch-misc': 'DI & Stats',
+};
+
+const CATEGORY_SECTIONS: { key: MathsCategory; title: string; short: string }[] = [
+  { key: 'ARITHMETIC', title: 'ARITHMETIC', short: 'Arithmetic' },
+  { key: 'ADVANCE', title: 'ADVANCE MATHS', short: 'Advance' },
+  { key: 'MISC', title: 'DI & STATS', short: 'DI & Stats' },
 ];
 
-interface MinimalCheckProps {
-  checked: boolean;
-  partial?: boolean;
-  size?: number;
-  theme: ThemePalette;
-}
+type PresetId = 'ALL' | MathsCategory;
 
-function MinimalCheck({
-  checked,
-  partial = false,
-  size = 20,
-  theme,
-}: MinimalCheckProps) {
-  return (
-    <View
-      style={[
-        styles.checkCircle,
-        {
-          width: size,
-          height: size,
-          borderRadius: size / 2,
-          borderColor: checked
-            ? theme.activePillBg
-            : partial
-              ? theme.textSecondary
-              : theme.border,
-          backgroundColor: checked ? theme.activePillBg : 'transparent',
-        },
-      ]}
-    >
-      {checked ? (
-        <CheckIcon
-          size={Math.round(size * 0.56)}
-          color={theme.activePillText}
-          strokeWidth={2.8}
-        />
-      ) : partial ? (
-        <View
-          style={[
-            styles.partialDash,
-            { backgroundColor: theme.textSecondary },
-          ]}
-        />
-      ) : null}
-    </View>
-  );
+function chunkPairs<T>(items: T[]): T[][] {
+  const rows: T[][] = [];
+  for (let i = 0; i < items.length; i += 2) {
+    rows.push(items.slice(i, i + 2));
+  }
+  return rows;
 }
 
 interface TopicsBottomSheetProps {
@@ -225,12 +202,14 @@ interface TopicsBottomSheetProps {
   onToggleChapter: (chapterId: string) => void;
   onToggleSubTopic: (chapterId: string, subTopicId: string) => void;
   onSetAllTopics: (enabled: boolean) => void;
+  onSetCategory?: (category: MathsCategory) => void;
   onClose: () => void;
   theme: ThemePalette;
 }
 
 /**
- * Minimal hairline-separated accordion bottom sheet for SSC CGL Maths chapters & sub-topics.
+ * Fast, minimal 2-column chapter grid selector with 1-tap category presets
+ * and inline expandable sub-topic chips. All 11 Maths chapters are visible at a glance.
  */
 export function TopicsBottomSheet({
   visible,
@@ -238,16 +217,18 @@ export function TopicsBottomSheet({
   onToggleChapter,
   onToggleSubTopic,
   onSetAllTopics,
+  onSetCategory,
   onClose,
   theme,
 }: TopicsBottomSheetProps) {
   const insets = useSafeAreaInsets();
-  const sheetHeight = Math.round(Dimensions.get('window').height * 0.62);
+  const { height: screenHeight } = useWindowDimensions();
+  const sheetHeight = Math.round(screenHeight * 0.72);
 
   const [mounted, setMounted] = useState(visible);
-  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({
-    'ch-num': true,
-  });
+  const [expandedChapterId, setExpandedChapterId] = useState<string | null>(
+    null
+  );
 
   const [backdropOpacity] = useState(() => new Animated.Value(0));
   const [translateY] = useState(() => new Animated.Value(sheetHeight));
@@ -260,13 +241,13 @@ export function TopicsBottomSheet({
     Animated.parallel([
       Animated.timing(backdropOpacity, {
         toValue: 0,
-        duration: 200,
+        duration: 180,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
       Animated.timing(translateY, {
         toValue: sheetHeight,
-        duration: 220,
+        duration: 210,
         easing: Easing.in(Easing.cubic),
         useNativeDriver: true,
       }),
@@ -285,14 +266,14 @@ export function TopicsBottomSheet({
       Animated.parallel([
         Animated.timing(backdropOpacity, {
           toValue: 1,
-          duration: 240,
+          duration: 220,
           easing: Easing.out(Easing.cubic),
           useNativeDriver: true,
         }),
         Animated.spring(translateY, {
           toValue: 0,
           damping: 22,
-          stiffness: 220,
+          stiffness: 240,
           useNativeDriver: true,
         }),
       ]).start();
@@ -300,12 +281,12 @@ export function TopicsBottomSheet({
       Animated.parallel([
         Animated.timing(backdropOpacity, {
           toValue: 0,
-          duration: 200,
+          duration: 180,
           useNativeDriver: true,
         }),
         Animated.timing(translateY, {
           toValue: sheetHeight,
-          duration: 220,
+          duration: 200,
           useNativeDriver: true,
         }),
       ]).start(() => setMounted(false));
@@ -338,14 +319,6 @@ export function TopicsBottomSheet({
     [translateY, animateClose]
   );
 
-  const toggleExpand = (chapterId: string) => {
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-    setExpandedIds((prev) => ({
-      ...prev,
-      [chapterId]: !prev[chapterId],
-    }));
-  };
-
   const totalSubTopics = useMemo(
     () => chapters.reduce((acc, ch) => acc + ch.subTopics.length, 0),
     [chapters]
@@ -360,9 +333,44 @@ export function TopicsBottomSheet({
   );
   const allSelected = selectedSubTopics === totalSubTopics;
 
+  // Detect which quick preset is currently exclusively active
+  const activePreset: PresetId | null = useMemo(() => {
+    if (selectedSubTopics === totalSubTopics) return 'ALL';
+    if (selectedSubTopics === 0) return null;
+    for (const sec of CATEGORY_SECTIONS) {
+      const match = chapters.every((ch) =>
+        ch.category === sec.key
+          ? ch.subTopics.every((s) => s.selected)
+          : ch.subTopics.every((s) => !s.selected)
+      );
+      if (match) return sec.key;
+    }
+    return null;
+  }, [chapters, selectedSubTopics, totalSubTopics]);
+
+  const handlePressPreset = (preset: PresetId) => {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    if (preset === 'ALL') {
+      onSetAllTopics(true);
+      return;
+    }
+    if (onSetCategory) {
+      onSetCategory(preset);
+    }
+  };
+
+  const handleToggleExpand = (chapterId: string) => {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setExpandedChapterId((prev) => (prev === chapterId ? null : chapterId));
+  };
+
   const hairlineColor = theme.isDark
     ? 'rgba(255, 255, 255, 0.08)'
     : 'rgba(30, 27, 24, 0.09)';
+
+  const tileOffBg = theme.isDark
+    ? 'rgba(255, 255, 255, 0.025)'
+    : 'rgba(30, 27, 24, 0.025)';
 
   if (!mounted) return null;
 
@@ -398,7 +406,7 @@ export function TopicsBottomSheet({
         >
           <AtmosphericBackground theme={theme} />
 
-          {/* Clean Drag Handle + Minimal Header */}
+          {/* Swipe Handle + Clean Header */}
           <View {...handlePanResponder.panHandlers} style={styles.dragArea}>
             <View
               style={[styles.handlePill, { backgroundColor: theme.border }]}
@@ -407,56 +415,108 @@ export function TopicsBottomSheet({
             <View style={styles.sheetHeader}>
               <View style={styles.titleRow}>
                 <Text style={[styles.sheetTitle, { color: theme.textPrimary }]}>
-                  Maths
+                  Topics
                 </Text>
-                <Text style={[styles.sheetCount, { color: theme.textMuted }]}>
-                  {selectedSubTopics}/{totalSubTopics}
-                </Text>
-              </View>
-
-              <View style={styles.headerActions}>
-                <TouchableOpacity
-                  onPress={() => onSetAllTopics(!allSelected)}
-                  activeOpacity={0.65}
-                  hitSlop={8}
+                <View
+                  style={[
+                    styles.countBadge,
+                    {
+                      backgroundColor:
+                        selectedSubTopics === 0
+                          ? theme.isDark
+                            ? 'rgba(168, 88, 79, 0.22)'
+                            : 'rgba(148, 76, 68, 0.12)'
+                          : theme.surface,
+                      borderColor:
+                        selectedSubTopics === 0
+                          ? theme.accentCrimson
+                          : theme.border,
+                    },
+                  ]}
                 >
                   <Text
                     style={[
-                      styles.actionLink,
-                      { color: theme.textSecondary },
+                      styles.countBadgeText,
+                      {
+                        color:
+                          selectedSubTopics === 0
+                            ? theme.accentCrimson
+                            : theme.textSecondary,
+                      },
                     ]}
                   >
-                    {allSelected ? 'Clear' : 'All'}
+                    {selectedSubTopics}/{totalSubTopics}
                   </Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  onPress={animateClose}
-                  activeOpacity={0.65}
-                  hitSlop={8}
-                >
-                  <Text
-                    style={[
-                      styles.doneLink,
-                      { color: theme.textPrimary },
-                    ]}
-                  >
-                    Done
-                  </Text>
-                </TouchableOpacity>
+                </View>
               </View>
+
+              <TouchableOpacity
+                onPress={() => onSetAllTopics(!allSelected)}
+                activeOpacity={0.65}
+                hitSlop={10}
+              >
+                <Text
+                  style={[styles.actionLink, { color: theme.textSecondary }]}
+                >
+                  {allSelected ? 'Clear all' : 'Select all'}
+                </Text>
+              </TouchableOpacity>
             </View>
+          </View>
+
+          {/* 1-Tap Category Quick Presets */}
+          <View style={styles.presetRow}>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.presetScrollContent}
+            >
+              {([{ key: 'ALL' as PresetId, short: 'All Maths' }, ...CATEGORY_SECTIONS]).map(
+                (item) => {
+                  const isActive = activePreset === item.key;
+                  return (
+                    <TouchableOpacity
+                      key={item.key}
+                      style={[
+                        styles.presetPill,
+                        {
+                          backgroundColor: isActive
+                            ? theme.activePillBg
+                            : theme.surface,
+                          borderColor: isActive
+                            ? theme.activePillBg
+                            : theme.border,
+                        },
+                      ]}
+                      onPress={() => handlePressPreset(item.key)}
+                      activeOpacity={0.72}
+                    >
+                      <Text
+                        style={[
+                          styles.presetPillText,
+                          {
+                            color: isActive
+                              ? theme.activePillText
+                              : theme.textSecondary,
+                          },
+                          isActive && styles.presetPillTextActive,
+                        ]}
+                      >
+                        {item.short}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                }
+              )}
+            </ScrollView>
           </View>
 
           <View style={[styles.divider, { backgroundColor: hairlineColor }]} />
 
-          {/* Clean Hairline Accordion List */}
+          {/* Fast 2-Column Visual Chapter Grid with Inline Sub-Topic Chip Drawers */}
           <ScrollView
             style={styles.scrollList}
-            contentContainerStyle={[
-              styles.scrollContent,
-              { paddingBottom: Math.max(insets.bottom, 20) + 12 },
-            ]}
+            contentContainerStyle={styles.scrollContent}
             showsVerticalScrollIndicator={false}
           >
             {CATEGORY_SECTIONS.map((section, secIdx) => {
@@ -464,6 +524,7 @@ export function TopicsBottomSheet({
                 (c) => c.category === section.key
               );
               if (sectionChapters.length === 0) return null;
+              const rows = chunkPairs(sectionChapters);
 
               return (
                 <View key={section.key}>
@@ -477,124 +538,292 @@ export function TopicsBottomSheet({
                     {section.title}
                   </Text>
 
-                  {sectionChapters.map((chapter) => {
-                    const activeCount = chapter.subTopics.filter(
-                      (s) => s.selected
-                    ).length;
-                    const totalCount = chapter.subTopics.length;
-                    const allOn = activeCount === totalCount;
-                    const someOn = activeCount > 0 && activeCount < totalCount;
-                    const isExpanded = Boolean(expandedIds[chapter.id]);
+                  <View style={styles.gridRows}>
+                    {rows.map((pair, rIdx) => {
+                      const expandedInRow = pair.find(
+                        (ch) => ch.id === expandedChapterId
+                      );
 
-                    return (
-                      <View
-                        key={chapter.id}
-                        style={[
-                          styles.chapterBlock,
-                          { borderBottomColor: hairlineColor },
-                        ]}
-                      >
-                        <View style={styles.chapterRow}>
-                          <TouchableOpacity
-                            style={styles.chapterLeft}
-                            onPress={() => toggleExpand(chapter.id)}
-                            activeOpacity={0.65}
-                          >
+                      return (
+                        <View key={`${section.key}-r-${rIdx}`} style={styles.rowGroup}>
+                          <View style={styles.tileRow}>
+                            {pair.map((chapter) => {
+                              const activeCount = chapter.subTopics.filter(
+                                (s) => s.selected
+                              ).length;
+                              const totalCount = chapter.subTopics.length;
+                              const allOn = activeCount === totalCount;
+                              const someOn =
+                                activeCount > 0 && activeCount < totalCount;
+                              const isExpanded =
+                                expandedChapterId === chapter.id;
+
+                              const tileBg = allOn
+                                ? theme.surfaceElevated
+                                : someOn
+                                  ? theme.surface
+                                  : tileOffBg;
+                              const tileBorder = allOn
+                                ? theme.isDark
+                                  ? 'rgba(247, 245, 242, 0.3)'
+                                  : 'rgba(30, 27, 24, 0.32)'
+                                : someOn
+                                  ? theme.accentWarm
+                                  : theme.border;
+
+                              return (
+                                <Pressable
+                                  key={chapter.id}
+                                  style={[
+                                    styles.chapterTile,
+                                    {
+                                      backgroundColor: tileBg,
+                                      borderColor: isExpanded
+                                        ? theme.accentCrimson
+                                        : tileBorder,
+                                    },
+                                  ]}
+                                  onPress={() => onToggleChapter(chapter.id)}
+                                  accessibilityRole="button"
+                                  accessibilityState={{
+                                    selected: activeCount > 0,
+                                  }}
+                                >
+                                  {/* Top Row: Chapter Name + Status Check Dot */}
+                                  <View style={styles.tileTopRow}>
+                                    <Text
+                                      style={[
+                                        styles.tileTitle,
+                                        {
+                                          color:
+                                            activeCount > 0
+                                              ? theme.textPrimary
+                                              : theme.textMuted,
+                                        },
+                                      ]}
+                                      numberOfLines={1}
+                                      adjustsFontSizeToFit
+                                      minimumFontScale={0.86}
+                                    >
+                                      {SHORT_CHAPTER_LABELS[chapter.id] ??
+                                        chapter.name}
+                                    </Text>
+
+                                    <View
+                                      style={[
+                                        styles.statusCircle,
+                                        {
+                                          borderColor: allOn
+                                            ? theme.activePillBg
+                                            : someOn
+                                              ? theme.accentWarm
+                                              : theme.border,
+                                          backgroundColor: allOn
+                                            ? theme.activePillBg
+                                            : 'transparent',
+                                        },
+                                      ]}
+                                    >
+                                      {allOn ? (
+                                        <CheckIcon
+                                          size={10}
+                                          color={theme.activePillText}
+                                          strokeWidth={3}
+                                        />
+                                      ) : someOn ? (
+                                        <View
+                                          style={[
+                                            styles.partialDash,
+                                            {
+                                              backgroundColor: theme.accentWarm,
+                                            },
+                                          ]}
+                                        />
+                                      ) : null}
+                                    </View>
+                                  </View>
+
+                                  {/* Bottom Row: Compact Fraction + Sub-Topic Expand Trigger */}
+                                  <View style={styles.tileBottomRow}>
+                                    <Text
+                                      style={[
+                                        styles.tileFraction,
+                                        {
+                                          color: allOn
+                                            ? theme.textSecondary
+                                            : someOn
+                                              ? theme.accentWarm
+                                              : theme.textMuted,
+                                        },
+                                      ]}
+                                    >
+                                      {activeCount}/{totalCount} topics
+                                    </Text>
+
+                                    <TouchableOpacity
+                                      style={[
+                                        styles.expandChip,
+                                        {
+                                          backgroundColor: isExpanded
+                                            ? theme.isDark
+                                              ? 'rgba(168, 88, 79, 0.22)'
+                                              : 'rgba(148, 76, 68, 0.12)'
+                                            : theme.isDark
+                                              ? 'rgba(255, 255, 255, 0.06)'
+                                              : 'rgba(30, 27, 24, 0.06)',
+                                        },
+                                      ]}
+                                      onPress={() =>
+                                        handleToggleExpand(chapter.id)
+                                      }
+                                      hitSlop={8}
+                                      activeOpacity={0.7}
+                                      accessibilityLabel={`Filter sub-topics inside ${chapter.name}`}
+                                    >
+                                      <View
+                                        style={
+                                          isExpanded
+                                            ? styles.chevronOpen
+                                            : undefined
+                                        }
+                                      >
+                                        <ChevronDownIcon
+                                          size={11}
+                                          color={
+                                            isExpanded
+                                              ? theme.accentCrimson
+                                              : theme.textSecondary
+                                          }
+                                          strokeWidth={2.2}
+                                        />
+                                      </View>
+                                    </TouchableOpacity>
+                                  </View>
+                                </Pressable>
+                              );
+                            })}
+
+                            {/* Keep odd final chapter half-width symmetrically */}
+                            {pair.length === 1 ? (
+                              <View style={styles.tileSpacer} />
+                            ) : null}
+                          </View>
+
+                          {/* Inline Sub-Topic Chip Drawer directly beneath the tapped row */}
+                          {expandedInRow ? (
                             <View
                               style={[
-                                styles.chevronWrap,
-                                isExpanded && styles.chevronExpanded,
-                              ]}
-                            >
-                              <ChevronDownIcon
-                                size={14}
-                                color={theme.textMuted}
-                                strokeWidth={2}
-                              />
-                            </View>
-
-                            <Text
-                              style={[
-                                styles.chapterName,
+                                styles.subChipDrawer,
                                 {
-                                  color:
-                                    activeCount > 0
-                                      ? theme.textPrimary
-                                      : theme.textMuted,
+                                  backgroundColor: theme.surface,
+                                  borderColor: theme.border,
                                 },
                               ]}
                             >
-                              {chapter.name}
-                            </Text>
-
-                            <Text
-                              style={[
-                                styles.fractionText,
-                                { color: theme.textMuted },
-                              ]}
-                            >
-                              {activeCount}/{totalCount}
-                            </Text>
-                          </TouchableOpacity>
-
-                          <TouchableOpacity
-                            onPress={() => onToggleChapter(chapter.id)}
-                            activeOpacity={0.7}
-                            hitSlop={10}
-                          >
-                            <MinimalCheck
-                              checked={allOn}
-                              partial={someOn}
-                              size={20}
-                              theme={theme}
-                            />
-                          </TouchableOpacity>
-                        </View>
-
-                        {isExpanded ? (
-                          <View
-                            style={[
-                              styles.subTopicsContainer,
-                              { borderLeftColor: hairlineColor },
-                            ]}
-                          >
-                            {chapter.subTopics.map((sub) => (
-                              <TouchableOpacity
-                                key={sub.id}
-                                style={styles.subTopicRow}
-                                onPress={() =>
-                                  onToggleSubTopic(chapter.id, sub.id)
-                                }
-                                activeOpacity={0.65}
+                              <Text
+                                style={[
+                                  styles.drawerHeading,
+                                  { color: theme.textMuted },
+                                ]}
                               >
-                                <Text
-                                  style={[
-                                    styles.subTopicName,
-                                    {
-                                      color: sub.selected
-                                        ? theme.textSecondary
-                                        : theme.textMuted,
-                                    },
-                                  ]}
-                                >
-                                  {sub.name}
-                                </Text>
-                                <MinimalCheck
-                                  checked={sub.selected}
-                                  size={17}
-                                  theme={theme}
-                                />
-                              </TouchableOpacity>
-                            ))}
-                          </View>
-                        ) : null}
-                      </View>
-                    );
-                  })}
+                                {expandedInRow.name.toUpperCase()}
+                              </Text>
+
+                              <View style={styles.chipsWrap}>
+                                {expandedInRow.subTopics.map((sub) => (
+                                  <TouchableOpacity
+                                    key={sub.id}
+                                    style={[
+                                      styles.subChip,
+                                      {
+                                        backgroundColor: sub.selected
+                                          ? theme.activePillBg
+                                          : 'transparent',
+                                        borderColor: sub.selected
+                                          ? theme.activePillBg
+                                          : theme.border,
+                                      },
+                                    ]}
+                                    onPress={() =>
+                                      onToggleSubTopic(expandedInRow.id, sub.id)
+                                    }
+                                    activeOpacity={0.72}
+                                  >
+                                    {sub.selected ? (
+                                      <CheckIcon
+                                        size={10}
+                                        color={theme.activePillText}
+                                        strokeWidth={2.8}
+                                      />
+                                    ) : null}
+                                    <Text
+                                      style={[
+                                        styles.subChipText,
+                                        {
+                                          color: sub.selected
+                                            ? theme.activePillText
+                                            : theme.textSecondary,
+                                        },
+                                      ]}
+                                    >
+                                      {sub.name}
+                                    </Text>
+                                  </TouchableOpacity>
+                                ))}
+                              </View>
+                            </View>
+                          ) : null}
+                        </View>
+                      );
+                    })}
+                  </View>
                 </View>
               );
             })}
           </ScrollView>
+
+          {/* Clean Sticky Footer Bar */}
+          <View
+            style={[
+              styles.footerBar,
+              {
+                borderTopColor: hairlineColor,
+                paddingBottom: Math.max(insets.bottom, 14),
+                backgroundColor: theme.bgEdge,
+              },
+            ]}
+          >
+            <Text
+              style={[
+                styles.footerStatus,
+                {
+                  color:
+                    selectedSubTopics === 0
+                      ? theme.accentCrimson
+                      : theme.textSecondary,
+                },
+              ]}
+            >
+              {selectedSubTopics === 0
+                ? 'Select at least 1 topic'
+                : `${selectedSubTopics} sub-topics active`}
+            </Text>
+
+            <TouchableOpacity
+              style={[
+                styles.doneButton,
+                { backgroundColor: theme.activePillBg },
+              ]}
+              onPress={animateClose}
+              activeOpacity={0.8}
+            >
+              <Text
+                style={[styles.doneButtonText, { color: theme.activePillText }]}
+              >
+                Done
+              </Text>
+            </TouchableOpacity>
+          </View>
         </Animated.View>
       </View>
     </Modal>
@@ -607,7 +836,7 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   backdrop: {
-    backgroundColor: 'rgba(10, 10, 12, 0.5)',
+    backgroundColor: 'rgba(10, 10, 12, 0.54)',
   },
   sheet: {
     width: '100%',
@@ -620,49 +849,66 @@ const styles = StyleSheet.create({
   },
   dragArea: {
     paddingTop: 10,
-    paddingBottom: 14,
-    paddingHorizontal: 24,
+    paddingBottom: 12,
+    paddingHorizontal: 20,
     alignItems: 'center',
   },
   handlePill: {
     width: 36,
     height: 4,
     borderRadius: 2,
-    marginBottom: 14,
+    marginBottom: 12,
   },
   sheetHeader: {
     width: '100%',
     flexDirection: 'row',
-    alignItems: 'baseline',
+    alignItems: 'center',
     justifyContent: 'space-between',
   },
   titleRow: {
     flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: 8,
+    alignItems: 'center',
+    gap: 9,
   },
   sheetTitle: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
     fontSize: 22,
     letterSpacing: -0.5,
   },
-  sheetCount: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontSize: 13,
-    fontVariant: ['tabular-nums'],
+  countBadge: {
+    borderRadius: 999,
+    borderWidth: 1,
+    paddingHorizontal: 8,
+    paddingVertical: 2.5,
   },
-  headerActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 18,
+  countBadgeText: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 11.5,
+    fontVariant: ['tabular-nums'],
   },
   actionLink: {
     fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontSize: 14,
+    fontSize: 13.5,
   },
-  doneLink: {
+  presetRow: {
+    paddingBottom: 12,
+  },
+  presetScrollContent: {
+    paddingHorizontal: 20,
+    gap: 7,
+  },
+  presetPill: {
+    borderRadius: 999,
+    borderWidth: 1,
+    paddingHorizontal: 13,
+    paddingVertical: 7,
+  },
+  presetPillText: {
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontSize: 12,
+  },
+  presetPillTextActive: {
     fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 14,
   },
   divider: {
     height: 1,
@@ -671,78 +917,137 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingHorizontal: 24,
+    paddingHorizontal: 20,
     paddingTop: 14,
+    paddingBottom: 20,
   },
   sectionLabel: {
     fontFamily: 'PlusJakartaSans_700Bold',
     fontSize: 10,
-    letterSpacing: 1.5,
-    marginBottom: 4,
+    letterSpacing: 1.4,
+    marginBottom: 8,
   },
   sectionLabelSpaced: {
-    marginTop: 20,
+    marginTop: 18,
   },
-  chapterBlock: {
-    borderBottomWidth: 1,
+  gridRows: {
+    gap: 8,
   },
-  chapterRow: {
+  rowGroup: {
+    gap: 8,
+  },
+  tileRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  tileSpacer: {
+    flex: 1,
+  },
+  chapterTile: {
+    flex: 1,
+    borderRadius: 15,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  tileTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 15,
-    gap: 12,
+    gap: 6,
   },
-  chapterLeft: {
+  tileTitle: {
     flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  chevronWrap: {
-    transform: [{ rotate: '-90deg' }],
-  },
-  chevronExpanded: {
-    transform: [{ rotate: '0deg' }],
-  },
-  chapterName: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontSize: 15,
-    letterSpacing: -0.2,
-    flexShrink: 1,
-  },
-  fractionText: {
-    fontFamily: 'PlusJakartaSans_500Medium',
-    fontSize: 12,
-    fontVariant: ['tabular-nums'],
-  },
-  subTopicsContainer: {
-    marginLeft: 7,
-    paddingLeft: 18,
-    marginBottom: 10,
-    borderLeftWidth: 1,
-  },
-  subTopicRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 9,
-    gap: 12,
-  },
-  subTopicName: {
-    flex: 1,
-    fontFamily: 'PlusJakartaSans_500Medium',
+    fontFamily: 'PlusJakartaSans_700Bold',
     fontSize: 13.5,
-    lineHeight: 18,
+    lineHeight: 17,
+    letterSpacing: -0.2,
   },
-  checkCircle: {
+  statusCircle: {
+    width: 17,
+    height: 17,
+    borderRadius: 8.5,
     borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
   },
   partialDash: {
-    width: 8,
+    width: 7,
     height: 2,
     borderRadius: 1,
+  },
+  tileBottomRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  tileFraction: {
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontSize: 11,
+    fontVariant: ['tabular-nums'],
+  },
+  expandChip: {
+    width: 22,
+    height: 20,
+    borderRadius: 7,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  chevronOpen: {
+    transform: [{ rotate: '180deg' }],
+  },
+  subChipDrawer: {
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+    gap: 9,
+  },
+  drawerHeading: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 9.5,
+    letterSpacing: 1.1,
+  },
+  chipsWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 7,
+  },
+  subChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    borderRadius: 999,
+    borderWidth: 1,
+    paddingHorizontal: 11,
+    paddingVertical: 6.5,
+  },
+  subChipText: {
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontSize: 12,
+  },
+  footerBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    borderTopWidth: 1,
+  },
+  footerStatus: {
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontSize: 13,
+    fontVariant: ['tabular-nums'],
+  },
+  doneButton: {
+    borderRadius: 999,
+    paddingHorizontal: 24,
+    paddingVertical: 10,
+  },
+  doneButtonText: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 13.5,
   },
 });
