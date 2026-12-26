@@ -235,8 +235,8 @@ const SUB_TOPIC_META: Record<string, SubTopicMeta> = {
 };
 
 const FOCUS_THRESHOLD = 58;
-const PRO_EASE = Easing.bezier(0.16, 1, 0.3, 1);
-const EXIT_EASE = Easing.bezier(0.32, 0, 0.67, 0);
+const PRO_EASE = Easing.bezier(0.22, 1, 0.36, 1);
+const SUBTLE_EASE = Easing.out(Easing.cubic);
 
 const CATEGORY_SECTIONS: { key: MathsCategory; title: string }[] = [
   { key: 'ARITHMETIC', title: 'ARITHMETIC' },
@@ -381,16 +381,16 @@ function PresetChip({
           onPressIn={() => {
             Animated.timing(pressAnim, {
               toValue: 1,
-              duration: 40,
-              easing: PRO_EASE,
+              duration: 35,
+              easing: SUBTLE_EASE,
               useNativeDriver: true,
             }).start();
           }}
           onPressOut={() => {
             Animated.timing(pressAnim, {
               toValue: 0,
-              duration: 110,
-              easing: PRO_EASE,
+              duration: 95,
+              easing: SUBTLE_EASE,
               useNativeDriver: true,
             }).start();
           }}
@@ -442,20 +442,20 @@ function CrispCheck({
     Animated.parallel([
       Animated.timing(anim, {
         toValue: checked ? 1 : 0,
-        duration: 120,
-        easing: PRO_EASE,
+        duration: 100,
+        easing: SUBTLE_EASE,
         useNativeDriver: true,
       }),
       Animated.sequence([
         Animated.timing(scaleAnim, {
-          toValue: checked ? 0.88 : 0.9,
-          duration: 45,
+          toValue: checked ? 0.9 : 0.92,
+          duration: 35,
           useNativeDriver: true,
         }),
         Animated.timing(scaleAnim, {
           toValue: 1,
-          duration: 115,
-          easing: PRO_EASE,
+          duration: 75,
+          easing: SUBTLE_EASE,
           useNativeDriver: true,
         }),
       ]),
@@ -501,183 +501,6 @@ function CrispCheck({
   );
 }
 
-interface SubTopicRowProps {
-  index: number;
-  chapterKey: string;
-  subTopic: MathsSubTopic;
-  meta?: SubTopicMeta;
-  isTopYield: boolean;
-  isLast: boolean;
-  hairlineColor: string;
-  theme: ThemePalette;
-  onPress: () => void;
-}
-
-function SubTopicRow({
-  index,
-  chapterKey,
-  subTopic,
-  meta,
-  isTopYield,
-  isLast,
-  hairlineColor,
-  theme,
-  onPress,
-}: SubTopicRowProps) {
-  const [pressScale] = useState(() => new Animated.Value(1));
-  const [revealAnim] = useState(() => new Animated.Value(0));
-
-  useEffect(() => {
-    revealAnim.setValue(0);
-    Animated.timing(revealAnim, {
-      toValue: 1,
-      duration: 210,
-      delay: Math.min(index, 5) * 26 + 24,
-      easing: PRO_EASE,
-      useNativeDriver: true,
-    }).start();
-  }, [chapterKey, index, revealAnim]);
-
-  const subLvl = meta ? getLevelInfo(meta.accuracy) : null;
-  const subColor = subLvl
-    ? getLevelAccent(subLvl.level, theme)
-    : theme.textMuted;
-
-  const indexLabel = String(index + 1).padStart(2, '0');
-
-  const rowRevealStyle = {
-    opacity: revealAnim,
-    transform: [
-      {
-        translateY: revealAnim.interpolate({
-          inputRange: [0, 1],
-          outputRange: [10, 0],
-        }),
-      },
-      { scale: pressScale },
-    ],
-  };
-
-  return (
-    <Animated.View style={rowRevealStyle}>
-      <Pressable
-        style={({ pressed }) => [
-          styles.subRow,
-          !isLast && {
-            borderBottomWidth: StyleSheet.hairlineWidth,
-            borderBottomColor: hairlineColor,
-          },
-          pressed && {
-            backgroundColor: theme.isDark
-              ? 'rgba(255, 255, 255, 0.045)'
-              : 'rgba(30, 27, 24, 0.04)',
-          },
-        ]}
-        onPressIn={() => {
-          Animated.timing(pressScale, {
-            toValue: 0.986,
-            duration: 50,
-            easing: PRO_EASE,
-            useNativeDriver: true,
-          }).start();
-        }}
-        onPressOut={() => {
-          Animated.timing(pressScale, {
-            toValue: 1,
-            duration: 120,
-            easing: PRO_EASE,
-            useNativeDriver: true,
-          }).start();
-        }}
-        onPress={onPress}
-        accessibilityRole="checkbox"
-        accessibilityState={{ checked: subTopic.selected }}
-      >
-        <View
-          style={[
-            styles.subIndexBadge,
-            {
-              backgroundColor: subTopic.selected
-                ? theme.isDark
-                  ? 'rgba(247, 245, 242, 0.09)'
-                  : 'rgba(30, 27, 24, 0.065)'
-                : 'transparent',
-              borderColor: subTopic.selected
-                ? 'transparent'
-                : theme.border,
-            },
-          ]}
-        >
-          <Text
-            style={[
-              styles.subIndexText,
-              {
-                color: subTopic.selected
-                  ? theme.textPrimary
-                  : theme.textMuted,
-              },
-            ]}
-          >
-            {indexLabel}
-          </Text>
-        </View>
-
-        <View style={styles.subRowCenter}>
-          <View style={styles.subTitleLine}>
-            <Text
-              style={[
-                styles.subRowTitle,
-                {
-                  color: subTopic.selected
-                    ? theme.textPrimary
-                    : theme.textMuted,
-                },
-              ]}
-            >
-              {subTopic.name}
-            </Text>
-          </View>
-
-          {meta && subLvl ? (
-            <View style={styles.subRowMetaLine}>
-              <MasteryPips
-                filledCount={subLvl.pips}
-                color={subTopic.selected ? subColor : theme.textMuted}
-                trackColor={theme.track}
-              />
-              <Text
-                style={[styles.subRowMetaText, { color: theme.textMuted }]}
-              >
-                {meta.questions} Qs · {meta.elo} Elo
-              </Text>
-              {isTopYield ? (
-                <View style={styles.topYieldTag}>
-                  <View
-                    style={[
-                      styles.topYieldDot,
-                      { backgroundColor: theme.accentWarm },
-                    ]}
-                  />
-                  <Text
-                    style={[
-                      styles.topYieldText,
-                      { color: theme.accentWarm },
-                    ]}
-                  >
-                    Most asked
-                  </Text>
-                </View>
-              ) : null}
-            </View>
-          ) : null}
-        </View>
-
-        <CrispCheck checked={subTopic.selected} size={21} theme={theme} />
-      </Pressable>
-    </Animated.View>
-  );
-}
-
 interface TopicsBottomSheetProps {
   visible: boolean;
   chapters: MathsChapter[];
@@ -690,9 +513,9 @@ interface TopicsBottomSheetProps {
 }
 
 /**
- * Playful, minimal Topics Deck (80% height) featuring a buttery 60fps
- * horizontal drill-in slide instead of laggy LayoutAnimation accordions,
- * encouraging LVL mastery pips, tactile preset chips, and a companion mascot cameo.
+ * Playful, minimal Topics Deck (80% height) with subtle <150ms transitions,
+ * encouraging LVL mastery pips, tactile preset chips, clear controls,
+ * and a companion mascot cameo.
  */
 export function TopicsBottomSheet({
   visible,
@@ -705,16 +528,16 @@ export function TopicsBottomSheet({
   theme,
 }: TopicsBottomSheetProps) {
   const insets = useSafeAreaInsets();
-  const { width: screenWidth, height: screenHeight } = useWindowDimensions();
+  const { height: screenHeight } = useWindowDimensions();
   const sheetHeight = Math.round(screenHeight * 0.8);
-  const pageWidth = Math.max(1, screenWidth - 2);
 
   const [mounted, setMounted] = useState(visible);
   const [drillChapterId, setDrillChapterId] = useState<string | null>(null);
+  const [isDrilling, setIsDrilling] = useState(false);
 
   const [backdropOpacity] = useState(() => new Animated.Value(0));
   const [translateY] = useState(() => new Animated.Value(sheetHeight));
-  const [pageProgress] = useState(() => new Animated.Value(0));
+  const [drillAnim] = useState(() => new Animated.Value(0));
   const [savePressAnim] = useState(() => new Animated.Value(0));
   const [countScale] = useState(() => new Animated.Value(1));
 
@@ -726,41 +549,42 @@ export function TopicsBottomSheet({
     Animated.parallel([
       Animated.timing(backdropOpacity, {
         toValue: 0,
-        duration: 165,
-        easing: Easing.out(Easing.cubic),
+        duration: 120,
+        easing: SUBTLE_EASE,
         useNativeDriver: true,
       }),
       Animated.timing(translateY, {
         toValue: sheetHeight,
-        duration: 195,
+        duration: 135,
         easing: Easing.in(Easing.cubic),
         useNativeDriver: true,
       }),
     ]).start(({ finished }) => {
       if (finished) {
-        pageProgress.setValue(0);
+        drillAnim.setValue(0);
+        setIsDrilling(false);
         setDrillChapterId(null);
         setMounted(false);
         onClose();
       }
     });
-  }, [backdropOpacity, onClose, pageProgress, sheetHeight, translateY]);
+  }, [backdropOpacity, drillAnim, onClose, sheetHeight, translateY]);
 
   useEffect(() => {
     if (visible) {
       translateY.setValue(sheetHeight);
       backdropOpacity.setValue(0);
-      pageProgress.setValue(0);
+      drillAnim.setValue(0);
       Animated.parallel([
         Animated.timing(backdropOpacity, {
           toValue: 1,
-          duration: 190,
-          easing: PRO_EASE,
+          duration: 130,
+          easing: SUBTLE_EASE,
           useNativeDriver: true,
         }),
         Animated.timing(translateY, {
           toValue: 0,
-          duration: 235,
+          duration: 145,
           easing: PRO_EASE,
           useNativeDriver: true,
         }),
@@ -769,96 +593,60 @@ export function TopicsBottomSheet({
       Animated.parallel([
         Animated.timing(backdropOpacity, {
           toValue: 0,
-          duration: 160,
+          duration: 120,
           useNativeDriver: true,
         }),
         Animated.timing(translateY, {
           toValue: sheetHeight,
-          duration: 190,
+          duration: 135,
           useNativeDriver: true,
         }),
       ]).start(() => {
-        pageProgress.setValue(0);
+        drillAnim.setValue(0);
+        setIsDrilling(false);
         setDrillChapterId(null);
         setMounted(false);
       });
     }
-  }, [backdropOpacity, mounted, pageProgress, sheetHeight, translateY, visible]);
+  }, [backdropOpacity, drillAnim, mounted, sheetHeight, translateY, visible]);
 
   const openChapter = useCallback(
     (chapterId: string) => {
       setDrillChapterId(chapterId);
-      pageProgress.stopAnimation();
-      Animated.timing(pageProgress, {
+      setIsDrilling(true);
+      drillAnim.stopAnimation();
+      Animated.timing(drillAnim, {
         toValue: 1,
-        duration: 215,
-        easing: PRO_EASE,
+        duration: 130,
+        easing: SUBTLE_EASE,
         useNativeDriver: true,
       }).start();
     },
-    [pageProgress]
+    [drillAnim]
   );
 
   const backToChapters = useCallback(() => {
-    pageProgress.stopAnimation();
-    Animated.timing(pageProgress, {
+    setIsDrilling(false);
+    drillAnim.stopAnimation();
+    Animated.timing(drillAnim, {
       toValue: 0,
-      duration: 180,
-      easing: EXIT_EASE,
+      duration: 115,
+      easing: SUBTLE_EASE,
       useNativeDriver: true,
     }).start(({ finished }) => {
       if (finished) {
         setDrillChapterId(null);
       }
     });
-  }, [pageProgress]);
+  }, [drillAnim]);
 
   const handleRequestClose = useCallback(() => {
-    if (drillChapterId) {
+    if (isDrilling) {
       backToChapters();
       return;
     }
     animateClose();
-  }, [animateClose, backToChapters, drillChapterId]);
-
-  const backPanResponder = useMemo(
-    () =>
-      PanResponder.create({
-        onMoveShouldSetPanResponder: (_, gs) =>
-          Boolean(drillChapterId) &&
-          gs.dx > 12 &&
-          Math.abs(gs.dx) > Math.abs(gs.dy) * 1.6,
-        onPanResponderMove: (_, gs) => {
-          if (gs.dx <= 0) {
-            pageProgress.setValue(1);
-            return;
-          }
-          const progress = Math.max(0, 1 - gs.dx / (pageWidth * 0.55));
-          pageProgress.setValue(progress);
-        },
-        onPanResponderRelease: (_, gs) => {
-          if (gs.dx > 64 || gs.vx > 0.45) {
-            backToChapters();
-          } else {
-            Animated.timing(pageProgress, {
-              toValue: 1,
-              duration: 165,
-              easing: PRO_EASE,
-              useNativeDriver: true,
-            }).start();
-          }
-        },
-        onPanResponderTerminate: () => {
-          Animated.timing(pageProgress, {
-            toValue: 1,
-            duration: 165,
-            easing: PRO_EASE,
-            useNativeDriver: true,
-          }).start();
-        },
-      }),
-    [backToChapters, drillChapterId, pageProgress, pageWidth]
-  );
+  }, [animateClose, backToChapters, isDrilling]);
 
   const handlePanResponder = useMemo(
     () =>
@@ -876,8 +664,8 @@ export function TopicsBottomSheet({
           } else {
             Animated.timing(translateY, {
               toValue: 0,
-              duration: 160,
-              easing: PRO_EASE,
+              duration: 120,
+              easing: SUBTLE_EASE,
               useNativeDriver: true,
             }).start();
           }
@@ -917,15 +705,15 @@ export function TopicsBottomSheet({
       prevCountRef.current = selectedSubTopics;
       Animated.sequence([
         Animated.timing(countScale, {
-          toValue: 1.045,
-          duration: 60,
+          toValue: 1.04,
+          duration: 45,
           easing: Easing.out(Easing.quad),
           useNativeDriver: true,
         }),
         Animated.timing(countScale, {
           toValue: 1,
-          duration: 110,
-          easing: PRO_EASE,
+          duration: 80,
+          easing: SUBTLE_EASE,
           useNativeDriver: true,
         }),
       ]).start();
@@ -975,18 +763,31 @@ export function TopicsBottomSheet({
     applySelectionIds(Array.from(next));
   };
 
-  const handleSetChapter = (chapter: MathsChapter, turnOn: boolean) => {
-    if (!onSetSelectedSubTopics) {
-      onToggleChapter(chapter.id);
-      return;
-    }
-    const next = new Set(selectedIdSet);
-    for (const s of chapter.subTopics) {
-      if (turnOn) next.add(s.id);
-      else next.delete(s.id);
-    }
-    applySelectionIds(Array.from(next));
-  };
+  const handleClearChapter = useCallback(
+    (chapterId: string) => {
+      const next = new Set(selectedIdSet);
+      const target = chapters.find((ch) => ch.id === chapterId);
+      if (!target) return;
+      for (const s of target.subTopics) {
+        next.delete(s.id);
+      }
+      applySelectionIds(Array.from(next));
+    },
+    [applySelectionIds, chapters, selectedIdSet]
+  );
+
+  const handleSelectAllChapter = useCallback(
+    (chapterId: string) => {
+      const next = new Set(selectedIdSet);
+      const target = chapters.find((ch) => ch.id === chapterId);
+      if (!target) return;
+      for (const s of target.subTopics) {
+        next.add(s.id);
+      }
+      applySelectionIds(Array.from(next));
+    },
+    [applySelectionIds, chapters, selectedIdSet]
+  );
 
   const drillChapter = useMemo(
     () => chapters.find((ch) => ch.id === drillChapterId) ?? null,
@@ -994,42 +795,58 @@ export function TopicsBottomSheet({
   );
   const drillMastery = drillChapter
     ? (CHAPTER_MASTERY[drillChapter.id] ?? {
-        accuracy: 65,
-        elo: 1400,
-        highYield: false,
-        glyph: '•',
-      })
+      accuracy: 65,
+      elo: 1400,
+      highYield: false,
+      glyph: '•',
+    })
     : null;
   const drillLevel = drillMastery ? getLevelInfo(drillMastery.accuracy) : null;
   const drillLevelColor = drillLevel
     ? getLevelAccent(drillLevel.level, theme)
     : theme.textSecondary;
-
-  const drillSelectedCount = drillChapter
+  const drillActiveCount = drillChapter
     ? drillChapter.subTopics.filter((s) => s.selected).length
     : 0;
   const drillTotalCount = drillChapter ? drillChapter.subTopics.length : 0;
-  const drillAllOn = drillTotalCount > 0 && drillSelectedCount === drillTotalCount;
-  const drillQuestionsTotal = useMemo(() => {
-    if (!drillChapter) return 0;
-    return drillChapter.subTopics.reduce(
-      (sum, s) => sum + (SUB_TOPIC_META[s.id]?.questions ?? 0),
-      0
-    );
-  }, [drillChapter]);
-  const topSubTopicId = useMemo(() => {
-    if (!drillChapter) return null;
-    let bestId: string | null = null;
-    let bestQ = -1;
-    for (const s of drillChapter.subTopics) {
-      const q = SUB_TOPIC_META[s.id]?.questions ?? 0;
-      if (q > bestQ) {
-        bestQ = q;
-        bestId = s.id;
-      }
-    }
-    return bestId;
-  }, [drillChapter]);
+  const drillQuestionCount = drillChapter
+    ? drillChapter.subTopics.reduce(
+        (sum, s) => sum + (SUB_TOPIC_META[s.id]?.questions ?? 0),
+        0
+      )
+    : 0;
+
+  const listLayerStyle = {
+    opacity: drillAnim.interpolate({
+      inputRange: [0, 0.7, 1],
+      outputRange: [1, 0, 0],
+      extrapolate: 'clamp' as const,
+    }),
+    transform: [
+      {
+        translateX: drillAnim.interpolate({
+          inputRange: [0, 1],
+          outputRange: [0, -10],
+        }),
+      },
+    ],
+  };
+
+  const detailLayerStyle = {
+    opacity: drillAnim.interpolate({
+      inputRange: [0, 0.15, 1],
+      outputRange: [0, 1, 1],
+      extrapolate: 'clamp' as const,
+    }),
+    transform: [
+      {
+        translateX: drillAnim.interpolate({
+          inputRange: [0, 1],
+          outputRange: [14, 0],
+        }),
+      },
+    ],
+  };
 
   const headerTagline =
     selectedSubTopics === 0
@@ -1043,54 +860,6 @@ export function TopicsBottomSheet({
     inputRange: [0, 1],
     outputRange: [0, 3],
   });
-
-  const chaptersLayerStyle = {
-    opacity: pageProgress.interpolate({
-      inputRange: [0, 1],
-      outputRange: [1, 0.2],
-      extrapolate: 'clamp',
-    }),
-    transform: [
-      {
-        translateX: pageProgress.interpolate({
-          inputRange: [0, 1],
-          outputRange: [0, -24],
-          extrapolate: 'clamp',
-        }),
-      },
-      {
-        scale: pageProgress.interpolate({
-          inputRange: [0, 1],
-          outputRange: [1, 0.955],
-          extrapolate: 'clamp',
-        }),
-      },
-    ],
-  };
-
-  const detailLayerStyle = {
-    opacity: pageProgress.interpolate({
-      inputRange: [0, 0.35, 1],
-      outputRange: [0, 0.94, 1],
-      extrapolate: 'clamp',
-    }),
-    transform: [
-      {
-        translateX: pageProgress.interpolate({
-          inputRange: [0, 1],
-          outputRange: [pageWidth * 0.22, 0],
-          extrapolate: 'clamp',
-        }),
-      },
-      {
-        scale: pageProgress.interpolate({
-          inputRange: [0, 1],
-          outputRange: [0.98, 1],
-          extrapolate: 'clamp',
-        }),
-      },
-    ],
-  };
 
   const hairlineColor = theme.isDark
     ? 'rgba(255, 255, 255, 0.075)'
@@ -1139,12 +908,12 @@ export function TopicsBottomSheet({
             />
           </View>
 
-          {/* 60fps Depth-Push Deck: [Chapters underneath] <- [Sub-Topics overlay] */}
+          {/* Subtle <150ms Cross-Fade Overlay: [0: All Chapters] <-> [1: Chapter Sub-Topics] */}
           <View style={styles.deckViewport}>
-            {/* PAGE 0: Main Chapters Deck */}
+            {/* PAGE 0: Main Chapters List */}
             <Animated.View
-              pointerEvents={drillChapterId ? 'none' : 'auto'}
-              style={[StyleSheet.absoluteFill, chaptersLayerStyle]}
+              style={[StyleSheet.absoluteFill, listLayerStyle]}
+              pointerEvents={isDrilling ? 'none' : 'auto'}
             >
               <View style={styles.sheetHeader}>
                 <View style={styles.headerLeftGroup}>
@@ -1166,7 +935,7 @@ export function TopicsBottomSheet({
                   </View>
                 </View>
 
-                <View style={styles.inlineActions}>
+                <View style={styles.headerActions}>
                   {!allSelected ? (
                     <TouchableOpacity
                       onPress={() => onSetAllTopics(true)}
@@ -1186,7 +955,10 @@ export function TopicsBottomSheet({
 
                   {!allSelected && selectedSubTopics > 0 ? (
                     <Text
-                      style={[styles.actionDot, { color: theme.textMuted }]}
+                      style={[
+                        styles.actionSep,
+                        { color: theme.textMuted },
+                      ]}
                     >
                       ·
                     </Text>
@@ -1201,7 +973,7 @@ export function TopicsBottomSheet({
                       <Text
                         style={[
                           styles.actionLink,
-                          { color: theme.textPrimary },
+                          { color: theme.textSecondary },
                         ]}
                       >
                         Clear
@@ -1211,579 +983,543 @@ export function TopicsBottomSheet({
                 </View>
               </View>
 
-              {/* Single Slim Tactile Preset Strip */}
-              <View style={styles.presetRow}>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.presetScrollContent}
-                >
-                  {PRESETS.map((preset) => {
-                    const isActive = activePreset === preset.key;
-                    const dotColor =
-                      preset.key === 'FOCUS'
-                        ? theme.isDark
-                          ? '#D46B5E'
-                          : '#944C44'
-                        : preset.key === 'HIGH_YIELD'
-                          ? theme.accentWarm
-                          : undefined;
-
-                    return (
-                      <PresetChip
-                        key={preset.key}
-                        label={preset.label}
-                        dotColor={dotColor}
-                        isActive={isActive}
-                        theme={theme}
-                        onPress={() => handlePressPreset(preset.key)}
-                      />
-                    );
-                  })}
-                </ScrollView>
-              </View>
-
-              <View
-                style={[styles.divider, { backgroundColor: hairlineColor }]}
-              />
-
-              <ScrollView
-                style={styles.scrollList}
-                contentContainerStyle={styles.scrollContent}
-                showsVerticalScrollIndicator={false}
-              >
-                {CATEGORY_SECTIONS.map((section, secIdx) => {
-                  const sectionChapters = chapters.filter(
-                    (c) => c.category === section.key
-                  );
-                  if (sectionChapters.length === 0) return null;
-
-                  const sectionTotal = sectionChapters.reduce(
-                    (sum, ch) => sum + ch.subTopics.length,
-                    0
-                  );
-                  const sectionSelected = sectionChapters.reduce(
-                    (sum, ch) =>
-                      sum + ch.subTopics.filter((s) => s.selected).length,
-                    0
-                  );
-                  const sectionAllOn = sectionSelected === sectionTotal;
-
-                  return (
-                    <View key={section.key}>
-                      <View
-                        style={[
-                          styles.sectionHeaderRow,
-                          secIdx > 0 && styles.sectionHeaderSpaced,
-                          { borderBottomColor: hairlineColor },
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.sectionLabel,
-                            { color: theme.textMuted },
-                          ]}
-                        >
-                          {section.title} ({sectionTotal})
-                        </Text>
-
-                        <View style={styles.inlineActions}>
-                          {!sectionAllOn ? (
-                            <TouchableOpacity
-                              onPress={() =>
-                                handleToggleSection(section.key, true)
-                              }
-                              activeOpacity={0.65}
-                              hitSlop={10}
-                            >
-                              <Text
-                                style={[
-                                  styles.sectionToggleText,
-                                  { color: theme.textSecondary },
-                                ]}
-                              >
-                                All
-                              </Text>
-                            </TouchableOpacity>
-                          ) : null}
-
-                          {!sectionAllOn && sectionSelected > 0 ? (
-                            <Text
-                              style={[
-                                styles.sectionActionDot,
-                                { color: theme.textMuted },
-                              ]}
-                            >
-                              ·
-                            </Text>
-                          ) : null}
-
-                          {sectionSelected > 0 ? (
-                            <TouchableOpacity
-                              onPress={() =>
-                                handleToggleSection(section.key, false)
-                              }
-                              activeOpacity={0.65}
-                              hitSlop={10}
-                            >
-                              <Text
-                                style={[
-                                  styles.sectionToggleText,
-                                  { color: theme.textMuted },
-                                ]}
-                              >
-                                Clear
-                              </Text>
-                            </TouchableOpacity>
-                          ) : null}
-                        </View>
-                      </View>
-
-                      {sectionChapters.map((chapter) => {
-                        const activeCount = chapter.subTopics.filter(
-                          (s) => s.selected
-                        ).length;
-                        const totalCount = chapter.subTopics.length;
-                        const allOn = activeCount === totalCount;
-                        const someOn =
-                          activeCount > 0 && activeCount < totalCount;
-                        const mastery = CHAPTER_MASTERY[chapter.id] ?? {
-                          accuracy: 65,
-                          elo: 1400,
-                          highYield: false,
-                          glyph: '•',
-                        };
-                        const lvl = getLevelInfo(mastery.accuracy);
-                        const lvlColor = getLevelAccent(lvl.level, theme);
-
-                        const keycapBg =
-                          activeCount > 0
-                            ? theme.isDark
-                              ? '#232129'
-                              : '#FAF7F2'
-                            : theme.isDark
-                              ? '#151419'
-                              : '#EFECE6';
-                        const keycapLedge = theme.isDark
-                          ? '#0B0A0E'
-                          : '#CFC6B9';
-                        const keycapBorder =
-                          activeCount > 0
-                            ? theme.isDark
-                              ? '#35323E'
-                              : '#DAD2C6'
-                            : theme.border;
-                        const keycapBevel =
-                          activeCount > 0
-                            ? theme.isDark
-                              ? '#454150'
-                              : '#FFFFFF'
-                            : theme.border;
-
-                        return (
-                          <View
-                            key={chapter.id}
-                            style={[
-                              styles.chapterRow,
-                              { borderBottomColor: hairlineColor },
-                            ]}
-                          >
-                            <TouchableOpacity
-                              style={styles.chapterLeft}
-                              onPress={() => openChapter(chapter.id)}
-                              activeOpacity={0.68}
-                            >
-                              <View
-                                style={[
-                                  styles.glyphWell,
-                                  { backgroundColor: keycapLedge },
-                                ]}
-                              >
-                                <View
-                                  style={[
-                                    styles.glyphCap,
-                                    {
-                                      backgroundColor: keycapBg,
-                                      borderColor: keycapBorder,
-                                      borderTopColor: keycapBevel,
-                                    },
-                                  ]}
-                                >
-                                  <Text
-                                    style={[
-                                      styles.glyphText,
-                                      {
-                                        color:
-                                          activeCount > 0
-                                            ? theme.textPrimary
-                                            : theme.textMuted,
-                                      },
-                                    ]}
-                                  >
-                                    {mastery.glyph}
-                                  </Text>
-                                </View>
-                              </View>
-
-                              <View style={styles.chapterTextStack}>
-                                <View style={styles.chapterTitleRow}>
-                                  <Text
-                                    style={[
-                                      styles.chapterName,
-                                      {
-                                        color:
-                                          activeCount > 0
-                                            ? theme.textPrimary
-                                            : theme.textMuted,
-                                      },
-                                    ]}
-                                    numberOfLines={1}
-                                  >
-                                    {chapter.name}
-                                  </Text>
-                                  {mastery.highYield ? (
-                                    <View
-                                      style={[
-                                        styles.highYieldDot,
-                                        {
-                                          backgroundColor: theme.accentWarm,
-                                        },
-                                      ]}
-                                    />
-                                  ) : null}
-                                </View>
-
-                                <View style={styles.levelMetaRow}>
-                                  <MasteryPips
-                                    filledCount={lvl.pips}
-                                    color={lvlColor}
-                                    trackColor={theme.track}
-                                  />
-                                  <Text
-                                    style={[
-                                      styles.levelTagText,
-                                      {
-                                        color:
-                                          lvl.level === 1
-                                            ? lvlColor
-                                            : theme.textMuted,
-                                      },
-                                    ]}
-                                  >
-                                    LVL {lvl.level} · {lvl.label}
-                                  </Text>
-                                </View>
-                              </View>
-                            </TouchableOpacity>
-
-                            <View style={styles.chapterRightGroup}>
-                              <TouchableOpacity
-                                style={styles.drillBtn}
-                                onPress={() => openChapter(chapter.id)}
-                                activeOpacity={0.65}
-                                hitSlop={8}
-                              >
-                                <Text
-                                  style={[
-                                    styles.fractionText,
-                                    { color: theme.textMuted },
-                                  ]}
-                                >
-                                  {activeCount}/{totalCount}
-                                </Text>
-                                <View style={styles.chevronSide}>
-                                  <ChevronDownIcon
-                                    size={12}
-                                    color={theme.textMuted}
-                                    strokeWidth={2.2}
-                                  />
-                                </View>
-                              </TouchableOpacity>
-
-                              <TouchableOpacity
-                                onPress={() => onToggleChapter(chapter.id)}
-                                activeOpacity={0.7}
-                                hitSlop={10}
-                                accessibilityRole="checkbox"
-                                accessibilityState={{
-                                  checked: allOn
-                                    ? true
-                                    : someOn
-                                      ? 'mixed'
-                                      : false,
-                                }}
-                              >
-                                <CrispCheck
-                                  checked={allOn}
-                                  partial={someOn}
-                                  size={20}
-                                  theme={theme}
-                                />
-                              </TouchableOpacity>
-                            </View>
-                          </View>
-                        );
-                      })}
-                    </View>
-                  );
-                })}
-              </ScrollView>
-            </Animated.View>
-
-            {/* PAGE 1: Open Editorial Chapter Sub-Topic Overlay */}
-            {drillChapter && drillMastery && drillLevel ? (
-              <Animated.View
-                {...backPanResponder.panHandlers}
-                pointerEvents={drillChapterId ? 'auto' : 'none'}
-                style={[
-                  StyleSheet.absoluteFill,
-                  styles.detailOverlay,
-                  {
-                    backgroundColor: theme.bgEdge,
-                    borderLeftColor: hairlineColor,
-                  },
-                  detailLayerStyle,
-                ]}
-              >
-                <AtmosphericBackground theme={theme} />
-
-                {/* Clean Single-Line Nav Bar */}
-                <View style={styles.detailHeader}>
-                  <TouchableOpacity
-                    style={styles.backBtn}
-                    onPress={backToChapters}
-                    activeOpacity={0.65}
-                    hitSlop={10}
+                {/* Single Slim Tactile Preset Strip */}
+                <View style={styles.presetRow}>
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={styles.presetScrollContent}
                   >
-                    <ArrowLeftIcon
-                      size={16}
-                      color={theme.textPrimary}
-                      strokeWidth={2.3}
-                    />
-                    <Text
-                      style={[
-                        styles.backBtnText,
-                        { color: theme.textPrimary },
-                      ]}
-                    >
-                      Chapters
-                    </Text>
-                  </TouchableOpacity>
+                    {PRESETS.map((preset) => {
+                      const isActive = activePreset === preset.key;
+                      const dotColor =
+                        preset.key === 'FOCUS'
+                          ? theme.isDark
+                            ? '#D46B5E'
+                            : '#944C44'
+                          : preset.key === 'HIGH_YIELD'
+                            ? theme.accentWarm
+                            : undefined;
 
-                  <View style={styles.inlineActions}>
-                    {!drillAllOn ? (
-                      <TouchableOpacity
-                        onPress={() => handleSetChapter(drillChapter, true)}
-                        activeOpacity={0.65}
-                        hitSlop={10}
-                      >
-                        <Text
-                          style={[
-                            styles.actionLink,
-                            { color: theme.textSecondary },
-                          ]}
-                        >
-                          All
-                        </Text>
-                      </TouchableOpacity>
-                    ) : null}
-
-                    {!drillAllOn && drillSelectedCount > 0 ? (
-                      <Text
-                        style={[styles.actionDot, { color: theme.textMuted }]}
-                      >
-                        ·
-                      </Text>
-                    ) : null}
-
-                    {drillSelectedCount > 0 ? (
-                      <TouchableOpacity
-                        onPress={() => handleSetChapter(drillChapter, false)}
-                        activeOpacity={0.65}
-                        hitSlop={10}
-                      >
-                        <Text
-                          style={[
-                            styles.actionLink,
-                            { color: theme.textPrimary },
-                          ]}
-                        >
-                          Clear
-                        </Text>
-                      </TouchableOpacity>
-                    ) : null}
-                  </View>
-                </View>
-
-                {/* Open Chapter Masthead (no heavy card box!) */}
-                <View style={styles.masthead}>
-                  <View style={styles.mastheadTop}>
-                    <View
-                      style={[
-                        styles.mastheadGlyphWell,
-                        {
-                          backgroundColor: theme.isDark
-                            ? '#0B0A0E'
-                            : '#CFC6B9',
-                        },
-                      ]}
-                    >
-                      <View
-                        style={[
-                          styles.mastheadGlyphCap,
-                          {
-                            backgroundColor: theme.isDark
-                              ? '#232129'
-                              : '#FAF7F2',
-                            borderColor: theme.isDark
-                              ? '#35323E'
-                              : '#DAD2C6',
-                            borderTopColor: theme.isDark
-                              ? '#454150'
-                              : '#FFFFFF',
-                          },
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.mastheadGlyphText,
-                            { color: theme.textPrimary },
-                          ]}
-                        >
-                          {drillMastery.glyph}
-                        </Text>
-                      </View>
-                    </View>
-
-                    <View style={styles.mastheadTextCol}>
-                      <Text
-                        style={[
-                          styles.mastheadTitle,
-                          { color: theme.textPrimary },
-                        ]}
-                        numberOfLines={2}
-                      >
-                        {drillChapter.name}
-                      </Text>
-                      <View style={styles.mastheadMetaRow}>
-                        <MasteryPips
-                          filledCount={drillLevel.pips}
-                          color={drillLevelColor}
-                          trackColor={theme.track}
+                      return (
+                        <PresetChip
+                          key={preset.key}
+                          label={preset.label}
+                          dotColor={dotColor}
+                          isActive={isActive}
+                          theme={theme}
+                          onPress={() => handlePressPreset(preset.key)}
                         />
-                        <Text
-                          style={[
-                            styles.mastheadMetaText,
-                            {
-                              color:
-                                drillLevel.level === 1
-                                  ? drillLevelColor
-                                  : theme.textSecondary,
-                            },
-                          ]}
-                        >
-                          LVL {drillLevel.level} · {drillLevel.label}
-                        </Text>
-                        <Text
-                          style={[
-                            styles.mastheadMetaMuted,
-                            { color: theme.textMuted },
-                          ]}
-                        >
-                          · {drillMastery.elo} Elo
-                        </Text>
-                      </View>
-                    </View>
-                  </View>
-
-                  <View style={styles.activeMeterRow}>
-                    <View
-                      style={[
-                        styles.activeMeterTrack,
-                        { backgroundColor: theme.track },
-                      ]}
-                    >
-                      <View
-                        style={[
-                          styles.activeMeterFill,
-                          {
-                            width: `${drillTotalCount > 0 ? Math.round((drillSelectedCount / drillTotalCount) * 100) : 0}%`,
-                            backgroundColor: theme.activePillBg,
-                          },
-                        ]}
-                      />
-                    </View>
-                    <Text
-                      style={[
-                        styles.activeMeterLabel,
-                        { color: theme.textSecondary },
-                      ]}
-                    >
-                      {drillSelectedCount}/{drillTotalCount} ON
-                    </Text>
-                  </View>
+                      );
+                    })}
+                  </ScrollView>
                 </View>
+
+                <View
+                  style={[styles.divider, { backgroundColor: hairlineColor }]}
+                />
 
                 <ScrollView
                   style={styles.scrollList}
-                  contentContainerStyle={styles.detailScrollContent}
+                  contentContainerStyle={styles.scrollContent}
                   showsVerticalScrollIndicator={false}
                 >
-                  {/* Single Unified Tactile Paper Tray (zero nested box soup) */}
-                  <View
-                    style={[
-                      styles.trayWell,
-                      {
-                        backgroundColor: theme.isDark
-                          ? '#0A090D'
-                          : '#D6CEC2',
-                      },
-                    ]}
-                  >
-                    <View
-                      style={[
-                        styles.traySurface,
-                        {
-                          backgroundColor: theme.surfaceElevated,
-                          borderColor: theme.isDark
-                            ? '#2D2A35'
-                            : '#DDD5C9',
-                          borderTopColor: theme.isDark
-                            ? '#3D3947'
-                            : '#FFFFFF',
-                        },
-                      ]}
+                  {CATEGORY_SECTIONS.map((section, secIdx) => {
+                    const sectionChapters = chapters.filter(
+                      (c) => c.category === section.key
+                    );
+                    if (sectionChapters.length === 0) return null;
+
+                    const sectionTotal = sectionChapters.reduce(
+                      (sum, ch) => sum + ch.subTopics.length,
+                      0
+                    );
+                    const sectionSelected = sectionChapters.reduce(
+                      (sum, ch) =>
+                        sum + ch.subTopics.filter((s) => s.selected).length,
+                      0
+                    );
+                    const sectionAllOn = sectionSelected === sectionTotal;
+
+                    return (
+                      <View key={section.key}>
+                        <View
+                          style={[
+                            styles.sectionHeaderRow,
+                            secIdx > 0 && styles.sectionHeaderSpaced,
+                            { borderBottomColor: hairlineColor },
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.sectionLabel,
+                              { color: theme.textMuted },
+                            ]}
+                          >
+                            {section.title} ({sectionTotal})
+                          </Text>
+
+                          <TouchableOpacity
+                            onPress={() =>
+                              handleToggleSection(section.key, !sectionAllOn)
+                            }
+                            activeOpacity={0.65}
+                            hitSlop={10}
+                          >
+                            <Text
+                              style={[
+                                styles.sectionToggleText,
+                                {
+                                  color: sectionAllOn
+                                    ? theme.textMuted
+                                    : theme.textSecondary,
+                                },
+                              ]}
+                            >
+                              {sectionAllOn ? 'Clear' : 'All'}
+                            </Text>
+                          </TouchableOpacity>
+                        </View>
+
+                        {sectionChapters.map((chapter) => {
+                          const activeCount = chapter.subTopics.filter(
+                            (s) => s.selected
+                          ).length;
+                          const totalCount = chapter.subTopics.length;
+                          const allOn = activeCount === totalCount;
+                          const someOn =
+                            activeCount > 0 && activeCount < totalCount;
+                          const mastery = CHAPTER_MASTERY[chapter.id] ?? {
+                            accuracy: 65,
+                            elo: 1400,
+                            highYield: false,
+                            glyph: '•',
+                          };
+                          const lvl = getLevelInfo(mastery.accuracy);
+                          const lvlColor = getLevelAccent(lvl.level, theme);
+
+                          const keycapBg =
+                            activeCount > 0
+                              ? theme.isDark
+                                ? '#232129'
+                                : '#FAF7F2'
+                              : theme.isDark
+                                ? '#151419'
+                                : '#EFECE6';
+                          const keycapLedge = theme.isDark
+                            ? '#0B0A0E'
+                            : '#CFC6B9';
+                          const keycapBorder =
+                            activeCount > 0
+                              ? theme.isDark
+                                ? '#35323E'
+                                : '#DAD2C6'
+                              : theme.border;
+                          const keycapBevel =
+                            activeCount > 0
+                              ? theme.isDark
+                                ? '#454150'
+                                : '#FFFFFF'
+                              : theme.border;
+
+                          return (
+                            <View
+                              key={chapter.id}
+                              style={[
+                                styles.chapterRow,
+                                { borderBottomColor: hairlineColor },
+                              ]}
+                            >
+                              <TouchableOpacity
+                                style={styles.chapterLeft}
+                                onPress={() => openChapter(chapter.id)}
+                                activeOpacity={0.68}
+                              >
+                                <View
+                                  style={[
+                                    styles.glyphWell,
+                                    { backgroundColor: keycapLedge },
+                                  ]}
+                                >
+                                  <View
+                                    style={[
+                                      styles.glyphCap,
+                                      {
+                                        backgroundColor: keycapBg,
+                                        borderColor: keycapBorder,
+                                        borderTopColor: keycapBevel,
+                                      },
+                                    ]}
+                                  >
+                                    <Text
+                                      style={[
+                                        styles.glyphText,
+                                        {
+                                          color:
+                                            activeCount > 0
+                                              ? theme.textPrimary
+                                              : theme.textMuted,
+                                        },
+                                      ]}
+                                    >
+                                      {mastery.glyph}
+                                    </Text>
+                                  </View>
+                                </View>
+
+                                <View style={styles.chapterTextStack}>
+                                  <View style={styles.chapterTitleRow}>
+                                    <Text
+                                      style={[
+                                        styles.chapterName,
+                                        {
+                                          color:
+                                            activeCount > 0
+                                              ? theme.textPrimary
+                                              : theme.textMuted,
+                                        },
+                                      ]}
+                                      numberOfLines={1}
+                                    >
+                                      {chapter.name}
+                                    </Text>
+                                    {mastery.highYield ? (
+                                      <View
+                                        style={[
+                                          styles.highYieldDot,
+                                          {
+                                            backgroundColor: theme.accentWarm,
+                                          },
+                                        ]}
+                                      />
+                                    ) : null}
+                                  </View>
+
+                                  <View style={styles.levelMetaRow}>
+                                    <MasteryPips
+                                      filledCount={lvl.pips}
+                                      color={lvlColor}
+                                      trackColor={theme.track}
+                                    />
+                                    <Text
+                                      style={[
+                                        styles.levelTagText,
+                                        {
+                                          color:
+                                            lvl.level === 1
+                                              ? lvlColor
+                                              : theme.textMuted,
+                                        },
+                                      ]}
+                                    >
+                                      LVL {lvl.level} · {lvl.label}
+                                    </Text>
+                                  </View>
+                                </View>
+                              </TouchableOpacity>
+
+                              <View style={styles.chapterRightGroup}>
+                                <TouchableOpacity
+                                  style={styles.drillBtn}
+                                  onPress={() => openChapter(chapter.id)}
+                                  activeOpacity={0.65}
+                                  hitSlop={8}
+                                >
+                                  <Text
+                                    style={[
+                                      styles.fractionText,
+                                      { color: theme.textMuted },
+                                    ]}
+                                  >
+                                    {activeCount}/{totalCount}
+                                  </Text>
+                                  <View style={styles.chevronSide}>
+                                    <ChevronDownIcon
+                                      size={12}
+                                      color={theme.textMuted}
+                                      strokeWidth={2.2}
+                                    />
+                                  </View>
+                                </TouchableOpacity>
+
+                                <TouchableOpacity
+                                  onPress={() => onToggleChapter(chapter.id)}
+                                  activeOpacity={0.7}
+                                  hitSlop={10}
+                                  accessibilityRole="checkbox"
+                                  accessibilityState={{
+                                    checked: allOn
+                                      ? true
+                                      : someOn
+                                        ? 'mixed'
+                                        : false,
+                                  }}
+                                >
+                                  <CrispCheck
+                                    checked={allOn}
+                                    partial={someOn}
+                                    size={20}
+                                    theme={theme}
+                                  />
+                                </TouchableOpacity>
+                              </View>
+                            </View>
+                          );
+                        })}
+                      </View>
+                    );
+                  })}
+                </ScrollView>
+              </Animated.View>
+
+              {/* PAGE 1: Clean Editorial Chapter Sub-Topics Overlay */}
+              {drillChapter && drillMastery && drillLevel ? (
+                <Animated.View
+                  style={[StyleSheet.absoluteFill, detailLayerStyle]}
+                  pointerEvents={isDrilling ? 'auto' : 'none'}
+                >
+                  <View style={styles.detailHeader}>
+                    <TouchableOpacity
+                      onPress={backToChapters}
+                      activeOpacity={0.6}
+                      hitSlop={10}
+                      style={styles.backIconBtn}
+                      accessibilityRole="button"
+                      accessibilityLabel="Back to chapters"
                     >
-                      {drillChapter.subTopics.map((sub, idx) => (
-                        <SubTopicRow
-                          key={sub.id}
-                          index={idx}
-                          chapterKey={drillChapter.id}
-                          subTopic={sub}
-                          meta={SUB_TOPIC_META[sub.id]}
-                          isTopYield={sub.id === topSubTopicId}
-                          isLast={idx === drillChapter.subTopics.length - 1}
-                          hairlineColor={hairlineColor}
-                          theme={theme}
+                      <ArrowLeftIcon
+                        size={18}
+                        color={theme.textPrimary}
+                        strokeWidth={2.2}
+                      />
+                    </TouchableOpacity>
+
+                    <View style={styles.detailTitleCluster}>
+                      <View
+                        style={[
+                          styles.detailGlyphWell,
+                          {
+                            backgroundColor: theme.isDark
+                              ? '#0B0A0E'
+                              : '#CFC6B9',
+                          },
+                        ]}
+                      >
+                        <View
+                          style={[
+                            styles.glyphCap,
+                            {
+                              backgroundColor: theme.isDark
+                                ? '#232129'
+                                : '#FAF7F2',
+                              borderColor: theme.isDark
+                                ? '#35323E'
+                                : '#DAD2C6',
+                              borderTopColor: theme.isDark
+                                ? '#454150'
+                                : '#FFFFFF',
+                            },
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.detailGlyphText,
+                              { color: theme.textPrimary },
+                            ]}
+                          >
+                            {drillMastery.glyph}
+                          </Text>
+                        </View>
+                      </View>
+
+                      <View style={styles.detailTitleTextCol}>
+                        <Text
+                          style={[
+                            styles.detailTitle,
+                            { color: theme.textPrimary },
+                          ]}
+                          numberOfLines={1}
+                        >
+                          {drillChapter.name}
+                        </Text>
+                        <Text
+                          style={[
+                            styles.detailSubtitle,
+                            { color: theme.textSecondary },
+                          ]}
+                        >
+                          {drillActiveCount}/{drillTotalCount} active ·{' '}
+                          {drillQuestionCount} Qs
+                        </Text>
+                      </View>
+                    </View>
+
+                    <View style={styles.headerActions}>
+                      {drillActiveCount < drillTotalCount ? (
+                        <TouchableOpacity
                           onPress={() =>
-                            onToggleSubTopic(drillChapter.id, sub.id)
+                            handleSelectAllChapter(drillChapter.id)
                           }
-                        />
-                      ))}
+                          activeOpacity={0.65}
+                          hitSlop={10}
+                        >
+                          <Text
+                            style={[
+                              styles.actionLink,
+                              { color: theme.textSecondary },
+                            ]}
+                          >
+                            All
+                          </Text>
+                        </TouchableOpacity>
+                      ) : null}
+
+                      {drillActiveCount > 0 &&
+                      drillActiveCount < drillTotalCount ? (
+                        <Text
+                          style={[
+                            styles.actionSep,
+                            { color: theme.textMuted },
+                          ]}
+                        >
+                          ·
+                        </Text>
+                      ) : null}
+
+                      {drillActiveCount > 0 ? (
+                        <TouchableOpacity
+                          onPress={() => handleClearChapter(drillChapter.id)}
+                          activeOpacity={0.65}
+                          hitSlop={10}
+                        >
+                          <Text
+                            style={[
+                              styles.actionLink,
+                              { color: theme.textSecondary },
+                            ]}
+                          >
+                            Clear
+                          </Text>
+                        </TouchableOpacity>
+                      ) : null}
                     </View>
                   </View>
 
-                  <Text
+                  {/* Flat Mastery Strip — sits directly on parchment, no box */}
+                  <View
                     style={[
-                      styles.detailFooterNote,
-                      { color: theme.textMuted },
+                      styles.detailMetaStrip,
+                      { borderBottomColor: hairlineColor },
                     ]}
                   >
-                    {drillQuestionsTotal} SSC CGL PYQs · Swipe right to go back
-                  </Text>
-                </ScrollView>
-              </Animated.View>
-            ) : null}
+                    <View style={styles.detailMetaLeft}>
+                      <MasteryPips
+                        filledCount={drillLevel.pips}
+                        color={drillLevelColor}
+                        trackColor={theme.track}
+                      />
+                      <Text
+                        style={[
+                          styles.detailLevelLabel,
+                          {
+                            color:
+                              drillLevel.level === 1
+                                ? drillLevelColor
+                                : theme.textSecondary,
+                          },
+                        ]}
+                      >
+                        LVL {drillLevel.level} · {drillLevel.label}
+                      </Text>
+                    </View>
+
+                    <Text
+                      style={[
+                        styles.detailEloStat,
+                        { color: theme.textMuted },
+                      ]}
+                    >
+                      {drillMastery.accuracy}% · {drillMastery.elo} Elo
+                    </Text>
+                  </View>
+
+                  <ScrollView
+                    key={drillChapter.id}
+                    style={styles.scrollList}
+                    contentContainerStyle={styles.detailScrollContent}
+                    showsVerticalScrollIndicator={false}
+                  >
+                    {drillChapter.subTopics.map((sub) => {
+                      const meta = SUB_TOPIC_META[sub.id];
+                      const subLvl = meta ? getLevelInfo(meta.accuracy) : null;
+                      const subColor = subLvl
+                        ? getLevelAccent(subLvl.level, theme)
+                        : theme.textMuted;
+
+                      return (
+                        <Pressable
+                          key={sub.id}
+                          style={({ pressed }) => [
+                            styles.subRow,
+                            { borderBottomColor: hairlineColor },
+                            pressed && {
+                              backgroundColor: theme.isDark
+                                ? 'rgba(255,255,255,0.035)'
+                                : 'rgba(30,27,24,0.035)',
+                            },
+                          ]}
+                          onPress={() =>
+                            onToggleSubTopic(drillChapter.id, sub.id)
+                          }
+                          accessibilityRole="checkbox"
+                          accessibilityState={{ checked: sub.selected }}
+                        >
+                          <View style={styles.subRowLeft}>
+                            <Text
+                              style={[
+                                styles.subRowTitle,
+                                {
+                                  color: sub.selected
+                                    ? theme.textPrimary
+                                    : theme.textMuted,
+                                },
+                              ]}
+                            >
+                              {sub.name}
+                            </Text>
+
+                            {meta && subLvl ? (
+                              <View style={styles.subRowMeta}>
+                                <MasteryPips
+                                  filledCount={subLvl.pips}
+                                  color={
+                                    sub.selected ? subColor : theme.textMuted
+                                  }
+                                  trackColor={theme.track}
+                                />
+                                <Text
+                                  style={[
+                                    styles.subRowMetaText,
+                                    { color: theme.textMuted },
+                                  ]}
+                                >
+                                  {meta.questions} Qs · {meta.elo} Elo
+                                </Text>
+                              </View>
+                            ) : null}
+                          </View>
+
+                          <CrispCheck
+                            checked={sub.selected}
+                            size={20}
+                            theme={theme}
+                          />
+                        </Pressable>
+                      );
+                    })}
+                  </ScrollView>
+                </Animated.View>
+              ) : null}
           </View>
 
           {/* Sticky Bottom Tactile 3D Save CTA */}
@@ -1816,16 +1552,16 @@ export function TopicsBottomSheet({
                     onPressIn={() => {
                       Animated.timing(savePressAnim, {
                         toValue: 1,
-                        duration: 45,
-                        easing: PRO_EASE,
+                        duration: 35,
+                        easing: SUBTLE_EASE,
                         useNativeDriver: true,
                       }).start();
                     }}
                     onPressOut={() => {
                       Animated.timing(savePressAnim, {
                         toValue: 0,
-                        duration: 115,
-                        easing: PRO_EASE,
+                        duration: 95,
+                        easing: SUBTLE_EASE,
                         useNativeDriver: true,
                       }).start();
                     }}
@@ -1912,22 +1648,14 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     position: 'relative',
   },
-  detailOverlay: {
-    borderLeftWidth: StyleSheet.hairlineWidth,
-    overflow: 'hidden',
-  },
-  inlineActions: {
+  headerActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
   },
-  actionDot: {
+  actionSep: {
     fontFamily: 'PlusJakartaSans_600SemiBold',
     fontSize: 13,
-  },
-  sectionActionDot: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontSize: 11.5,
   },
   sheetHeader: {
     paddingHorizontal: 22,
@@ -2125,178 +1853,106 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 22,
-    paddingTop: 2,
-    paddingBottom: 14,
+    paddingTop: 6,
+    paddingBottom: 12,
+    gap: 10,
   },
-  backBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingVertical: 4,
-  },
-  backBtnText: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 13.5,
-    letterSpacing: -0.2,
-  },
-  masthead: {
-    paddingHorizontal: 22,
-    paddingBottom: 14,
-    gap: 14,
-  },
-  mastheadTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 13,
-  },
-  mastheadGlyphWell: {
-    width: 46,
-    height: 48,
-    borderRadius: 14,
-    paddingBottom: 3,
-  },
-  mastheadGlyphCap: {
-    flex: 1,
-    borderRadius: 13,
-    borderWidth: 1,
-    borderTopWidth: 1.5,
+  backIconBtn: {
+    width: 32,
+    height: 32,
+    marginLeft: -6,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  mastheadGlyphText: {
-    fontFamily: 'STIXTwoText_700Bold',
-    fontSize: 22,
-    lineHeight: 25,
-  },
-  mastheadTextCol: {
+  detailTitleCluster: {
     flex: 1,
-    gap: 5,
-  },
-  mastheadTitle: {
-    fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 19.5,
-    letterSpacing: -0.45,
-    lineHeight: 23,
-  },
-  mastheadMetaRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 6,
+    gap: 10,
+    minWidth: 0,
   },
-  mastheadMetaText: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontSize: 11.5,
-    fontVariant: ['tabular-nums'],
+  detailGlyphWell: {
+    width: 30,
+    height: 32,
+    borderRadius: 10,
+    paddingBottom: 2,
   },
-  mastheadMetaMuted: {
+  detailGlyphText: {
+    fontFamily: 'STIXTwoText_700Bold',
+    fontSize: 15,
+    lineHeight: 17,
+  },
+  detailTitleTextCol: {
+    flex: 1,
+    gap: 1,
+    minWidth: 0,
+  },
+  detailTitle: {
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontSize: 16.5,
+    letterSpacing: -0.3,
+  },
+  detailSubtitle: {
     fontFamily: 'PlusJakartaSans_500Medium',
     fontSize: 11.5,
     fontVariant: ['tabular-nums'],
   },
-  activeMeterRow: {
+  detailMetaStrip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    justifyContent: 'space-between',
+    paddingHorizontal: 22,
+    paddingTop: 2,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
   },
-  activeMeterTrack: {
-    flex: 1,
-    height: 3.5,
-    borderRadius: 999,
-    overflow: 'hidden',
+  detailMetaLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
-  activeMeterFill: {
-    height: 3.5,
-    borderRadius: 999,
+  detailLevelLabel: {
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontSize: 11,
+    letterSpacing: 0.2,
   },
-  activeMeterLabel: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 10.5,
-    letterSpacing: 0.7,
+  detailEloStat: {
+    fontFamily: 'PlusJakartaSans_500Medium',
+    fontSize: 11.5,
     fontVariant: ['tabular-nums'],
   },
   detailScrollContent: {
-    paddingHorizontal: 22,
-    paddingTop: 2,
-    paddingBottom: 22,
-    gap: 12,
-  },
-  trayWell: {
-    borderRadius: 20,
-    paddingBottom: 3,
-  },
-  traySurface: {
-    borderRadius: 19,
-    borderWidth: 1,
-    borderTopWidth: 1.25,
-    overflow: 'hidden',
+    paddingBottom: 20,
   },
   subRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 14,
+    justifyContent: 'space-between',
+    paddingHorizontal: 22,
     paddingVertical: 14,
     gap: 12,
+    borderBottomWidth: 1,
   },
-  subIndexBadge: {
-    width: 28,
-    height: 28,
-    borderRadius: 9,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  subIndexText: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 11,
-    fontVariant: ['tabular-nums'],
-  },
-  subRowCenter: {
+  subRowLeft: {
     flex: 1,
     gap: 5,
   },
-  subTitleLine: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
   subRowTitle: {
     fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontSize: 14.2,
-    lineHeight: 18.5,
+    fontSize: 14.5,
+    lineHeight: 19,
     letterSpacing: -0.15,
-    flexShrink: 1,
   },
-  subRowMetaLine: {
+  subRowMeta: {
     flexDirection: 'row',
     alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 7,
+    gap: 8,
   },
   subRowMetaText: {
     fontFamily: 'PlusJakartaSans_500Medium',
-    fontSize: 11.2,
-    fontVariant: ['tabular-nums'],
-  },
-  topYieldTag: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  topYieldDot: {
-    width: 4.5,
-    height: 4.5,
-    borderRadius: 2.5,
-  },
-  topYieldText: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontSize: 10.5,
-  },
-  detailFooterNote: {
-    textAlign: 'center',
-    fontFamily: 'PlusJakartaSans_500Medium',
     fontSize: 11.5,
     fontVariant: ['tabular-nums'],
-    paddingTop: 2,
   },
   checkCircle: {
     borderWidth: 1.5,
