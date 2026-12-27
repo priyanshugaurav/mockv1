@@ -111,6 +111,9 @@ interface FillBlankCardProps {
   theme: ThemePalette;
   isCompleted: boolean;
   onComplete: (result: FeedCardCompletion) => void;
+  metaTrailing?: React.ReactNode;
+  toolbarSlot?: React.ReactNode;
+  interactionHeight?: number;
 }
 
 /**
@@ -122,6 +125,9 @@ export const FillBlankCard = React.memo(function FillBlankCard({
   theme,
   isCompleted,
   onComplete,
+  metaTrailing,
+  toolbarSlot,
+  interactionHeight,
 }: FillBlankCardProps) {
   const palette = useMemo(() => getGamePalette(theme), [theme]);
 
@@ -206,133 +212,151 @@ export const FillBlankCard = React.memo(function FillBlankCard({
     graded &&
     blankIds.some((id) => fills[id] !== undefined && fills[id] !== card.correctMap[id]);
 
+  const isSplit = toolbarSlot !== undefined && interactionHeight !== undefined;
+
   return (
-    <View style={styles.root}>
-      <View style={styles.metaRow}>
-        <Text style={[styles.typeBadge, { color: palette.terracotta }]}>
-          FILL BLANK
-        </Text>
-        <Text style={[styles.metaDot, { color: palette.textMuted }]}>·</Text>
-        <Text style={[styles.tagText, { color: palette.textSecondary }]}>
-          {card.tag}
-        </Text>
+    <View style={[styles.root, isSplit && styles.rootSplit]}>
+      <View style={isSplit ? styles.promptStage : styles.inlineStage}>
+        <View style={styles.metaRow}>
+          <Text style={[styles.typeBadge, { color: palette.terracotta }]}>
+            FILL BLANK
+          </Text>
+          <Text style={[styles.metaDot, { color: palette.textMuted }]}>·</Text>
+          <Text
+            style={[styles.tagText, { color: palette.textSecondary }]}
+            numberOfLines={1}
+          >
+            {card.tag}
+          </Text>
+          {metaTrailing}
+        </View>
+
+        {card.prompt ? (
+          <Text style={[styles.prompt, { color: palette.textPrimary }]}>
+            {card.prompt}
+          </Text>
+        ) : null}
       </View>
 
-      {card.prompt ? (
-        <Text style={[styles.prompt, { color: palette.textPrimary }]}>
-          {card.prompt}
-        </Text>
-      ) : null}
+      {toolbarSlot}
 
-      {/* Inline Formula Canvas */}
       <View
-        style={[
-          styles.formulaBox,
-          { backgroundColor: palette.cardBg, borderColor: palette.cardBorder },
-        ]}
+        style={
+          isSplit
+            ? [styles.interactionZone, { height: interactionHeight }]
+            : styles.inlineBody
+        }
       >
-        <View style={styles.formulaRow}>
-          {card.formulaParts.map((part, idx) => {
-            if (typeof part === 'string') {
-              return (
-                <Text
-                  key={`txt-${idx}`}
-                  style={[styles.formulaText, { color: palette.textPrimary }]}
-                >
-                  {part}
-                </Text>
-              );
-            }
+        {/* Inline Formula Canvas */}
+        <View
+          style={[
+            styles.formulaBox,
+            { backgroundColor: palette.cardBg, borderColor: palette.cardBorder },
+          ]}
+        >
+          <View style={styles.formulaRow}>
+            {card.formulaParts.map((part, idx) => {
+              if (typeof part === 'string') {
+                return (
+                  <Text
+                    key={`txt-${idx}`}
+                    style={[styles.formulaText, { color: palette.textPrimary }]}
+                  >
+                    {part}
+                  </Text>
+                );
+              }
 
-            const filledVal = fills[part.blankId] ?? (isCompleted ? card.correctMap[part.blankId] : undefined);
-            const isSlotRight =
-              graded && filledVal === card.correctMap[part.blankId];
-            const grade = graded
-              ? isSlotRight
-                ? 'correct'
-                : 'wrong'
-              : 'idle';
+              const filledVal = fills[part.blankId] ?? (isCompleted ? card.correctMap[part.blankId] : undefined);
+              const isSlotRight =
+                graded && filledVal === card.correctMap[part.blankId];
+              const grade = graded
+                ? isSlotRight
+                  ? 'correct'
+                  : 'wrong'
+                : 'idle';
+
+              return (
+                <BlankSlot
+                  key={part.blankId}
+                  value={filledVal}
+                  isActive={!graded && activeBlankId === part.blankId}
+                  grade={grade}
+                  palette={palette}
+                  onPress={() => handleTapBlank(part.blankId)}
+                />
+              );
+            })}
+          </View>
+        </View>
+
+        {hasWrongSlot ? (
+          <View
+            style={[
+              styles.correctionRow,
+              { backgroundColor: palette.emeraldBg, borderColor: palette.emerald },
+            ]}
+          >
+            <Text style={[styles.correctionLabel, { color: palette.emerald }]}>
+              Correct:
+            </Text>
+            <Text style={[styles.correctionValue, { color: palette.textPrimary }]}>
+              {card.formulaParts
+                .map((p) => (typeof p === 'string' ? p : card.correctMap[p.blankId]))
+                .join('')}
+            </Text>
+          </View>
+        ) : null}
+
+        {/* Chip Bank in Thumb Zone */}
+        <View style={styles.bankWrap}>
+          {card.bank.map((chip) => {
+            const isUsed = usedChips.has(chip);
+            const isDisabled = graded || isUsed;
 
             return (
-              <BlankSlot
-                key={part.blankId}
-                value={filledVal}
-                isActive={!graded && activeBlankId === part.blankId}
-                grade={grade}
-                palette={palette}
-                onPress={() => handleTapBlank(part.blankId)}
-              />
+              <Pressable
+                key={chip}
+                disabled={isDisabled}
+                onPress={() => handleTapChip(chip)}
+                style={({ pressed }) => [
+                  styles.chip,
+                  {
+                    backgroundColor: isUsed ? 'transparent' : palette.cardBg,
+                    borderColor: isUsed ? palette.divider : palette.cardBorder,
+                    opacity: isUsed ? 0.35 : pressed ? 0.7 : 1,
+                  },
+                ]}
+                accessibilityRole="button"
+                accessibilityState={{ disabled: isDisabled }}
+              >
+                <Text style={[styles.chipText, { color: palette.textPrimary }]}>
+                  {chip}
+                </Text>
+              </Pressable>
             );
           })}
         </View>
-      </View>
 
-      {hasWrongSlot ? (
-        <View
+        <Text
           style={[
-            styles.correctionRow,
-            { backgroundColor: palette.emeraldBg, borderColor: palette.emerald },
+            styles.hintText,
+            {
+              color: graded
+                ? isAllCorrect && !hasWrongSlot
+                  ? palette.emerald
+                  : palette.error
+                : palette.textMuted,
+            },
           ]}
         >
-          <Text style={[styles.correctionLabel, { color: palette.emerald }]}>
-            Correct:
-          </Text>
-          <Text style={[styles.correctionValue, { color: palette.textPrimary }]}>
-            {card.formulaParts
-              .map((p) => (typeof p === 'string' ? p : card.correctMap[p.blankId]))
-              .join('')}
-          </Text>
-        </View>
-      ) : null}
-
-      {/* Chip Bank in Thumb Zone */}
-      <View style={styles.bankWrap}>
-        {card.bank.map((chip) => {
-          const isUsed = usedChips.has(chip);
-          const isDisabled = graded || isUsed;
-
-          return (
-            <Pressable
-              key={chip}
-              disabled={isDisabled}
-              onPress={() => handleTapChip(chip)}
-              style={({ pressed }) => [
-                styles.chip,
-                {
-                  backgroundColor: isUsed ? 'transparent' : palette.cardBg,
-                  borderColor: isUsed ? palette.divider : palette.cardBorder,
-                  opacity: isUsed ? 0.35 : pressed ? 0.7 : 1,
-                },
-              ]}
-              accessibilityRole="button"
-              accessibilityState={{ disabled: isDisabled }}
-            >
-              <Text style={[styles.chipText, { color: palette.textPrimary }]}>
-                {chip}
-              </Text>
-            </Pressable>
-          );
-        })}
+          {graded
+            ? hasWrongSlot
+              ? 'Review the formula above'
+              : 'Formula locked in'
+            : 'Tap a chip to fill · tap a filled blank to return it'}
+        </Text>
       </View>
-
-      <Text
-        style={[
-          styles.hintText,
-          {
-            color: graded
-              ? isAllCorrect && !hasWrongSlot
-                ? palette.emerald
-                : palette.error
-              : palette.textMuted,
-          },
-        ]}
-      >
-        {graded
-          ? hasWrongSlot
-            ? 'Review the formula above'
-            : 'Formula locked in'
-          : 'Tap a chip to fill · tap a filled blank to return it'}
-      </Text>
     </View>
   );
 });
@@ -341,6 +365,28 @@ const styles = StyleSheet.create({
   root: {
     width: '100%',
     gap: 16,
+  },
+  rootSplit: {
+    flex: 1,
+    gap: 0,
+    justifyContent: 'space-between',
+  },
+  inlineStage: {
+    gap: 12,
+  },
+  promptStage: {
+    flex: 1,
+    justifyContent: 'center',
+    gap: 12,
+    paddingBottom: 10,
+  },
+  inlineBody: {
+    gap: 14,
+  },
+  interactionZone: {
+    width: '100%',
+    justifyContent: 'center',
+    gap: 14,
   },
   metaRow: {
     flexDirection: 'row',
@@ -360,6 +406,7 @@ const styles = StyleSheet.create({
     fontFamily: 'PlusJakartaSans_600SemiBold',
     fontSize: 11.5,
     letterSpacing: 0.9,
+    flex: 1,
   },
   prompt: {
     fontFamily: 'PlusJakartaSans_700Bold',

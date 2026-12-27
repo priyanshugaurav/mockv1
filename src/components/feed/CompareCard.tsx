@@ -100,6 +100,9 @@ interface CompareCardProps {
   theme: ThemePalette;
   isCompleted: boolean;
   onComplete: (result: FeedCardCompletion) => void;
+  metaTrailing?: React.ReactNode;
+  toolbarSlot?: React.ReactNode;
+  interactionHeight?: number;
 }
 
 /**
@@ -111,6 +114,9 @@ export const CompareCard = React.memo(function CompareCard({
   theme,
   isCompleted,
   onComplete,
+  metaTrailing,
+  toolbarSlot,
+  interactionHeight,
 }: CompareCardProps) {
   const palette = useMemo(() => getGamePalette(theme), [theme]);
 
@@ -154,127 +160,145 @@ export const CompareCard = React.memo(function CompareCard({
     [card.answer, card.id, graded, onComplete]
   );
 
+  const isSplit = toolbarSlot !== undefined && interactionHeight !== undefined;
+
   return (
-    <View style={styles.root}>
-      <View style={styles.metaRow}>
-        <Text style={[styles.typeBadge, { color: palette.terracotta }]}>
-          COMPARE
-        </Text>
-        <Text style={[styles.metaDot, { color: palette.textMuted }]}>·</Text>
-        <Text style={[styles.tagText, { color: palette.textSecondary }]}>
-          {card.tag}
-        </Text>
-      </View>
-
-      {card.prompt ? (
-        <Text style={[styles.prompt, { color: palette.textPrimary }]}>
-          {card.prompt}
-        </Text>
-      ) : null}
-
-      {/* Side-by-Side Expression Cards */}
-      <View style={styles.compareRow}>
-        <View
-          style={[
-            styles.exprCard,
-            { backgroundColor: palette.cardBg, borderColor: palette.cardBorder },
-          ]}
-        >
-          <Text style={[styles.exprEyebrow, { color: palette.textMuted }]}>
-            LEFT
+    <View style={[styles.root, isSplit && styles.rootSplit]}>
+      <View style={isSplit ? styles.promptStage : styles.inlineStage}>
+        <View style={styles.metaRow}>
+          <Text style={[styles.typeBadge, { color: palette.terracotta }]}>
+            COMPARE
           </Text>
+          <Text style={[styles.metaDot, { color: palette.textMuted }]}>·</Text>
           <Text
-            style={[styles.exprValue, { color: palette.textPrimary }]}
-            adjustsFontSizeToFit
-            numberOfLines={2}
+            style={[styles.tagText, { color: palette.textSecondary }]}
+            numberOfLines={1}
           >
-            {card.leftExpr}
+            {card.tag}
           </Text>
+          {metaTrailing}
         </View>
 
-        <View
-          style={[
-            styles.centerSymbol,
-            {
-              backgroundColor: graded
-                ? picked === card.answer || isCompleted
-                  ? palette.emeraldBg
-                  : palette.errorBg
-                : palette.cardBg,
-              borderColor: graded
-                ? picked === card.answer || isCompleted
-                  ? palette.emerald
-                  : palette.error
-                : palette.cardBorder,
-            },
-          ]}
-        >
-          <Text
+        {card.prompt ? (
+          <Text style={[styles.prompt, { color: palette.textPrimary }]}>
+            {card.prompt}
+          </Text>
+        ) : null}
+      </View>
+
+      {toolbarSlot}
+
+      <View
+        style={
+          isSplit
+            ? [styles.interactionZone, { height: interactionHeight }]
+            : styles.inlineBody
+        }
+      >
+        {/* Side-by-Side Expression Cards */}
+        <View style={styles.compareRow}>
+          <View
             style={[
-              styles.centerSymbolText,
+              styles.exprCard,
+              { backgroundColor: palette.cardBg, borderColor: palette.cardBorder },
+            ]}
+          >
+            <Text style={[styles.exprEyebrow, { color: palette.textMuted }]}>
+              LEFT
+            </Text>
+            <Text
+              style={[styles.exprValue, { color: palette.textPrimary }]}
+              adjustsFontSizeToFit
+              numberOfLines={2}
+            >
+              {card.leftExpr}
+            </Text>
+          </View>
+
+          <View
+            style={[
+              styles.centerSymbol,
               {
-                color: graded
+                backgroundColor: graded
+                  ? picked === card.answer || isCompleted
+                    ? palette.emeraldBg
+                    : palette.errorBg
+                  : palette.cardBg,
+                borderColor: graded
                   ? picked === card.answer || isCompleted
                     ? palette.emerald
                     : palette.error
-                  : palette.textMuted,
+                  : palette.cardBorder,
               },
             ]}
           >
-            {graded ? card.answer : '?'}
-          </Text>
-        </View>
+            <Text
+              style={[
+                styles.centerSymbolText,
+                {
+                  color: graded
+                    ? picked === card.answer || isCompleted
+                      ? palette.emerald
+                      : palette.error
+                    : palette.textMuted,
+                },
+              ]}
+            >
+              {graded ? card.answer : '?'}
+            </Text>
+          </View>
 
-        <View
-          style={[
-            styles.exprCard,
-            { backgroundColor: palette.cardBg, borderColor: palette.cardBorder },
-          ]}
-        >
-          <Text style={[styles.exprEyebrow, { color: palette.textMuted }]}>
-            RIGHT
-          </Text>
-          <Text
-            style={[styles.exprValue, { color: palette.textPrimary }]}
-            adjustsFontSizeToFit
-            numberOfLines={2}
+          <View
+            style={[
+              styles.exprCard,
+              { backgroundColor: palette.cardBg, borderColor: palette.cardBorder },
+            ]}
           >
-            {card.rightExpr}
-          </Text>
+            <Text style={[styles.exprEyebrow, { color: palette.textMuted }]}>
+              RIGHT
+            </Text>
+            <Text
+              style={[styles.exprValue, { color: palette.textPrimary }]}
+              adjustsFontSizeToFit
+              numberOfLines={2}
+            >
+              {card.rightExpr}
+            </Text>
+          </View>
         </View>
+
+        {/* 3 Oversized Thumb Buttons */}
+        <View style={styles.operatorsRow}>
+          {OPERATORS.map((op) => {
+            const state = !graded
+              ? 'idle'
+              : op === card.answer
+                ? 'correct'
+                : picked === op
+                  ? 'wrong'
+                  : 'dim';
+
+            return (
+              <OpButton
+                key={op}
+                op={op}
+                state={state}
+                disabled={graded}
+                shakeKey={shakeTicks[op] ?? 0}
+                snapKey={snapTicks[op] ?? 0}
+                palette={palette}
+                onPress={() => handlePick(op)}
+              />
+            );
+          })}
+        </View>
+
+        <Text style={[styles.hintText, { color: palette.textMuted }]}>
+          {graded
+            ? `${card.leftExpr}  ${card.answer}  ${card.rightExpr}`
+            : 'Tap the true relation'}
+        </Text>
       </View>
-
-      {/* 3 Oversized Thumb Buttons */}
-      <View style={styles.operatorsRow}>
-        {OPERATORS.map((op) => {
-          const state = !graded
-            ? 'idle'
-            : op === card.answer
-              ? 'correct'
-              : picked === op
-                ? 'wrong'
-                : 'dim';
-
-          return (
-            <OpButton
-              key={op}
-              op={op}
-              state={state}
-              disabled={graded}
-              shakeKey={shakeTicks[op] ?? 0}
-              snapKey={snapTicks[op] ?? 0}
-              palette={palette}
-              onPress={() => handlePick(op)}
-            />
-          );
-        })}
-      </View>
-
-      <Text style={[styles.hintText, { color: palette.textMuted }]}>
-        {graded
-          ? `${card.leftExpr}  ${card.answer}  ${card.rightExpr}`
-          : 'Tap the true relation'}
-      </Text>
     </View>
   );
 });
@@ -283,6 +307,28 @@ const styles = StyleSheet.create({
   root: {
     width: '100%',
     gap: 18,
+  },
+  rootSplit: {
+    flex: 1,
+    gap: 0,
+    justifyContent: 'space-between',
+  },
+  inlineStage: {
+    gap: 12,
+  },
+  promptStage: {
+    flex: 1,
+    justifyContent: 'center',
+    gap: 12,
+    paddingBottom: 10,
+  },
+  inlineBody: {
+    gap: 14,
+  },
+  interactionZone: {
+    width: '100%',
+    justifyContent: 'center',
+    gap: 14,
   },
   metaRow: {
     flexDirection: 'row',
@@ -302,6 +348,7 @@ const styles = StyleSheet.create({
     fontFamily: 'PlusJakartaSans_600SemiBold',
     fontSize: 11.5,
     letterSpacing: 0.9,
+    flex: 1,
   },
   prompt: {
     fontFamily: 'PlusJakartaSans_700Bold',

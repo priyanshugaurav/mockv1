@@ -36,18 +36,15 @@ import { CelebrationData, DopamineBadge } from '../components/DopamineBadge';
 import { CharacterMascot } from '../components/CharacterMascot';
 import { FeedCardRenderer } from '../components/feed/FeedCardRenderer';
 import {
-  DopaminePulseEvent,
-  FeedDopamineOverlay,
-} from '../components/feed/FeedDopamineOverlay';
-import {
   getGamePalette,
   SNAP_EASE,
 } from '../components/feed/feedGameShared';
-import { GameSolutionSheet } from '../components/feed/GameSolutionSheet';
 import {
-  PeerAvatarStack,
-  PeerChatSheet,
-} from '../components/PeerChatSheet';
+  FeedCelebrationData,
+  FeedKnightCelebration,
+} from '../components/feed/FeedKnightCelebration';
+import { GameSolutionSheet } from '../components/feed/GameSolutionSheet';
+import { PeerChatSheet } from '../components/PeerChatSheet';
 import {
   FeedBackdrop,
   getFeedAccentColor,
@@ -326,6 +323,7 @@ interface ReelSlideProps {
   language: LangCode;
   viewportHeight: number;
   bottomPad: number;
+  interactionZoneHeight: number;
   tileWidth: number;
   tileHeight: number;
   gridGap: number;
@@ -334,6 +332,7 @@ interface ReelSlideProps {
   isSaved: boolean;
   isFlagged: boolean;
   celebration: CelebrationData | null;
+  feedCelebration: FeedCelebrationData | null;
   justLanded: boolean;
   statsBtnBounce: Animated.Value;
   focusScrimAnim: Animated.Value;
@@ -341,6 +340,7 @@ interface ReelSlideProps {
   scrimColor: string;
   badgeTop: number;
   statsTargetOffset: { dx: number; dy: number };
+  metaTargetOffset: { dx: number; dy: number };
   onBottomZoneLayout: (e: LayoutChangeEvent) => void;
   onPickOption: (item: ReelQuestionInstance, optionIdx: number) => void;
   onCompleteCard: (item: ReelQuestionInstance, result: FeedCardCompletion) => void;
@@ -355,8 +355,9 @@ interface ReelSlideProps {
 
 /**
  * Memoized single Reel slide so interactions re-render only the active card.
- * In `FEED` mode, every card (MCQ and all 5 drills) uses the exact same
- * two-zone layout: flexible content stage + pinned bottom action dock.
+ * In `FEED` mode, every card (MCQ and all 5 drills) uses the exact same 3-layer
+ * rhythm: prompt stage (+ `#id` & settled `+5`/`−2`) -> mid action toolbar ->
+ * fixed-height interaction zone.
  */
 const ReelSlide = React.memo(function ReelSlide({
   item,
@@ -366,6 +367,7 @@ const ReelSlide = React.memo(function ReelSlide({
   language,
   viewportHeight,
   bottomPad,
+  interactionZoneHeight,
   tileWidth,
   tileHeight,
   gridGap,
@@ -374,6 +376,7 @@ const ReelSlide = React.memo(function ReelSlide({
   isSaved,
   isFlagged,
   celebration,
+  feedCelebration,
   justLanded,
   statsBtnBounce,
   focusScrimAnim,
@@ -381,6 +384,7 @@ const ReelSlide = React.memo(function ReelSlide({
   scrimColor,
   badgeTop,
   statsTargetOffset,
+  metaTargetOffset,
   onBottomZoneLayout,
   onPickOption,
   onCompleteCard,
@@ -396,6 +400,9 @@ const ReelSlide = React.memo(function ReelSlide({
   const isGame = isGameCard(card);
   const isAnswered = isGame ? record !== undefined : chosenIndex !== undefined;
   const isBadgeHere = celebration?.key === instanceKey;
+  const isFeedBurstHere = isFeed && feedCelebration?.key === instanceKey;
+  const isAnyOverlayHere = isBadgeHere || isFeedBurstHere;
+  const showSettledElo = isFeed && isAnswered && record && !isFeedBurstHere;
 
   const gamePalette = useMemo(() => getGamePalette(theme), [theme]);
 
@@ -430,15 +437,69 @@ const ReelSlide = React.memo(function ReelSlide({
   const promptLineHeight =
     !isGame && card.prompt[language].length > 90 ? 29 : isFeed ? 32 : 36;
 
-  const renderToolbar = (docked = false) => (
+  // Compact `#id` + settled `+5` / `−2` slot aligned identically across all 6 cards
+  const renderMetaIdAndElo = () => (
+    <View style={styles.metaTrailingRow}>
+      {showSettledElo && record ? (
+        <Animated.View
+          style={[
+            styles.settledEloChip,
+            {
+              backgroundColor: record.correct
+                ? gamePalette.emeraldBg
+                : gamePalette.errorBg,
+              borderColor: record.correct
+                ? gamePalette.emerald
+                : gamePalette.error,
+              transform: [{ scale: justLanded ? statsBtnBounce : 1 }],
+            },
+          ]}
+        >
+          <Text
+            style={[
+              styles.settledEloText,
+              {
+                color: record.correct
+                  ? gamePalette.emerald
+                  : gamePalette.error,
+              },
+            ]}
+          >
+            {record.correct ? `+${record.eloDelta}` : `${record.eloDelta}`}
+          </Text>
+        </Animated.View>
+      ) : null}
+
+      {isPeerRoom && onShareQuestionId ? (
+        <Pressable
+          onPress={() => onShareQuestionId(card.id)}
+          hitSlop={8}
+          style={({ pressed }) => [
+            styles.metaIdTag,
+            pressed && { opacity: 0.55 },
+          ]}
+          accessibilityRole="button"
+          accessibilityLabel={`Share ${card.id} in room chat`}
+        >
+          <Hash size={10.5} color={theme.textMuted} strokeWidth={2.4} />
+          <Text style={[styles.metaIdText, { color: theme.textMuted }]}>
+            {card.id}
+          </Text>
+        </Pressable>
+      ) : (
+        <Text style={[styles.metaIdText, { color: theme.textMuted }]}>
+          #{card.id}
+        </Text>
+      )}
+    </View>
+  );
+
+  const renderToolbar = (midDocked = false) => (
     <View
       style={[
         styles.utilityBar,
         isFeed && styles.bareUtilityBar,
-        docked && [
-          styles.pinnedToolbarDock,
-          { borderTopColor: gamePalette.divider },
-        ],
+        midDocked && styles.midToolbarRow,
       ]}
     >
       <View
@@ -592,143 +653,89 @@ const ReelSlide = React.memo(function ReelSlide({
       <Animated.View
         style={[
           styles.reelInner,
-          isBadgeHere ? { transform: [{ scale: reelFocusScale }] } : undefined,
+          isAnyOverlayHere ? { transform: [{ scale: reelFocusScale }] } : undefined,
         ]}
       >
         {isFeed ? (
-          <>
-            {/* Unified Content Stage: zero Knight, zero shifting chrome across all 6 card types */}
-            <View style={styles.uniformFeedStage}>
-              {isGame ? (
-                <View style={styles.uniformDrillWrap}>
-                  <FeedCardRenderer
-                    card={card}
-                    theme={theme}
-                    isCompleted={isAnswered}
-                    onComplete={handleGameComplete}
-                  />
-
-                  {isPeerRoom && onShareQuestionId ? (
-                    <Pressable
-                      onPress={() => onShareQuestionId(card.id)}
-                      hitSlop={10}
-                      style={({ pressed }) => [
-                        styles.inlineShareIdRow,
-                        pressed && { opacity: 0.55 },
+          isGame ? (
+            <FeedCardRenderer
+              card={card}
+              theme={theme}
+              isCompleted={isAnswered}
+              onComplete={handleGameComplete}
+              metaTrailing={renderMetaIdAndElo()}
+              toolbarSlot={renderToolbar(true)}
+              interactionHeight={interactionZoneHeight}
+            />
+          ) : (
+            <View style={styles.uniformMcqRoot}>
+              <View style={styles.uniformMcqPromptArea}>
+                <View style={styles.feedMetaFullRow}>
+                  <View style={styles.leftMetaRowInline}>
+                    <Text
+                      style={[
+                        styles.topicLabel,
+                        { color: theme.accentCrimson },
                       ]}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Share ${card.id} in room chat`}
+                      numberOfLines={1}
                     >
-                      <Hash
-                        size={11.5}
-                        color={theme.accentCrimson}
-                        strokeWidth={2.4}
-                      />
-                      <Text
-                        style={[
-                          styles.inlineShareIdText,
-                          { color: theme.textMuted },
-                        ]}
-                      >
-                        {card.id}
-                      </Text>
-                    </Pressable>
-                  ) : null}
+                      {card.topic}
+                    </Text>
+                    <Text style={[styles.metaSepDot, { color: theme.textMuted }]}>
+                      ·
+                    </Text>
+                    <Text
+                      style={[
+                        styles.credibilityText,
+                        styles.credibilityShrink,
+                        { color: theme.textSecondary },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {card.pyqTag}
+                    </Text>
+                  </View>
+
+                  {renderMetaIdAndElo()}
                 </View>
-              ) : (
-                <View style={styles.uniformMcqWrap}>
-                  <View style={styles.uniformMcqPromptArea}>
-                    <View style={styles.leftMetaRow}>
-                      <View style={styles.bareMetaItem}>
-                        <ShieldCheck size={13.5} color={theme.accentWarm} />
-                        <Text
-                          style={[
-                            styles.credibilityText,
-                            { color: theme.textSecondary },
-                          ]}
-                          numberOfLines={1}
-                        >
-                          {card.pyqTag}
-                        </Text>
-                      </View>
 
-                      <Text style={[styles.metaSepDot, { color: theme.textMuted }]}>
-                        ·
-                      </Text>
+                <MathText
+                  text={card.prompt[language]}
+                  color={theme.textPrimary}
+                  fontSize={promptFontSize}
+                  lineHeight={promptLineHeight}
+                />
+              </View>
 
-                      <Text
-                        style={[
-                          styles.topicLabel,
-                          { color: theme.accentCrimson },
-                        ]}
-                      >
-                        {card.topic}
-                      </Text>
-                    </View>
+              {renderToolbar(true)}
 
-                    <MathText
-                      text={card.prompt[language]}
-                      color={theme.textPrimary}
-                      fontSize={promptFontSize}
-                      lineHeight={promptLineHeight}
+              <View
+                style={[
+                  styles.uniformInteractionZone,
+                  { height: interactionZoneHeight },
+                ]}
+                onLayout={onBottomZoneLayout}
+              >
+                <View style={[styles.gridWrap, { gap: gridGap }]}>
+                  {card.options.map((opt, idx) => (
+                    <OptionTile
+                      key={`${instanceKey}-opt-${idx}`}
+                      letter={OPTION_LETTERS[idx]}
+                      value={opt}
+                      width={tileWidth}
+                      height={tileHeight}
+                      theme={theme}
+                      isAnswered={isAnswered}
+                      isChosen={chosenIndex === idx}
+                      isCorrect={idx === card.correctIndex}
+                      practiceMode
+                      onPress={() => onPickOption(item, idx)}
                     />
-
-                    {isPeerRoom && onShareQuestionId ? (
-                      <Pressable
-                        onPress={() => onShareQuestionId(card.id)}
-                        hitSlop={10}
-                        style={({ pressed }) => [
-                          styles.inlineShareIdRow,
-                          styles.tightShareIdRow,
-                          pressed && { opacity: 0.55 },
-                        ]}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Share ${card.id} in room chat`}
-                      >
-                        <Hash
-                          size={11.5}
-                          color={theme.accentCrimson}
-                          strokeWidth={2.4}
-                        />
-                        <Text
-                          style={[
-                            styles.inlineShareIdText,
-                            { color: theme.textMuted },
-                          ]}
-                        >
-                          {card.id}
-                        </Text>
-                      </Pressable>
-                    ) : null}
-                  </View>
-
-                  <View
-                    style={[styles.gridWrap, { gap: gridGap }]}
-                    onLayout={onBottomZoneLayout}
-                  >
-                    {card.options.map((opt, idx) => (
-                      <OptionTile
-                        key={`${instanceKey}-opt-${idx}`}
-                        letter={OPTION_LETTERS[idx]}
-                        value={opt}
-                        width={tileWidth}
-                        height={tileHeight}
-                        theme={theme}
-                        isAnswered={isAnswered}
-                        isChosen={chosenIndex === idx}
-                        isCorrect={idx === card.correctIndex}
-                        practiceMode
-                        onPress={() => onPickOption(item, idx)}
-                      />
-                    ))}
-                  </View>
+                  ))}
                 </View>
-              )}
+              </View>
             </View>
-
-            {/* Fixed Bottom Action Dock — identical Y position on EVERY MCQ and drill */}
-            {renderToolbar(true)}
-          </>
+          )
         ) : (
           <>
             {/* Arena Mode (unchanged): Knight + Question Stage + Utility Bar + 2x2 Options */}
@@ -824,7 +831,7 @@ const ReelSlide = React.memo(function ReelSlide({
         )}
       </Animated.View>
 
-      {/* Spotlight Dim Scrim + Centered Knight Medallion (Arena only) */}
+      {/* Spotlight Dim Scrim + Centered Knight Medallion (Arena or FEED) */}
       {isBadgeHere && celebration ? (
         <>
           <Animated.View
@@ -846,6 +853,34 @@ const ReelSlide = React.memo(function ReelSlide({
               data={celebration}
               theme={theme}
               targetOffset={statsTargetOffset}
+              onCollapseStart={onCollapseStart}
+              onLanded={onBadgeLanded}
+            />
+          </View>
+        </>
+      ) : null}
+
+      {isFeedBurstHere && feedCelebration ? (
+        <>
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              StyleSheet.absoluteFill,
+              styles.focusScrim,
+              {
+                backgroundColor: scrimColor,
+                opacity: focusScrimAnim,
+              },
+            ]}
+          />
+          <View
+            pointerEvents="none"
+            style={[styles.badgeOverlayHost, { top: badgeTop }]}
+          >
+            <FeedKnightCelebration
+              data={feedCelebration}
+              theme={theme}
+              targetOffset={metaTargetOffset}
               onCollapseStart={onCollapseStart}
               onLanded={onBadgeLanded}
             />
@@ -908,7 +943,7 @@ export function PracticeScreen({
   const [viewportHeight, setViewportHeight] = useState(() =>
     Math.max(
       420,
-      screenHeight - Math.max(insets.top, 10) - (isFeed ? 168 : 52)
+      screenHeight - Math.max(insets.top, 10) - (isFeed ? 82 : 52)
     )
   );
   const [bottomZoneY, setBottomZoneY] = useState(() =>
@@ -918,7 +953,8 @@ export function PracticeScreen({
   const [activeReelIndex, setActiveReelIndex] = useState(0);
   const [rotationMode, setRotationMode] = useState<FeedRotationMode>('mix');
   const [streakCount, setStreakCount] = useState(0);
-  const [pulseEvent, setPulseEvent] = useState<DopaminePulseEvent | null>(null);
+  const [feedCelebration, setFeedCelebration] =
+    useState<FeedCelebrationData | null>(null);
   const [lastEloDelta, setLastEloDelta] = useState<{ id: number; delta: number } | null>(null);
   const pulseCounterRef = useRef(0);
 
@@ -1097,8 +1133,9 @@ export function PracticeScreen({
   }, [focusScrimAnim]);
 
   const handleBadgeLanded = useCallback(() => {
-    const key = celebration?.key ?? null;
+    const key = celebration?.key ?? feedCelebration?.key ?? null;
     setCelebration(null);
+    setFeedCelebration(null);
     focusScrimAnim.setValue(0);
     if (key) {
       setLandedKey(key);
@@ -1117,7 +1154,7 @@ export function PracticeScreen({
         }),
       ]).start();
     }
-  }, [celebration?.key, focusScrimAnim, statsBtnBounce]);
+  }, [celebration?.key, feedCelebration?.key, focusScrimAnim, statsBtnBounce]);
 
   const recordCompletion = useCallback(
     (
@@ -1158,27 +1195,22 @@ export function PracticeScreen({
         pulseCounterRef.current += 1;
         const pid = pulseCounterRef.current;
         setLastEloDelta({ id: pid, delta: eloDelta });
-        setPulseEvent({
-          id: pid,
-          isCorrect: isRight,
+
+        focusScrimAnim.setValue(0);
+        Animated.timing(focusScrimAnim, {
+          toValue: 1,
+          duration: 180,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true,
+        }).start();
+
+        setFeedCelebration({
+          key: item.instanceKey,
+          correct: isRight,
           eloDelta,
+          seconds: elapsedSec,
           streak: nextStreak,
         });
-        setLandedKey(item.instanceKey);
-        Animated.sequence([
-          Animated.spring(statsBtnBounce, {
-            toValue: 1.16,
-            damping: 11,
-            stiffness: 320,
-            useNativeDriver: true,
-          }),
-          Animated.spring(statsBtnBounce, {
-            toValue: 1,
-            damping: 14,
-            stiffness: 220,
-            useNativeDriver: true,
-          }),
-        ]).start();
       } else {
         focusScrimAnim.setValue(0);
         Animated.timing(focusScrimAnim, {
@@ -1203,7 +1235,7 @@ export function PracticeScreen({
         setDeferPanelsKey((prev) => (prev === item.instanceKey ? null : prev));
       });
     },
-    [bounceTopElo, focusScrimAnim, isFeed, onDeltaElo, statsBtnBounce, streakCount]
+    [bounceTopElo, focusScrimAnim, isFeed, onDeltaElo, streakCount]
   );
 
   const handlePickOption = useCallback(
@@ -1349,6 +1381,7 @@ export function PracticeScreen({
         activeReelIndexRef.current = idx;
         questionStartMsRef.current = Date.now();
         setCelebration(null);
+        setFeedCelebration(null);
         focusScrimAnim.setValue(0);
         if (activePageRef.current !== 1) {
           snapToPage(1, false);
@@ -1469,8 +1502,16 @@ export function PracticeScreen({
     [viewportHeight]
   );
 
-  const badgeTop = Math.max(20, Math.round(viewportHeight * 0.42) - 112);
-  const badgeCenterY = badgeTop + 112;
+  const interactionZoneHeight = useMemo(
+    () =>
+      isFeed
+        ? Math.round(Math.min(312, Math.max(258, viewportHeight * 0.49)))
+        : 0,
+    [isFeed, viewportHeight]
+  );
+
+  const badgeTop = Math.max(20, Math.round(viewportHeight * 0.41) - 104);
+  const badgeCenterY = badgeTop + 104;
   const statsTargetOffset = useMemo(
     () => ({
       dx: -Math.round(screenWidth / 2 - 20 - 44),
@@ -1478,6 +1519,15 @@ export function PracticeScreen({
     }),
     [badgeCenterY, bottomZoneY, screenWidth]
   );
+  // Target offset flying right-up onto the question's `#id +5` badge slot
+  const metaTargetOffset = useMemo(() => {
+    const promptStageH = Math.max(110, viewportHeight - interactionZoneHeight - 52);
+    const metaRowY = Math.round(promptStageH * 0.5 - 38);
+    return {
+      dx: Math.round(screenWidth / 2 - 20 - 64),
+      dy: Math.round(metaRowY - badgeCenterY),
+    };
+  }, [badgeCenterY, interactionZoneHeight, screenWidth, viewportHeight]);
 
   const langChevronRotate = langPopoverAnim.interpolate({
     inputRange: [0, 1],
@@ -1494,29 +1544,22 @@ export function PracticeScreen({
 
   const reelFocusScale = focusScrimAnim.interpolate({
     inputRange: [0, 1],
-    outputRange: [1, 0.965],
+    outputRange: [1, 0.968],
   });
   const scrimColor = theme.isDark
-    ? 'rgba(9, 9, 11, 0.78)'
+    ? 'rgba(9, 9, 11, 0.80)'
     : 'rgba(229, 221, 213, 0.86)';
 
   const gridGap = isFeed ? 10 : 11;
   const horizontalPad = 20;
   const tileWidth = Math.floor((screenWidth - horizontalPad * 2 - gridGap) / 2);
   const tileHeight = isFeed
-    ? Math.round(Math.min(156, Math.max(108, viewportHeight * 0.245)))
+    ? Math.floor((interactionZoneHeight - gridGap) / 2)
     : Math.round(Math.min(162, Math.max(132, viewportHeight * 0.23)));
   const bottomPad = isFeed
-    ? 8
+    ? 12
     : Math.max(insets.bottom, 16) + 16 + Math.round(viewportHeight * 0.02);
 
-  const feedDoneCount = solvedHistory.length;
-  const feedCorrectCount = useMemo(
-    () => solvedHistory.reduce((acc, r) => acc + (r.correct ? 1 : 0), 0),
-    [solvedHistory]
-  );
-  const feedAccuracy =
-    feedDoneCount > 0 ? Math.round((feedCorrectCount / feedDoneCount) * 100) : 0;
   const feedBgColor = getFeedEdgeColor(theme.isDark);
   const feedDotColor = getFeedAccentColor(theme.isDark);
   const isPeerRoom = isFeed && feedSessionKind === 'group';
@@ -1531,6 +1574,7 @@ export function PracticeScreen({
         language={language}
         viewportHeight={viewportHeight}
         bottomPad={bottomPad}
+        interactionZoneHeight={interactionZoneHeight}
         tileWidth={tileWidth}
         tileHeight={tileHeight}
         gridGap={gridGap}
@@ -1539,6 +1583,7 @@ export function PracticeScreen({
         isSaved={Boolean(savedIds[item.card.id])}
         isFlagged={Boolean(flaggedIds[item.card.id])}
         celebration={celebration}
+        feedCelebration={feedCelebration}
         justLanded={landedKey === item.instanceKey}
         statsBtnBounce={statsBtnBounce}
         focusScrimAnim={focusScrimAnim}
@@ -1546,6 +1591,7 @@ export function PracticeScreen({
         scrimColor={scrimColor}
         badgeTop={badgeTop}
         statsTargetOffset={statsTargetOffset}
+        metaTargetOffset={metaTargetOffset}
         onBottomZoneLayout={handleBottomZoneLayout}
         onPickOption={handlePickOption}
         onCompleteCard={handleCompleteCard}
@@ -1563,6 +1609,7 @@ export function PracticeScreen({
       badgeTop,
       bottomPad,
       celebration,
+      feedCelebration,
       flaggedIds,
       focusScrimAnim,
       gridGap,
@@ -1575,10 +1622,12 @@ export function PracticeScreen({
       handlePickOption,
       handleShareQuestionId,
       handleToggleSave,
+      interactionZoneHeight,
       isFeed,
       isPeerRoom,
       landedKey,
       language,
+      metaTargetOffset,
       recordsByKey,
       reelFocusScale,
       savedIds,
@@ -1697,7 +1746,7 @@ export function PracticeScreen({
                           { color: theme.textPrimary },
                         ]}
                       >
-                        Room #{roomNumber}
+                        #{roomNumber}
                       </Text>
                     </>
                   ) : (
@@ -1836,9 +1885,50 @@ export function PracticeScreen({
                       },
                     ]}
                   >
-                    {topicCount} Topics
+                    {isFeed && isPeerRoom ? `${topicCount}` : `${topicCount} Topics`}
                   </Text>
                 </ScaleButton>
+
+                {isPeerRoom ? (
+                  <ScaleButton
+                    style={styles.compactChatBtn}
+                    onPress={handleOpenRoomChat}
+                    accessibilityLabel={`Open room ${roomNumber} chat, ${otherPeerCount} studying`}
+                  >
+                    <View
+                      style={[
+                        styles.livePeerDot,
+                        { backgroundColor: feedDotColor },
+                      ]}
+                    />
+                    <Text
+                      style={[
+                        styles.compactChatCount,
+                        { color: theme.textSecondary },
+                      ]}
+                    >
+                      {otherPeerCount}
+                    </Text>
+                    <View style={styles.compactChatIconWrap}>
+                      <MessageCircle
+                        size={15.5}
+                        color={theme.textPrimary}
+                        strokeWidth={2.1}
+                      />
+                      {hasUnreadChat ? (
+                        <View
+                          style={[
+                            styles.compactUnreadDot,
+                            {
+                              backgroundColor: theme.accentCrimson,
+                              borderColor: feedBgColor,
+                            },
+                          ]}
+                        />
+                      ) : null}
+                    </View>
+                  </ScaleButton>
+                ) : null}
 
                 {!isFeed ? (
                   <ScaleButton
@@ -1887,138 +1977,7 @@ export function PracticeScreen({
               />
             </Animated.View>
 
-            {/* Row 2: Crafted minimal Group card OR quiet Solo line */}
-            {isFeed ? (
-              isPeerRoom ? (
-                <Pressable
-                  onPress={handleOpenRoomChat}
-                  style={({ pressed }) => [
-                    styles.groupRoomCard,
-                    {
-                      backgroundColor: theme.isDark ? '#151519' : '#FAF8F4',
-                      borderColor: theme.isDark ? '#27272E' : '#DBD3C8',
-                      borderTopColor: theme.isDark ? '#363640' : '#FFFFFF',
-                      opacity: pressed ? 0.8 : 1,
-                    },
-                  ]}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Open Room ${roomNumber} chat, ${otherPeerCount} studying`}
-                >
-                  <PeerAvatarStack
-                    theme={theme}
-                    ringColor={theme.isDark ? '#151519' : '#FAF8F4'}
-                    size={29}
-                  />
-
-                  <View style={styles.groupCardTextCol}>
-                    <View style={styles.peerLiveLine}>
-                      <View
-                        style={[
-                          styles.livePeerDot,
-                          { backgroundColor: feedDotColor },
-                        ]}
-                      />
-                      <Text
-                        style={[
-                          styles.groupCardHeadline,
-                          { color: theme.textPrimary },
-                        ]}
-                        numberOfLines={1}
-                      >
-                        {otherPeerCount} studying now
-                      </Text>
-                    </View>
-                    <Text
-                      style={[
-                        styles.groupCardSubline,
-                        { color: theme.isDark ? '#928F89' : '#6A655E' },
-                      ]}
-                      numberOfLines={1}
-                    >
-                      Aarav, Meera & {otherPeerCount - 2} more · tap to chat
-                    </Text>
-                  </View>
-
-                  <View
-                    style={[
-                      styles.chatIconWell,
-                      {
-                        backgroundColor: theme.isDark
-                          ? 'rgba(255, 255, 255, 0.055)'
-                          : 'rgba(30, 27, 24, 0.05)',
-                        borderColor: theme.isDark
-                          ? 'rgba(255, 255, 255, 0.09)'
-                          : 'rgba(30, 27, 24, 0.09)',
-                      },
-                    ]}
-                  >
-                    <MessageCircle
-                      size={17}
-                      color={theme.textPrimary}
-                      strokeWidth={2}
-                    />
-                    {hasUnreadChat ? (
-                      <View
-                        style={[
-                          styles.chatIconUnreadDot,
-                          {
-                            backgroundColor: feedDotColor,
-                            borderColor: theme.isDark ? '#1F1F25' : '#EFECE6',
-                          },
-                        ]}
-                      />
-                    ) : null}
-                  </View>
-                </Pressable>
-              ) : (
-                <View style={styles.soloSubStrip}>
-                  <View style={styles.feedTitleRow}>
-                    <View
-                      style={[
-                        styles.feedDot,
-                        { backgroundColor: feedDotColor },
-                      ]}
-                    />
-                    <Text
-                      style={[
-                        styles.soloModeLabel,
-                        { color: theme.textSecondary },
-                      ]}
-                    >
-                      Own pace
-                    </Text>
-                  </View>
-
-                  <Animated.View
-                    style={{ transform: [{ scale: eloBounceAnim }] }}
-                  >
-                    <ScaleButton
-                      style={styles.bareHeaderAction}
-                      onPress={() => setOverallStatsOpen(true)}
-                      accessibilityLabel="View practice session summary"
-                    >
-                      <Text
-                        style={[
-                          styles.feedSessionText,
-                          {
-                            color:
-                              feedDoneCount > 0
-                                ? feedDotColor
-                                : theme.textSecondary,
-                          },
-                        ]}
-                      >
-                        {feedDoneCount === 0
-                          ? '0 done'
-                          : `${feedDoneCount} done · ${feedAccuracy}%`}
-                      </Text>
-                    </ScaleButton>
-                  </Animated.View>
-                </View>
-              )
-            ) : null}
-
-            {/* Quiet word strip (Mix · PYQ · Drills) + Live ELO counter */}
+            {/* Row 2: Minimal word strip (Mix · PYQ · Drills) + Live ELO counter */}
             {isFeed ? (
               <View style={styles.feedMetaControlRow}>
                 <FeedModeToggle
@@ -2133,10 +2092,6 @@ export function PracticeScreen({
         </View>
       </ScrollView>
 
-      {isFeed ? (
-        <FeedDopamineOverlay event={pulseEvent} theme={theme} />
-      ) : null}
-
       <OverallStatsModal
         visible={overallStatsOpen}
         onClose={() => setOverallStatsOpen(false)}
@@ -2217,8 +2172,91 @@ const styles = StyleSheet.create({
   },
   feedTopHeader: {
     paddingHorizontal: 20,
-    paddingBottom: 4,
+    paddingBottom: 2,
+    gap: 4,
+  },
+  compactChatBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4.5,
+    height: 36,
+    paddingLeft: 4,
+  },
+  compactChatCount: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 12,
+    fontVariant: ['tabular-nums'],
+  },
+  compactChatIconWrap: {
+    position: 'relative',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  compactUnreadDot: {
+    position: 'absolute',
+    top: -1,
+    right: -2,
+    width: 6.5,
+    height: 6.5,
+    borderRadius: 3.25,
+    borderWidth: 1.5,
+  },
+  metaTrailingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    flexShrink: 0,
+  },
+  settledEloChip: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  settledEloText: {
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontSize: 11,
+    letterSpacing: 0.2,
+    fontVariant: ['tabular-nums'],
+  },
+  metaIdTag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 1,
+  },
+  metaIdText: {
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontSize: 11,
+    fontVariant: ['tabular-nums'],
+  },
+  feedMetaFullRow: {
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     gap: 8,
+  },
+  leftMetaRowInline: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    flex: 1,
+    minWidth: 0,
+  },
+  credibilityShrink: {
+    flexShrink: 1,
+    fontSize: 11.5,
+  },
+  uniformMcqRoot: {
+    flex: 1,
+    justifyContent: 'space-between',
+  },
+  uniformInteractionZone: {
+    width: '100%',
+    justifyContent: 'center',
+  },
+  midToolbarRow: {
+    marginBottom: 8,
   },
   feedTopUtilityRow: {
     width: '100%',

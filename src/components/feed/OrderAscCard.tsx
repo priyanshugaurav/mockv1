@@ -126,6 +126,9 @@ interface OrderAscCardProps {
   theme: ThemePalette;
   isCompleted: boolean;
   onComplete: (result: FeedCardCompletion) => void;
+  metaTrailing?: React.ReactNode;
+  toolbarSlot?: React.ReactNode;
+  interactionHeight?: number;
 }
 
 /**
@@ -137,6 +140,9 @@ export const OrderAscCard = React.memo(function OrderAscCard({
   theme,
   isCompleted,
   onComplete,
+  metaTrailing,
+  toolbarSlot,
+  interactionHeight,
 }: OrderAscCardProps) {
   const palette = useMemo(() => getGamePalette(theme), [theme]);
   const items = useMemo(() => card.items.slice(0, 4), [card.items]);
@@ -218,81 +224,99 @@ export const OrderAscCard = React.memo(function OrderAscCard({
     graded &&
     pickedOrder.some((id, idx) => id !== correctOrderIds[idx]);
 
+  const isSplit = toolbarSlot !== undefined && interactionHeight !== undefined;
+
   return (
-    <View style={styles.root}>
-      <View style={styles.metaRow}>
-        <Text style={[styles.typeBadge, { color: palette.terracotta }]}>
-          ORDER ASC
-        </Text>
-        <Text style={[styles.metaDot, { color: palette.textMuted }]}>·</Text>
-        <Text style={[styles.tagText, { color: palette.textSecondary }]}>
-          {card.tag}
-        </Text>
-      </View>
-
-      <Text style={[styles.prompt, { color: palette.textPrimary }]}>
-        {card.prompt}
-      </Text>
-
-      {/* 2x2 Tap Grid */}
-      <View style={styles.grid}>
-        {[0, 2].map((rowStart) => (
-          <View key={`row-${rowStart}`} style={styles.gridRow}>
-            {items.slice(rowStart, rowStart + 2).map((item) => {
-              const pickedIdx = pickedOrder.indexOf(item.id);
-              const displayRank =
-                pickedIdx >= 0
-                  ? pickedIdx + 1
-                  : isCompleted
-                    ? correctOrderIds.indexOf(item.id) + 1
-                    : null;
-              const isTileRight =
-                graded &&
-                (isCompleted && pickedOrder.length === 0
-                  ? true
-                  : pickedIdx === correctOrderIds.indexOf(item.id));
-              const grade = graded ? (isTileRight ? 'correct' : 'wrong') : 'idle';
-
-              return (
-                <OrderTile
-                  key={item.id}
-                  item={item}
-                  rank={displayRank}
-                  grade={grade}
-                  disabled={graded}
-                  shakeKey={shakeTicks[item.id] ?? 0}
-                  palette={palette}
-                  onPress={() => handleTapTile(item.id)}
-                />
-              );
-            })}
-          </View>
-        ))}
-      </View>
-
-      {hasWrong ? (
-        <View
-          style={[
-            styles.answerBanner,
-            { backgroundColor: palette.emeraldBg, borderColor: palette.emerald },
-          ]}
-        >
-          <Text style={[styles.answerLabel, { color: palette.emerald }]}>
-            ORDER
+    <View style={[styles.root, isSplit && styles.rootSplit]}>
+      <View style={isSplit ? styles.promptStage : styles.inlineStage}>
+        <View style={styles.metaRow}>
+          <Text style={[styles.typeBadge, { color: palette.terracotta }]}>
+            ORDER ASC
           </Text>
-          <Text style={[styles.answerText, { color: palette.textPrimary }]}>
-            {correctSequenceText}
+          <Text style={[styles.metaDot, { color: palette.textMuted }]}>·</Text>
+          <Text
+            style={[styles.tagText, { color: palette.textSecondary }]}
+            numberOfLines={1}
+          >
+            {card.tag}
           </Text>
+          {metaTrailing}
         </View>
-      ) : null}
 
-      <Text style={[styles.hintText, { color: palette.textMuted }]}>
-        {graded
-          ? hasWrong
-            ? 'Compare the ascending sequence above'
-            : 'Perfect ascending order'
-          : 'Tap tiles in order · tap again to unselect'}
-      </Text>
+        <Text style={[styles.prompt, { color: palette.textPrimary }]}>
+          {card.prompt}
+        </Text>
+      </View>
+
+      {toolbarSlot}
+
+      <View
+        style={
+          isSplit
+            ? [styles.interactionZone, { height: interactionHeight }]
+            : styles.inlineBody
+        }
+      >
+        {/* 2x2 Tap Grid */}
+        <View style={styles.grid}>
+          {[0, 2].map((rowStart) => (
+            <View key={`row-${rowStart}`} style={styles.gridRow}>
+              {items.slice(rowStart, rowStart + 2).map((item) => {
+                const pickedIdx = pickedOrder.indexOf(item.id);
+                const displayRank =
+                  pickedIdx >= 0
+                    ? pickedIdx + 1
+                    : isCompleted
+                      ? correctOrderIds.indexOf(item.id) + 1
+                      : null;
+                const isTileRight =
+                  graded &&
+                  (isCompleted && pickedOrder.length === 0
+                    ? true
+                    : pickedIdx === correctOrderIds.indexOf(item.id));
+                const grade = graded ? (isTileRight ? 'correct' : 'wrong') : 'idle';
+
+                return (
+                  <OrderTile
+                    key={item.id}
+                    item={item}
+                    rank={displayRank}
+                    grade={grade}
+                    disabled={graded}
+                    shakeKey={shakeTicks[item.id] ?? 0}
+                    palette={palette}
+                    onPress={() => handleTapTile(item.id)}
+                  />
+                );
+              })}
+            </View>
+          ))}
+        </View>
+
+        {hasWrong ? (
+          <View
+            style={[
+              styles.answerBanner,
+              { backgroundColor: palette.emeraldBg, borderColor: palette.emerald },
+            ]}
+          >
+            <Text style={[styles.answerLabel, { color: palette.emerald }]}>
+              ORDER
+            </Text>
+            <Text style={[styles.answerText, { color: palette.textPrimary }]}>
+              {correctSequenceText}
+            </Text>
+          </View>
+        ) : null}
+
+        <Text style={[styles.hintText, { color: palette.textMuted }]}>
+          {graded
+            ? hasWrong
+              ? 'Compare the ascending sequence above'
+              : 'Perfect ascending order'
+            : 'Tap tiles in order · tap again to unselect'}
+        </Text>
+      </View>
     </View>
   );
 });
@@ -301,6 +325,28 @@ const styles = StyleSheet.create({
   root: {
     width: '100%',
     gap: 16,
+  },
+  rootSplit: {
+    flex: 1,
+    gap: 0,
+    justifyContent: 'space-between',
+  },
+  inlineStage: {
+    gap: 12,
+  },
+  promptStage: {
+    flex: 1,
+    justifyContent: 'center',
+    gap: 12,
+    paddingBottom: 10,
+  },
+  inlineBody: {
+    gap: 12,
+  },
+  interactionZone: {
+    width: '100%',
+    justifyContent: 'center',
+    gap: 10,
   },
   metaRow: {
     flexDirection: 'row',
@@ -320,6 +366,7 @@ const styles = StyleSheet.create({
     fontFamily: 'PlusJakartaSans_600SemiBold',
     fontSize: 11.5,
     letterSpacing: 0.9,
+    flex: 1,
   },
   prompt: {
     fontFamily: 'PlusJakartaSans_700Bold',

@@ -18,6 +18,9 @@ interface FeedCardRendererProps {
   theme: ThemePalette;
   isCompleted: boolean;
   onComplete: (result: FeedCardCompletion) => void;
+  metaTrailing?: React.ReactNode;
+  toolbarSlot?: React.ReactNode;
+  interactionHeight?: number;
   renderMcq?: (card: PyqMcqCard) => React.ReactNode;
 }
 
@@ -30,6 +33,9 @@ export const FeedCardRenderer = React.memo(function FeedCardRenderer({
   theme,
   isCompleted,
   onComplete,
+  metaTrailing,
+  toolbarSlot,
+  interactionHeight,
   renderMcq,
 }: FeedCardRendererProps) {
   switch (card.type) {
@@ -40,6 +46,9 @@ export const FeedCardRenderer = React.memo(function FeedCardRenderer({
           theme={theme}
           isCompleted={isCompleted}
           onComplete={onComplete}
+          metaTrailing={metaTrailing}
+          toolbarSlot={toolbarSlot}
+          interactionHeight={interactionHeight}
         />
       );
     case 'FILL_BLANK':
@@ -49,6 +58,9 @@ export const FeedCardRenderer = React.memo(function FeedCardRenderer({
           theme={theme}
           isCompleted={isCompleted}
           onComplete={onComplete}
+          metaTrailing={metaTrailing}
+          toolbarSlot={toolbarSlot}
+          interactionHeight={interactionHeight}
         />
       );
     case 'SPOT_MISTAKE':
@@ -58,6 +70,9 @@ export const FeedCardRenderer = React.memo(function FeedCardRenderer({
           theme={theme}
           isCompleted={isCompleted}
           onComplete={onComplete}
+          metaTrailing={metaTrailing}
+          toolbarSlot={toolbarSlot}
+          interactionHeight={interactionHeight}
         />
       );
     case 'COMPARE':
@@ -67,6 +82,9 @@ export const FeedCardRenderer = React.memo(function FeedCardRenderer({
           theme={theme}
           isCompleted={isCompleted}
           onComplete={onComplete}
+          metaTrailing={metaTrailing}
+          toolbarSlot={toolbarSlot}
+          interactionHeight={interactionHeight}
         />
       );
     case 'ORDER_ASC':
@@ -76,6 +94,9 @@ export const FeedCardRenderer = React.memo(function FeedCardRenderer({
           theme={theme}
           isCompleted={isCompleted}
           onComplete={onComplete}
+          metaTrailing={metaTrailing}
+          toolbarSlot={toolbarSlot}
+          interactionHeight={interactionHeight}
         />
       );
     case 'PYQ_MCQ':
