@@ -25,8 +25,9 @@ interface OptionTileProps {
 }
 
 /**
- * Tactile keycap 2x2 option tile with generous vertical proportions, physical
- * bottom lip depth, crisp press-down travel, burst ring on reveal, and shake on miss.
+ * Clean 2x2 option tile with uniform border widths on all four sides (no cut
+ * bottom border corners on Android), crisp press scale, emerald burst ring on
+ * correct reveal, and subtle shake on miss.
  */
 export const OptionTile = React.memo(function OptionTile({
   letter,
@@ -57,15 +58,15 @@ export const OptionTile = React.memo(function OptionTile({
       Animated.parallel([
         Animated.sequence([
           Animated.timing(popAnim, {
-            toValue: 1.045,
+            toValue: 1.04,
             duration: 85,
             easing: Easing.out(Easing.cubic),
             useNativeDriver: true,
           }),
           Animated.spring(popAnim, {
             toValue: 1,
-            damping: 12,
-            stiffness: 340,
+            damping: 13,
+            stiffness: 330,
             useNativeDriver: true,
           }),
         ]),
@@ -102,57 +103,49 @@ export const OptionTile = React.memo(function OptionTile({
     }
   }, [burstAnim, isAnswered, isChosen, isCorrect, popAnim, shakeAnim]);
 
-  let tileBg = isDark ? '#1A191E' : '#FAF8F4';
-  let tileBorder = isDark ? '#2E2C35' : '#D9D1C6';
-  let tileLip = isDark ? '#0D0C10' : '#C8BEB0';
+  let tileBg = isDark ? 'rgba(255, 255, 255, 0.042)' : '#FAF8F4';
+  let tileBorder = isDark ? 'rgba(255, 255, 255, 0.095)' : '#D9D1C6';
   let valueColor = theme.textPrimary;
   let subColor = theme.textSecondary;
-  let badgeBg = isDark ? '#27252E' : '#ECE6DC';
-  let badgeBorder = isDark ? '#3A3743' : '#D6CCC0';
-  let badgeColor = isDark ? '#D5D0C8' : '#3C3731';
+  let badgeBg = isDark ? 'rgba(255, 255, 255, 0.085)' : '#ECE6DC';
+  let badgeColor = isDark ? '#DEDAD3' : '#3C3731';
   let tagLabel: string | null = null;
   let tileOpacity = 1;
 
   if (isAnswered) {
     if (isCorrect && isChosen) {
-      tileBg = isDark ? '#12291E' : '#E5F4EC';
+      tileBg = isDark ? 'rgba(60, 163, 104, 0.16)' : '#E5F4EC';
       tileBorder = isDark ? '#3CA368' : '#2E7D4F';
-      tileLip = '#1E5B39';
       badgeBg = isDark ? '#3CA368' : '#2E7D4F';
-      badgeBorder = badgeBg;
       badgeColor = '#FAF8F4';
       subColor = isDark ? '#6AD095' : '#1F633C';
-      tagLabel = practiceMode ? 'YES!' : '+5 ELO';
+      tagLabel = practiceMode ? 'NICE' : '+5 ELO';
     } else if (isCorrect) {
-      tileBg = isDark ? '#112219' : '#EEF6F1';
+      tileBg = isDark ? 'rgba(60, 163, 104, 0.10)' : '#EEF6F1';
       tileBorder = isDark ? '#3CA368' : '#2E7D4F';
-      tileLip = isDark ? '#1E5B39' : '#2E7D4F';
       badgeBg = isDark ? '#3CA368' : '#2E7D4F';
-      badgeBorder = badgeBg;
       badgeColor = '#FAF8F4';
       subColor = isDark ? '#6AD095' : '#1F633C';
       tagLabel = 'ANSWER';
     } else if (isChosen) {
-      tileBg = isDark ? '#281616' : '#F8E9E7';
+      tileBg = isDark ? 'rgba(201, 90, 82, 0.15)' : '#F8E9E7';
       tileBorder = isDark ? '#C95A52' : '#A93F39';
-      tileLip = isDark ? '#7A2E29' : '#7F2B26';
       badgeBg = isDark ? '#C95A52' : '#A93F39';
-      badgeBorder = badgeBg;
       badgeColor = '#FAF8F4';
       subColor = isDark ? '#E1847D' : '#8E322D';
       tagLabel = practiceMode ? 'MISS' : '−2 ELO';
     } else {
-      tileOpacity = 0.34;
+      tileOpacity = 0.36;
     }
   }
 
   const burstScale = burstAnim.interpolate({
     inputRange: [0, 1],
-    outputRange: [1, 1.075],
+    outputRange: [1, 1.07],
   });
   const burstOpacity = burstAnim.interpolate({
     inputRange: [0, 0.25, 1],
-    outputRange: [0, 0.9, 0],
+    outputRange: [0, 0.85, 0],
   });
 
   const activeHighlight = isAnswered && (isCorrect || isChosen);
@@ -187,25 +180,16 @@ export const OptionTile = React.memo(function OptionTile({
           {
             backgroundColor: tileBg,
             borderColor: tileBorder,
-            borderBottomColor: tileLip,
             borderWidth: activeHighlight ? 1.5 : 1,
-            borderBottomWidth: pressed && !isAnswered ? 1 : 3.5,
-            transform: [{ translateY: pressed && !isAnswered ? 2.5 : 0 }],
+            transform: [{ scale: pressed && !isAnswered ? 0.965 : 1 }],
+            opacity: pressed && !isAnswered ? 0.86 : 1,
           },
         ]}
         accessibilityRole="button"
         accessibilityLabel={`Option ${letter}: ${value}`}
       >
         <View style={styles.topRow}>
-          <View
-            style={[
-              styles.keycapBadge,
-              {
-                backgroundColor: badgeBg,
-                borderColor: badgeBorder,
-              },
-            ]}
-          >
+          <View style={[styles.letterBadge, { backgroundColor: badgeBg }]}>
             {isAnswered && isCorrect ? (
               <CheckIcon size={15} color={badgeColor} strokeWidth={3} />
             ) : isAnswered && isChosen ? (
@@ -228,8 +212,8 @@ export const OptionTile = React.memo(function OptionTile({
           <MathText
             text={value}
             color={valueColor}
-            fontSize={27}
-            lineHeight={34}
+            fontSize={25}
+            lineHeight={32}
             mathMode
             bold
           />
@@ -248,8 +232,7 @@ const styles = StyleSheet.create({
     flex: 1,
     borderRadius: 20,
     paddingHorizontal: 16,
-    paddingTop: 15,
-    paddingBottom: 16,
+    paddingVertical: 15,
     justifyContent: 'space-between',
   },
   topRow: {
@@ -257,28 +240,24 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  keycapBadge: {
+  letterBadge: {
     width: 32,
     height: 32,
-    borderRadius: 10,
-    borderWidth: 1,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
   },
   letter: {
-    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontFamily: 'PlusJakartaSans_700Bold',
     fontSize: 13,
-    letterSpacing: 0.2,
   },
   tagLabel: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 10,
+    fontSize: 10.5,
     letterSpacing: 0.9,
     fontVariant: ['tabular-nums'],
   },
   valueWrap: {
-    flex: 1,
-    justifyContent: 'center',
-    paddingTop: 6,
+    justifyContent: 'flex-end',
   },
 });

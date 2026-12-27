@@ -31,27 +31,25 @@ interface SparkSpec {
 }
 
 const SPARKS: SparkSpec[] = [
-  { angleDeg: -155, distance: 46, size: 7, isDiamond: true, useGold: true, delayMs: 20 },
-  { angleDeg: -120, distance: 50, size: 5.5, isDiamond: false, useGold: false, delayMs: 0 },
-  { angleDeg: -82, distance: 54, size: 7.5, isDiamond: true, useGold: true, delayMs: 30 },
-  { angleDeg: -42, distance: 48, size: 5.5, isDiamond: false, useGold: false, delayMs: 15 },
-  { angleDeg: -8, distance: 42, size: 6, isDiamond: true, useGold: false, delayMs: 25 },
-  { angleDeg: 145, distance: 42, size: 5.5, isDiamond: false, useGold: true, delayMs: 10 },
-  { angleDeg: 185, distance: 44, size: 5.5, isDiamond: true, useGold: false, delayMs: 28 },
-  { angleDeg: -102, distance: 38, size: 4.5, isDiamond: false, useGold: true, delayMs: 42 },
+  { angleDeg: -148, distance: 44, size: 6, isDiamond: true, useGold: true, delayMs: 15 },
+  { angleDeg: -115, distance: 50, size: 5, isDiamond: false, useGold: false, delayMs: 0 },
+  { angleDeg: -78, distance: 52, size: 6.5, isDiamond: true, useGold: true, delayMs: 30 },
+  { angleDeg: -42, distance: 46, size: 5, isDiamond: false, useGold: false, delayMs: 12 },
+  { angleDeg: -14, distance: 42, size: 4.5, isDiamond: true, useGold: true, delayMs: 25 },
+  { angleDeg: 162, distance: 38, size: 4.5, isDiamond: false, useGold: false, delayMs: 20 },
+  { angleDeg: -168, distance: 36, size: 4.5, isDiamond: true, useGold: false, delayMs: 35 },
+  { angleDeg: -60, distance: 34, size: 4, isDiamond: false, useGold: true, delayMs: 42 },
 ];
 
-const WIN_WORDS = ['Nailed it', 'Clean solve', 'Sharp'];
-const STREAK_WORDS = ['On a roll', 'Locked in', 'Hot streak'];
-const HOT_WORDS = ['Unstoppable', 'Crushing it', 'Pure focus'];
-const MISS_WORDS = ['Not quite', 'Tricky one', 'Shake it off'];
+const WIN_WORDS_1 = ['Nailed it', 'Clean!', 'Sharp'];
+const WIN_WORDS_2 = ['On a roll', 'Locked in', 'Smooth'];
+const WIN_WORDS_3 = ['Unstoppable', 'On fire', 'Crushing it'];
 
-function pickLabel(isCorrect: boolean, streak: number, seconds: number): string {
-  const i = Math.abs(Math.round(seconds * 10)) % 3;
-  if (!isCorrect) return MISS_WORDS[i];
-  if (streak >= 3) return HOT_WORDS[i];
-  if (streak >= 2) return STREAK_WORDS[i];
-  return WIN_WORDS[i];
+function getPraiseLabel(streak: number, seconds: number): string {
+  const idx = Math.abs(Math.round(seconds * 10)) % 3;
+  if (streak >= 3) return WIN_WORDS_3[idx];
+  if (streak >= 2) return WIN_WORDS_2[idx];
+  return WIN_WORDS_1[idx];
 }
 
 function SparkParticle({
@@ -72,7 +70,7 @@ function SparkParticle({
     p.value = withDelay(
       spec.delayMs,
       withTiming(1, {
-        duration: 540,
+        duration: 500,
         easing: Easing.out(Easing.cubic),
       })
     );
@@ -84,9 +82,9 @@ function SparkParticle({
 
   const animStyle = useAnimatedStyle(() => {
     const opacity =
-      p.value < 0.22 ? p.value * 4.5 : Math.max(0, 1 - (p.value - 0.22) / 0.78);
+      p.value < 0.22 ? p.value / 0.22 : Math.max(0, 1 - (p.value - 0.22) / 0.78);
     const scale =
-      p.value < 0.35 ? 0.35 + (p.value / 0.35) * 0.9 : 1.25 - p.value * 0.65;
+      p.value < 0.35 ? 0.35 + (p.value / 0.35) * 0.9 : 1.25 - p.value * 0.7;
     return {
       opacity,
       transform: [
@@ -116,126 +114,114 @@ function SparkParticle({
 }
 
 interface FeedReactionBadgeProps {
-  reaction: FeedReactionData;
+  reaction: FeedReactionData | null;
   theme: ThemePalette;
-  compact?: boolean;
+  mascotSize?: number;
+  showIdleMascot?: boolean;
 }
 
 /**
- * Open-canvas Knight celebration scene (no box card, no border, no Next button)
- * rendered cleanly above the resolved card with radial sparks, rolling ELO
- * counter, and streak flame readout.
+ * Open-canvas Knight + pure typographic dopamine burst (no card box, no border,
+ * no Next button). Renders the idle Knight above MCQs when `showIdleMascot` is
+ * true; upon resolution sparks burst around the Knight and a bold rolling
+ * `+5` / `−2` readout pops cleanly beside him.
  */
 export const FeedReactionBadge = React.memo(function FeedReactionBadge({
   reaction,
   theme,
-  compact = false,
+  mascotSize = 76,
+  showIdleMascot = true,
 }: FeedReactionBadgeProps) {
   const palette = useMemo(() => getGamePalette(theme), [theme]);
-  const isWin = reaction.isCorrect;
+  const isWin = reaction?.isCorrect ?? false;
+  const resolved = reaction !== null;
+  const sig = reaction
+    ? `${reaction.isCorrect}-${reaction.seconds}-${reaction.eloDelta}-${reaction.streak}`
+    : 'idle';
 
-  const mascotSize = compact ? 68 : 88;
-  const entryOpacity = useSharedValue(0);
-  const mascotY = useSharedValue(18);
-  const mascotScale = useSharedValue(0.55);
-  const mascotTilt = useSharedValue(0);
-  const numScale = useSharedValue(0.65);
-
-  const sig = `${reaction.isCorrect}-${reaction.seconds}-${reaction.eloDelta}-${reaction.streak}`;
+  const popOpacity = useSharedValue(0);
+  const popX = useSharedValue(-10);
+  const numScale = useSharedValue(0.6);
+  const shakeX = useSharedValue(0);
+  const [shownElo, setShownElo] = useState(
+    reaction ? (isWin ? 0 : reaction.eloDelta) : 0
+  );
   const [prevSig, setPrevSig] = useState(sig);
-  const [shownElo, setShownElo] = useState(isWin ? 0 : reaction.eloDelta);
 
   if (sig !== prevSig) {
     setPrevSig(sig);
-    setShownElo(isWin ? 0 : reaction.eloDelta);
+    setShownElo(reaction ? (isWin ? 0 : reaction.eloDelta) : 0);
   }
 
   useEffect(() => {
-    entryOpacity.value = 0;
-    mascotY.value = 18;
-    mascotScale.value = 0.55;
-    mascotTilt.value = 0;
-    numScale.value = 0.65;
+    if (!reaction) {
+      popOpacity.value = 0;
+      popX.value = -10;
+      numScale.value = 0.6;
+      shakeX.value = 0;
+      return;
+    }
 
-    entryOpacity.value = withTiming(1, {
+    popOpacity.value = 0;
+    popX.value = -10;
+    numScale.value = 0.55;
+    shakeX.value = 0;
+
+    popOpacity.value = withTiming(1, {
       duration: 130,
       easing: Easing.out(Easing.cubic),
     });
-    mascotY.value = withSpring(0, { damping: 14, stiffness: 290, mass: 0.7 });
-    mascotScale.value = withSpring(1, { damping: 11, stiffness: 320, mass: 0.65 });
-    numScale.value = withDelay(
-      55,
-      withSequence(
-        withSpring(1.18, { damping: 10, stiffness: 350 }),
-        withSpring(1, { damping: 14, stiffness: 260 })
-      )
+    popX.value = withSpring(0, { damping: 14, stiffness: 290, mass: 0.7 });
+    numScale.value = withSequence(
+      withSpring(1.22, { damping: 9, stiffness: 360 }),
+      withSpring(1, { damping: 14, stiffness: 260 })
     );
 
-    if (!isWin) {
-      mascotTilt.value = withSequence(
-        withTiming(-8, { duration: 48 }),
-        withTiming(8, { duration: 54 }),
-        withTiming(-4, { duration: 44 }),
-        withTiming(0, { duration: 44 })
+    if (!reaction.isCorrect) {
+      shakeX.value = withSequence(
+        withTiming(-6, { duration: 42 }),
+        withTiming(6, { duration: 48 }),
+        withTiming(-3, { duration: 38 }),
+        withTiming(0, { duration: 38 })
       );
     }
 
-    if (isWin && reaction.eloDelta > 0) {
+    if (reaction.isCorrect && reaction.eloDelta > 0) {
       let step = 0;
       const timer = setInterval(() => {
         step += 1;
         setShownElo(step);
         if (step >= reaction.eloDelta) clearInterval(timer);
-      }, 48);
+      }, 45);
       return () => clearInterval(timer);
     }
-  }, [
-    entryOpacity,
-    isWin,
-    mascotScale,
-    mascotTilt,
-    mascotY,
-    numScale,
-    reaction.eloDelta,
-    sig,
-  ]);
+  }, [numScale, popOpacity, popX, reaction, shakeX, sig]);
 
-  const wrapStyle = useAnimatedStyle(() => ({
-    opacity: entryOpacity.value,
+  const readoutStyle = useAnimatedStyle(() => ({
+    opacity: popOpacity.value,
+    transform: [{ translateX: popX.value + shakeX.value }],
   }));
 
-  const mascotAnimStyle = useAnimatedStyle(() => ({
-    transform: [
-      { translateY: mascotY.value },
-      { scale: mascotScale.value },
-      { rotate: `${mascotTilt.value}deg` },
-    ],
-  }));
-
-  const numAnimStyle = useAnimatedStyle(() => ({
+  const heroNumStyle = useAnimatedStyle(() => ({
     transform: [{ scale: numScale.value }],
   }));
 
+  if (!showIdleMascot && !reaction) {
+    return null;
+  }
+
   const accent = isWin ? palette.emerald : palette.error;
   const goldColor = theme.isDark ? '#F0B44A' : '#C98212';
-  const word = pickLabel(isWin, reaction.streak, reaction.seconds);
-  const triggerKey = Math.round(reaction.seconds * 10) + reaction.streak * 100;
+  const triggerKey = reaction
+    ? Math.round(reaction.seconds * 10) + reaction.streak * 100
+    : 0;
 
   return (
-    <Animated.View
-      pointerEvents="none"
-      style={[styles.scene, wrapStyle]}
-      accessibilityLiveRegion="polite"
-    >
-      {/* Full-Resolution Knight Mascot + Radial Spark Burst */}
-      <View
-        style={[
-          styles.mascotStage,
-          { width: mascotSize, height: mascotSize },
-        ]}
-      >
-        {isWin
-          ? SPARKS.map((spec, idx) => (
+    <View style={styles.row} accessibilityLiveRegion="polite">
+      <View style={[styles.mascotHost, { width: mascotSize, height: mascotSize }]}>
+        {resolved && isWin ? (
+          <View style={styles.sparkCenter} pointerEvents="none">
+            {SPARKS.map((spec, idx) => (
               <SparkParticle
                 key={`sp-${idx}`}
                 spec={spec}
@@ -243,118 +229,113 @@ export const FeedReactionBadge = React.memo(function FeedReactionBadge({
                 emeraldColor={accent}
                 goldColor={goldColor}
               />
-            ))
-          : null}
+            ))}
+          </View>
+        ) : null}
 
-        <Animated.View style={mascotAnimStyle}>
-          <CharacterMascot
-            size={mascotSize}
-            align="left"
-            mood={isWin ? 'correct' : 'wrong'}
-          />
-        </Animated.View>
+        <CharacterMascot
+          size={mascotSize}
+          align="left"
+          mood={
+            !resolved ? 'idle' : isWin ? 'correct' : 'wrong'
+          }
+        />
       </View>
 
-      {/* Open Editorial ELO Readout (Zero Card / Zero Border) */}
-      <View style={styles.textStage}>
-        <View style={styles.eloRow}>
-          <Animated.Text
-            style={[
-              styles.eloHero,
-              compact && styles.eloHeroCompact,
-              { color: accent },
-              numAnimStyle,
-            ]}
-          >
-            {isWin ? `+${shownElo}` : `${reaction.eloDelta}`}
-          </Animated.Text>
-          <Text style={[styles.eloUnit, { color: theme.textSecondary }]}>
-            ELO
-          </Text>
-
-          {isWin && reaction.streak >= 2 ? (
-            <View
+      {reaction ? (
+        <Animated.View style={[styles.readoutCol, readoutStyle]}>
+          <View style={styles.numberLine}>
+            <Animated.Text
               style={[
-                styles.streakTag,
-                {
-                  backgroundColor: theme.isDark
-                    ? 'rgba(240, 180, 74, 0.14)'
-                    : 'rgba(201, 130, 18, 0.12)',
-                },
+                styles.heroDelta,
+                { color: accent },
+                heroNumStyle,
               ]}
             >
-              <Flame size={11.5} color={goldColor} fill={goldColor} />
-              <Text style={[styles.streakNum, { color: goldColor }]}>
-                {reaction.streak}
-              </Text>
-            </View>
-          ) : null}
-        </View>
+              {isWin ? `+${shownElo}` : `${reaction.eloDelta}`}
+            </Animated.Text>
 
-        <Text style={[styles.subLine, { color: theme.textSecondary }]}>
-          {word} · {reaction.seconds.toFixed(1)}s
-        </Text>
-      </View>
-    </Animated.View>
+            <Text style={[styles.eloUnit, { color: theme.textSecondary }]}>
+              ELO
+            </Text>
+
+            {isWin && reaction.streak >= 2 ? (
+              <View style={styles.streakInline}>
+                <Flame size={13} color={goldColor} fill={goldColor} />
+                <Text style={[styles.streakNum, { color: goldColor }]}>
+                  {reaction.streak}
+                </Text>
+              </View>
+            ) : null}
+          </View>
+
+          <Text style={[styles.subLine, { color: theme.textSecondary }]}>
+            {isWin
+              ? `${getPraiseLabel(reaction.streak, reaction.seconds)} · ${reaction.seconds.toFixed(1)}s`
+              : `${reaction.seconds.toFixed(1)}s`}
+          </Text>
+        </Animated.View>
+      ) : null}
+    </View>
   );
 });
 
 const styles = StyleSheet.create({
-  scene: {
+  row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
   },
-  mascotStage: {
-    alignItems: 'center',
+  mascotHost: {
     justifyContent: 'center',
+    alignItems: 'flex-start',
+  },
+  sparkCenter: {
+    position: 'absolute',
+    left: '45%',
+    top: '44%',
+    width: 1,
+    height: 1,
   },
   spark: {
     position: 'absolute',
   },
-  textStage: {
-    justifyContent: 'center',
-    gap: 2,
+  readoutCol: {
+    gap: 1,
   },
-  eloRow: {
+  numberLine: {
     flexDirection: 'row',
     alignItems: 'baseline',
-    gap: 6,
+    gap: 5,
   },
-  eloHero: {
+  heroDelta: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 38,
-    lineHeight: 42,
-    letterSpacing: -1.4,
-    fontVariant: ['tabular-nums'],
-  },
-  eloHeroCompact: {
     fontSize: 30,
-    lineHeight: 34,
+    lineHeight: 33,
+    letterSpacing: -0.9,
+    fontVariant: ['tabular-nums'],
   },
   eloUnit: {
     fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 11.5,
-    letterSpacing: 1.4,
+    fontSize: 10.5,
+    letterSpacing: 1.2,
   },
-  streakTag: {
+  streakInline: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
-    paddingHorizontal: 7,
-    paddingVertical: 2.5,
-    borderRadius: 999,
-    marginLeft: 2,
-    alignSelf: 'center',
+    gap: 2,
+    marginLeft: 4,
+    transform: [{ translateY: -1 }],
   },
   streakNum: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 11.5,
+    fontSize: 13.5,
     fontVariant: ['tabular-nums'],
   },
   subLine: {
     fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontSize: 12.5,
+    fontSize: 12,
     fontVariant: ['tabular-nums'],
+    letterSpacing: 0.1,
   },
 });
