@@ -1222,77 +1222,71 @@ export function PracticeScreen({
             },
           ]}
         >
-          {/* Header: Clean app utility row + cohesive Group Room card */}
+          {/* Header: Top bar (Exit + Room ID | prefs) + minimal Group card */}
           <View style={[styles.topHeader, isFeed && styles.feedTopHeader]}>
             <View style={styles.topUtilityRow}>
-              {isPeerRoom ? (
-                <View style={styles.groupPrefsLeft}>
-                  <ScaleButton
-                    style={styles.bareHeaderAction}
-                    onPress={() => setLangPopoverOpen((v) => !v)}
-                    accessibilityLabel="Switch language"
-                  >
-                    <Text
-                      style={[
-                        styles.compactPillText,
-                        {
-                          color: langPopoverOpen
-                            ? feedDotColor
-                            : theme.textSecondary,
-                        },
-                      ]}
-                    >
-                      {language}
-                    </Text>
-                    <Animated.View
-                      style={{ transform: [{ rotate: langChevronRotate }] }}
-                    >
-                      <ChevronDownIcon
-                        size={11.5}
-                        color={
-                          langPopoverOpen ? feedDotColor : theme.textSecondary
-                        }
-                        strokeWidth={2.2}
-                      />
-                    </Animated.View>
-                  </ScaleButton>
-
-                  <ScaleButton
-                    style={styles.bareHeaderAction}
-                    onPress={() => {
-                      setLangPopoverOpen(false);
-                      onOpenTopics();
-                    }}
-                    accessibilityLabel="Filter Maths Topics"
-                  >
-                    <Text
-                      style={[
-                        styles.compactPillText,
-                        { color: theme.textSecondary },
-                      ]}
-                    >
-                      {topicCount} Topics
-                    </Text>
-                  </ScaleButton>
-                </View>
-              ) : isFeed ? (
+              {isFeed ? (
                 <View style={styles.topLeftBare}>
-                  <ScaleButton
-                    style={styles.bareBackBtn}
-                    onPress={() => onBackToFeedChooser?.()}
-                    accessibilityLabel="Back to Solo and Group choices"
-                  >
-                    <ArrowLeftIcon size={19} color={theme.textPrimary} />
-                  </ScaleButton>
+                  {isPeerRoom ? (
+                    <>
+                      <ScaleButton
+                        style={styles.bareExitBtn}
+                        onPress={() => onBackToFeedChooser?.()}
+                        accessibilityLabel="Exit room"
+                      >
+                        <LogOut
+                          size={14}
+                          color={theme.isDark ? '#C9857A' : '#8F483E'}
+                          strokeWidth={2.2}
+                        />
+                        <Text
+                          style={[
+                            styles.bareExitText,
+                            { color: theme.isDark ? '#C9857A' : '#8F483E' },
+                          ]}
+                        >
+                          Exit
+                        </Text>
+                      </ScaleButton>
 
-                  <Text
-                    style={[
-                      styles.feedModeTitle,
-                      { color: theme.textPrimary },
-                    ]}
-                  >
-                    Solo
-                  </Text>
+                      <Text
+                        style={[
+                          styles.topRoomSep,
+                          { color: theme.textMuted },
+                        ]}
+                      >
+                        ·
+                      </Text>
+
+                      <Text
+                        style={[
+                          styles.topRoomIdText,
+                          { color: theme.textPrimary },
+                        ]}
+                      >
+                        Room #{roomNumber}
+                      </Text>
+                    </>
+                  ) : (
+                    <>
+                      <ScaleButton
+                        style={styles.bareBackBtn}
+                        onPress={() => onBackToFeedChooser?.()}
+                        accessibilityLabel="Back to Solo and Group choices"
+                      >
+                        <ArrowLeftIcon size={19} color={theme.textPrimary} />
+                      </ScaleButton>
+
+                      <Text
+                        style={[
+                          styles.feedModeTitle,
+                          { color: theme.textPrimary },
+                        ]}
+                      >
+                        Solo
+                      </Text>
+                    </>
+                  )}
                 </View>
               ) : (
                 <View style={styles.topLeftGroup}>
@@ -1338,84 +1332,80 @@ export function PracticeScreen({
                   isFeed && styles.topRightBare,
                 ]}
               >
-                {!isPeerRoom ? (
-                  <>
-                    <ScaleButton
-                      style={[
-                        isFeed ? styles.bareHeaderAction : styles.compactPill,
-                        !isFeed && {
-                          backgroundColor: langPopoverOpen
-                            ? theme.activePillBg
-                            : theme.surface,
-                          borderColor: langPopoverOpen
-                            ? theme.activePillBg
-                            : theme.border,
-                        },
-                      ]}
-                      onPress={() => setLangPopoverOpen((v) => !v)}
-                      accessibilityLabel="Switch language"
-                    >
-                      <Text
-                        style={[
-                          styles.compactPillText,
-                          {
-                            color:
-                              langPopoverOpen && !isFeed
-                                ? theme.activePillText
-                                : langPopoverOpen && isFeed
-                                  ? feedDotColor
-                                  : theme.textSecondary,
-                          },
-                        ]}
-                      >
-                        {language}
-                      </Text>
-                      <Animated.View
-                        style={{ transform: [{ rotate: langChevronRotate }] }}
-                      >
-                        <ChevronDownIcon
-                          size={11.5}
-                          color={
-                            langPopoverOpen && !isFeed
-                              ? theme.activePillText
-                              : langPopoverOpen && isFeed
-                                ? feedDotColor
-                                : theme.textSecondary
-                          }
-                          strokeWidth={2.2}
-                        />
-                      </Animated.View>
-                    </ScaleButton>
+                <ScaleButton
+                  style={[
+                    isFeed ? styles.bareHeaderAction : styles.compactPill,
+                    !isFeed && {
+                      backgroundColor: langPopoverOpen
+                        ? theme.activePillBg
+                        : theme.surface,
+                      borderColor: langPopoverOpen
+                        ? theme.activePillBg
+                        : theme.border,
+                    },
+                  ]}
+                  onPress={() => setLangPopoverOpen((v) => !v)}
+                  accessibilityLabel="Switch language"
+                >
+                  <Text
+                    style={[
+                      styles.compactPillText,
+                      {
+                        color:
+                          langPopoverOpen && !isFeed
+                            ? theme.activePillText
+                            : langPopoverOpen && isFeed
+                              ? feedDotColor
+                              : theme.textSecondary,
+                      },
+                    ]}
+                  >
+                    {language}
+                  </Text>
+                  <Animated.View
+                    style={{ transform: [{ rotate: langChevronRotate }] }}
+                  >
+                    <ChevronDownIcon
+                      size={11.5}
+                      color={
+                        langPopoverOpen && !isFeed
+                          ? theme.activePillText
+                          : langPopoverOpen && isFeed
+                            ? feedDotColor
+                            : theme.textSecondary
+                      }
+                      strokeWidth={2.2}
+                    />
+                  </Animated.View>
+                </ScaleButton>
 
-                    <ScaleButton
-                      style={[
-                        isFeed ? styles.bareHeaderAction : styles.compactPill,
-                        !isFeed && {
-                          backgroundColor: theme.surface,
-                          borderColor: theme.border,
-                        },
-                      ]}
-                      onPress={() => {
-                        setLangPopoverOpen(false);
-                        onOpenTopics();
-                      }}
-                      accessibilityLabel="Filter Maths Topics"
-                    >
-                      <Text
-                        style={[
-                          styles.compactPillText,
-                          {
-                            color: isFeed
-                              ? theme.textSecondary
-                              : theme.textPrimary,
-                          },
-                        ]}
-                      >
-                        {topicCount} Topics
-                      </Text>
-                    </ScaleButton>
-                  </>
-                ) : null}
+                <ScaleButton
+                  style={[
+                    isFeed ? styles.bareHeaderAction : styles.compactPill,
+                    !isFeed && {
+                      backgroundColor: theme.surface,
+                      borderColor: theme.border,
+                    },
+                  ]}
+                  onPress={() => {
+                    setLangPopoverOpen(false);
+                    onOpenTopics();
+                  }}
+                  accessibilityLabel="Filter Maths Topics"
+                >
+                  <Text
+                    style={[
+                      styles.compactPillText,
+                      {
+                        color: isFeed
+                          ? theme.textSecondary
+                          : theme.textPrimary,
+                      },
+                    ]}
+                  >
+                    {topicCount} Topics
+                  </Text>
+                </ScaleButton>
 
                 <ScaleButton
                   style={[
@@ -1441,7 +1431,6 @@ export function PracticeScreen({
               pointerEvents={langPopoverOpen ? 'auto' : 'none'}
               style={[
                 styles.langPopoverRow,
-                isPeerRoom && styles.langPopoverRowLeft,
                 !isFeed && styles.langPopoverRowArena,
                 {
                   opacity: langPopoverAnim,
@@ -1463,133 +1452,66 @@ export function PracticeScreen({
               />
             </Animated.View>
 
-            {/* Row 2: Unified Group Room Card OR quiet Solo progress line */}
+            {/* Row 2: Minimal tappable Group card (avatars + chat icon) OR Solo line */}
             {isFeed ? (
               isPeerRoom ? (
-                <View
-                  style={[
+                <Pressable
+                  onPress={handleOpenRoomChat}
+                  style={({ pressed }) => [
                     styles.groupRoomCard,
                     {
                       backgroundColor: theme.isDark ? '#141418' : '#FAF8F4',
                       borderColor: theme.isDark ? '#27272E' : '#DBD3C8',
+                      opacity: pressed ? 0.78 : 1,
                     },
                   ]}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Open Room ${roomNumber} chat, ${otherPeerCount} studying`}
                 >
-                  <Pressable
-                    onPress={handleOpenRoomChat}
-                    style={({ pressed }) => [
-                      styles.groupCardLeft,
-                      pressed && { opacity: 0.72 },
-                    ]}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Room ${roomNumber}, ${otherPeerCount} others, open chat`}
-                  >
+                  <View style={styles.groupCardLeft}>
                     <PeerAvatarStack
                       theme={theme}
                       ringColor={theme.isDark ? '#141418' : '#FAF8F4'}
-                      size={22}
+                      size={27}
                     />
-                    <View style={styles.groupCardMeta}>
+                    <View style={styles.peerLiveLine}>
+                      <View
+                        style={[
+                          styles.livePeerDot,
+                          { backgroundColor: feedDotColor },
+                        ]}
+                      />
                       <Text
                         style={[
-                          styles.groupCardTitle,
-                          { color: theme.textPrimary },
+                          styles.groupCardCountText,
+                          { color: theme.textSecondary },
                         ]}
                         numberOfLines={1}
                       >
-                        Room #{roomNumber}
+                        {otherPeerCount} studying
                       </Text>
-                      <View style={styles.peerLiveLine}>
-                        <View
-                          style={[
-                            styles.livePeerDot,
-                            { backgroundColor: feedDotColor },
-                          ]}
-                        />
-                        <Text
-                          style={[
-                            styles.groupCardSub,
-                            { color: theme.textSecondary },
-                          ]}
-                          numberOfLines={1}
-                        >
-                          {otherPeerCount} others
-                        </Text>
-                      </View>
                     </View>
-                  </Pressable>
-
-                  <View style={styles.groupCardActions}>
-                    <Pressable
-                      onPress={handleOpenRoomChat}
-                      hitSlop={8}
-                      style={({ pressed }) => [
-                        styles.groupCardActionBtn,
-                        pressed && { opacity: 0.65 },
-                      ]}
-                      accessibilityRole="button"
-                      accessibilityLabel="Open room chat"
-                    >
-                      <MessageCircle
-                        size={14}
-                        color={feedDotColor}
-                        strokeWidth={2.2}
-                      />
-                      <Text
-                        style={[
-                          styles.groupCardActionText,
-                          { color: theme.textPrimary },
-                        ]}
-                      >
-                        Chat
-                      </Text>
-                      {hasUnreadChat ? (
-                        <View
-                          style={[
-                            styles.chatUnreadDot,
-                            { backgroundColor: feedDotColor },
-                          ]}
-                        />
-                      ) : null}
-                    </Pressable>
-
-                    <View
-                      style={[
-                        styles.groupCardDivider,
-                        {
-                          backgroundColor: theme.isDark
-                            ? 'rgba(255, 255, 255, 0.10)'
-                            : 'rgba(30, 27, 24, 0.12)',
-                        },
-                      ]}
-                    />
-
-                    <Pressable
-                      onPress={() => onBackToFeedChooser?.()}
-                      hitSlop={8}
-                      style={({ pressed }) => [
-                        styles.groupCardActionBtn,
-                        pressed && { opacity: 0.65 },
-                      ]}
-                      accessibilityRole="button"
-                      accessibilityLabel="Exit room"
-                    >
-                      <LogOut
-                        size={13.5}
-                        color={theme.isDark ? '#C9857A' : '#8F483E'}
-                        strokeWidth={2.2}
-                      />
-                      <Text
-                        style={[
-                          styles.groupCardActionText,
-                          { color: theme.isDark ? '#C9857A' : '#8F483E' },
-                        ]}
-                      >
-                        Exit
-                      </Text>
-                    </Pressable>
                   </View>
-                </View>
+
+                  <View style={styles.chatIconWrap}>
+                    <MessageCircle
+                      size={19}
+                      color={theme.textPrimary}
+                      strokeWidth={2}
+                    />
+                    {hasUnreadChat ? (
+                      <View
+                        style={[
+                          styles.chatIconUnreadDot,
+                          {
+                            backgroundColor: feedDotColor,
+                            borderColor: theme.isDark ? '#141418' : '#FAF8F4',
+                          },
+                        ]}
+                      />
+                    ) : null}
+                  </View>
+                </Pressable>
               ) : (
                 <View style={styles.soloSubStrip}>
                   <View style={styles.feedTitleRow}>
@@ -1808,10 +1730,25 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  groupPrefsLeft: {
+  bareExitBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 16,
+    gap: 4.5,
+    height: 36,
+  },
+  bareExitText: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 13,
+  },
+  topRoomSep: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 13,
+  },
+  topRoomIdText: {
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontSize: 15,
+    letterSpacing: -0.25,
+    fontVariant: ['tabular-nums'],
   },
   groupRoomCard: {
     flexDirection: 'row',
@@ -1819,58 +1756,40 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     borderRadius: 16,
     borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    gap: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    gap: 10,
   },
   groupCardLeft: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 11,
     minWidth: 0,
   },
-  groupCardMeta: {
-    flex: 1,
-    gap: 1,
-    minWidth: 0,
-  },
-  groupCardTitle: {
-    fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 14,
-    letterSpacing: -0.25,
-    fontVariant: ['tabular-nums'],
-  },
-  groupCardSub: {
+  groupCardCountText: {
     fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontSize: 11.5,
+    fontSize: 13,
     fontVariant: ['tabular-nums'],
   },
-  groupCardActions: {
-    flexDirection: 'row',
+  chatIconWrap: {
+    position: 'relative',
+    width: 28,
+    height: 28,
     alignItems: 'center',
-    gap: 9,
+    justifyContent: 'center',
   },
-  groupCardActionBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingVertical: 5,
-  },
-  groupCardActionText: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 12.5,
-  },
-  groupCardDivider: {
-    width: 1,
-    height: 18,
-  },
-  langPopoverRowLeft: {
-    left: 20,
-    right: undefined,
+  chatIconUnreadDot: {
+    position: 'absolute',
+    top: 2,
+    right: 1,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    borderWidth: 1.5,
   },
   topRightBare: {
-    gap: 14,
+    gap: 12,
   },
   bareHeaderAction: {
     flexDirection: 'row',
