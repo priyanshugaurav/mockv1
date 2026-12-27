@@ -22,7 +22,6 @@ import {
   ChevronRight,
   Flag,
   Hash,
-  Layers,
   MessageCircle,
   ShieldCheck,
   SlidersHorizontal,
@@ -97,6 +96,12 @@ const ROTATION_OPTIONS: { key: FeedRotationMode; label: string }[] = [
   { key: 'mix', label: 'Mix' },
   { key: 'pyq', label: 'PYQ' },
   { key: 'drills', label: 'Drills' },
+];
+
+const LANG_OPTIONS: { key: LangCode; label: string }[] = [
+  { key: 'HIN', label: 'HIN' },
+  { key: 'ENG', label: 'ENG' },
+  { key: 'HING', label: 'HING' },
 ];
 
 const ALL_PYQ_CARDS: PyqMcqCard[] = PRACTICE_QUESTIONS.map((q) => ({
@@ -774,10 +779,11 @@ export function PracticeScreen({
   }, []);
 
   useEffect(() => {
+    const isOpen = isFeed ? toolboxOpen : langPopoverOpen;
     Animated.timing(langPopoverAnim, {
-      toValue: (isFeed ? toolboxOpen : langPopoverOpen) ? 1 : 0,
-      duration: 110,
-      easing: Easing.out(Easing.cubic),
+      toValue: isOpen ? 1 : 0,
+      duration: isOpen ? 135 : 90,
+      easing: isOpen ? Easing.bezier(0.22, 1, 0.36, 1) : Easing.in(Easing.cubic),
       useNativeDriver: true,
     }).start();
   }, [isFeed, langPopoverAnim, langPopoverOpen, toolboxOpen]);
@@ -957,11 +963,8 @@ export function PracticeScreen({
       };
 
       setRecordsByKey((prev) => ({ ...prev, [item.instanceKey]: record }));
-      setSolvedHistory((prev) => [record, ...prev]);
       const nextStreak = isRight ? streakCount + 1 : 0;
       setStreakCount(nextStreak);
-      onDeltaElo(eloDelta);
-      bounceTopElo();
 
       if (isFeed) {
         if (triggerHaptic) {
@@ -972,11 +975,13 @@ export function PracticeScreen({
         // Keep heavy offscreen Stats/Solution SVGs unmounted until Knight celebration finishes
         setDeferPanelsKey(item.instanceKey);
 
-        // Wait 190ms so the user clearly sees OptionTile/drill reveal first, then pop Knight
+        // Defer App-root ELO & history updates out of frame 0 so OptionTile paints instantaneously
         if (feedRevealTimerRef.current) clearTimeout(feedRevealTimerRef.current);
         const key = item.instanceKey;
         feedRevealTimerRef.current = setTimeout(() => {
           feedRevealTimerRef.current = null;
+          setSolvedHistory((prev) => [record, ...prev]);
+          onDeltaElo(eloDelta);
           setFeedCelebration({
             key,
             correct: isRight,
@@ -984,8 +989,11 @@ export function PracticeScreen({
             seconds: elapsedSec,
             streak: nextStreak,
           });
-        }, 190);
+        }, 170);
       } else {
+        setSolvedHistory((prev) => [record, ...prev]);
+        onDeltaElo(eloDelta);
+        bounceTopElo();
         focusScrimAnim.setValue(0);
         Animated.timing(focusScrimAnim, {
           toValue: 1,
@@ -1300,20 +1308,19 @@ export function PracticeScreen({
   });
   const langPopoverTranslateY = langPopoverAnim.interpolate({
     inputRange: [0, 1],
-    outputRange: [-8, 0],
+    outputRange: [-6, 0],
   });
   const langPopoverScale = langPopoverAnim.interpolate({
     inputRange: [0, 1],
-    outputRange: [0.92, 1],
+    outputRange: [0.91, 1],
   });
-
   const reelFocusScale = focusScrimAnim.interpolate({
     inputRange: [0, 1],
     outputRange: [1, 0.968],
   });
   const scrimColor = theme.isDark
-    ? 'rgba(9, 9, 11, 0.80)'
-    : 'rgba(229, 221, 213, 0.86)';
+    ? 'rgba(7, 7, 10, 0.84)'
+    : 'rgba(232, 224, 214, 0.88)';
 
   const gridGap = isFeed ? 10 : 11;
   const horizontalPad = 20;
@@ -1461,7 +1468,15 @@ export function PracticeScreen({
         >
           {isFeed && toolboxOpen ? (
             <Pressable
-              style={[StyleSheet.absoluteFill, styles.toolboxDismissBackdrop]}
+              style={[
+                StyleSheet.absoluteFill,
+                styles.toolboxDismissBackdrop,
+                {
+                  backgroundColor: theme.isDark
+                    ? 'rgba(0, 0, 0, 0.24)'
+                    : 'rgba(30, 27, 24, 0.08)',
+                },
+              ]}
               onPress={() => setToolboxOpen(false)}
             />
           ) : null}
@@ -1583,17 +1598,13 @@ export function PracticeScreen({
               >
                 {isFeed ? (
                   <>
-                    {/* Eye-Catching Chapter Selector Pill */}
+                    {/* Minimal Elevated Chapter Selector Chip */}
                     <ScaleButton
                       style={[
                         styles.heroTopicsBtn,
                         {
-                          backgroundColor: theme.isDark
-                            ? 'rgba(168, 88, 79, 0.14)'
-                            : 'rgba(148, 76, 68, 0.10)',
-                          borderColor: theme.isDark
-                            ? 'rgba(168, 88, 79, 0.45)'
-                            : 'rgba(148, 76, 68, 0.35)',
+                          backgroundColor: theme.isDark ? '#18181D' : '#FAF8F4',
+                          borderColor: theme.isDark ? '#2D2C35' : '#D9D1C7',
                         },
                       ]}
                       onPress={() => {
@@ -1602,10 +1613,11 @@ export function PracticeScreen({
                       }}
                       accessibilityLabel="Select Maths chapters"
                     >
-                      <Layers
-                        size={13.5}
-                        color={theme.accentCrimson}
-                        strokeWidth={2.4}
+                      <View
+                        style={[
+                          styles.topicsAccentDot,
+                          { backgroundColor: theme.accentCrimson },
+                        ]}
                       />
                       <Text
                         style={[
@@ -1616,13 +1628,13 @@ export function PracticeScreen({
                         {topicCount} Topics
                       </Text>
                       <ChevronDownIcon
-                        size={11.5}
-                        color={theme.accentCrimson}
+                        size={11}
+                        color={theme.textMuted}
                         strokeWidth={2.4}
                       />
                     </ScaleButton>
 
-                    {/* Compact Toolbox Button (Mix/PYQ/Drills + Language) */}
+                    {/* Matching Rounded-Square Toolbox Button */}
                     <ScaleButton
                       style={[
                         styles.toolboxCircle,
@@ -1630,11 +1642,13 @@ export function PracticeScreen({
                           backgroundColor: toolboxOpen
                             ? theme.accentCrimson
                             : theme.isDark
-                              ? 'rgba(255, 255, 255, 0.05)'
-                              : 'rgba(30, 27, 24, 0.05)',
+                              ? '#18181D'
+                              : '#FAF8F4',
                           borderColor: toolboxOpen
                             ? theme.accentCrimson
-                            : theme.border,
+                            : theme.isDark
+                              ? '#2D2C35'
+                              : '#D9D1C7',
                         },
                       ]}
                       onPress={() => setToolboxOpen((v) => !v)}
@@ -1818,15 +1832,49 @@ export function PracticeScreen({
                   <Text style={[styles.toolboxEyebrow, { color: theme.textMuted }]}>
                     LANGUAGE
                   </Text>
-                  <LanguageSwitcher
-                    selectedLang={language}
-                    onSelectLang={(lang) => {
-                      onLanguageChange(lang);
-                      setToolboxOpen(false);
-                    }}
-                    theme={theme}
-                    compact
-                  />
+                  <View
+                    style={[
+                      styles.toolboxSegmentRow,
+                      {
+                        backgroundColor: theme.isDark
+                          ? 'rgba(255, 255, 255, 0.045)'
+                          : 'rgba(30, 27, 24, 0.05)',
+                        borderColor: theme.border,
+                      },
+                    ]}
+                  >
+                    {LANG_OPTIONS.map((opt) => {
+                      const active = language === opt.key;
+                      return (
+                        <Pressable
+                          key={opt.key}
+                          onPress={() => {
+                            hapticLight();
+                            onLanguageChange(opt.key);
+                            setToolboxOpen(false);
+                          }}
+                          style={({ pressed }) => [
+                            styles.toolboxSegmentBtn,
+                            active && { backgroundColor: theme.accentCrimson },
+                            pressed && !active && { opacity: 0.7 },
+                          ]}
+                          accessibilityRole="tab"
+                          accessibilityState={{ selected: active }}
+                        >
+                          <Text
+                            style={[
+                              styles.toolboxSegmentLabel,
+                              {
+                                color: active ? '#FAF8F4' : theme.textSecondary,
+                              },
+                            ]}
+                          >
+                            {opt.label}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
                 </View>
               </Animated.View>
             ) : (
@@ -2122,22 +2170,27 @@ const styles = StyleSheet.create({
   heroTopicsBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 7,
     height: 36,
     paddingHorizontal: 13,
-    borderRadius: 999,
-    borderWidth: 1.25,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  topicsAccentDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
   },
   heroTopicsText: {
     fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 13,
+    fontSize: 12.5,
     letterSpacing: -0.1,
     fontVariant: ['tabular-nums'],
   },
   toolboxCircle: {
     width: 36,
     height: 36,
-    borderRadius: 18,
+    borderRadius: 12,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -2150,15 +2203,16 @@ const styles = StyleSheet.create({
     top: 44,
     right: 20,
     width: 244,
-    borderRadius: 18,
+    borderRadius: 16,
     borderWidth: 1,
-    padding: 14,
-    gap: 12,
+    padding: 13,
+    gap: 11,
     zIndex: 40,
+    transformOrigin: 'top right',
     shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 14 },
-    shadowOpacity: 0.28,
-    shadowRadius: 24,
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.24,
+    shadowRadius: 20,
   },
   toolboxSection: {
     gap: 7,
