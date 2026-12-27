@@ -25,9 +25,8 @@ interface OptionTileProps {
 }
 
 /**
- * Zero-lag 2x2 option tile: flips its own visual selection optimistically on the
- * exact frame `onPress` fires (never waiting on parent/App root re-renders),
- * while keeping `onPress` commit semantics so vertical scrolling never misfires.
+ * Zero-lag 2x2 option tile with instant optimistic color flip, clipped diagonal
+ * shimmer sweep on correct pick, and crisp micro shake on miss.
  */
 export const OptionTile = React.memo(function OptionTile({
   letter,
@@ -57,7 +56,7 @@ export const OptionTile = React.memo(function OptionTile({
 
   const [popAnim] = useState(() => new Animated.Value(1));
   const [shakeAnim] = useState(() => new Animated.Value(0));
-  const [burstAnim] = useState(() => new Animated.Value(0));
+  const [shimmerAnim] = useState(() => new Animated.Value(0));
   const prevEffectiveRef = useRef(false);
 
   useEffect(() => {
@@ -67,12 +66,12 @@ export const OptionTile = React.memo(function OptionTile({
     if (!justAnswered) return;
 
     if (effectiveChosen && isCorrect) {
-      burstAnim.setValue(0);
+      shimmerAnim.setValue(0);
       Animated.parallel([
         Animated.sequence([
           Animated.timing(popAnim, {
-            toValue: 1.035,
-            duration: 60,
+            toValue: 1.03,
+            duration: 55,
             easing: Easing.out(Easing.cubic),
             useNativeDriver: true,
           }),
@@ -83,9 +82,9 @@ export const OptionTile = React.memo(function OptionTile({
             useNativeDriver: true,
           }),
         ]),
-        Animated.timing(burstAnim, {
+        Animated.timing(shimmerAnim, {
           toValue: 1,
-          duration: 240,
+          duration: 320,
           easing: Easing.out(Easing.cubic),
           useNativeDriver: true,
         }),
@@ -114,7 +113,7 @@ export const OptionTile = React.memo(function OptionTile({
         }),
       ]).start();
     }
-  }, [burstAnim, effectiveAnswered, effectiveChosen, isCorrect, popAnim, shakeAnim]);
+  }, [effectiveAnswered, effectiveChosen, isCorrect, popAnim, shakeAnim, shimmerAnim]);
 
   const handlePress = () => {
     if (effectiveAnswered) return;
@@ -138,7 +137,7 @@ export const OptionTile = React.memo(function OptionTile({
       badgeBg = isDark ? '#3CA368' : '#2E7D4F';
       badgeColor = '#FAF8F4';
       subColor = isDark ? '#6AD095' : '#1F633C';
-      tagLabel = practiceMode ? 'NICE' : '+5 ELO';
+      tagLabel = practiceMode ? '+5' : '+5 ELO';
     } else if (isCorrect) {
       tileBg = isDark ? 'rgba(60, 163, 104, 0.10)' : '#EEF6F1';
       tileBorder = isDark ? '#3CA368' : '#2E7D4F';
@@ -152,19 +151,19 @@ export const OptionTile = React.memo(function OptionTile({
       badgeBg = isDark ? '#C95A52' : '#A93F39';
       badgeColor = '#FAF8F4';
       subColor = isDark ? '#E1847D' : '#8E322D';
-      tagLabel = practiceMode ? 'MISS' : '−2 ELO';
+      tagLabel = practiceMode ? '−2' : '−2 ELO';
     } else {
       tileOpacity = 0.36;
     }
   }
 
-  const burstScale = burstAnim.interpolate({
+  const shimmerX = shimmerAnim.interpolate({
     inputRange: [0, 1],
-    outputRange: [1, 1.065],
+    outputRange: [-width * 0.9, width * 1.25],
   });
-  const burstOpacity = burstAnim.interpolate({
-    inputRange: [0, 0.25, 1],
-    outputRange: [0, 0.85, 0],
+  const shimmerOpacity = shimmerAnim.interpolate({
+    inputRange: [0, 0.15, 0.85, 1],
+    outputRange: [0, 1, 0.7, 0],
   });
 
   const activeHighlight = effectiveAnswered && (isCorrect || effectiveChosen);
@@ -178,19 +177,6 @@ export const OptionTile = React.memo(function OptionTile({
         transform: [{ translateX: shakeAnim }, { scale: popAnim }],
       }}
     >
-      <Animated.View
-        pointerEvents="none"
-        style={[
-          StyleSheet.absoluteFill,
-          styles.burstRing,
-          {
-            borderColor: isDark ? '#3CA368' : '#2E7D4F',
-            opacity: burstOpacity,
-            transform: [{ scale: burstScale }],
-          },
-        ]}
-      />
-
       <Pressable
         onPress={handlePress}
         unstable_pressDelay={0}
@@ -208,6 +194,27 @@ export const OptionTile = React.memo(function OptionTile({
         accessibilityRole="button"
         accessibilityLabel={`Option ${letter}: ${value}`}
       >
+        {/* Clipped diagonal gleam sweeping across winning tile */}
+        {effectiveAnswered && isCorrect && effectiveChosen ? (
+          <View
+            pointerEvents="none"
+            style={[StyleSheet.absoluteFill, styles.shimmerClip]}
+          >
+            <Animated.View
+              style={[
+                styles.shimmerBeam,
+                {
+                  backgroundColor: isDark
+                    ? 'rgba(124, 232, 170, 0.22)'
+                    : 'rgba(255, 255, 255, 0.65)',
+                  opacity: shimmerOpacity,
+                  transform: [{ translateX: shimmerX }, { rotate: '22deg' }],
+                },
+              ]}
+            />
+          </View>
+        ) : null}
+
         <View style={styles.topRow}>
           <View style={[styles.letterBadge, { backgroundColor: badgeBg }]}>
             {effectiveAnswered && isCorrect ? (
@@ -244,16 +251,24 @@ export const OptionTile = React.memo(function OptionTile({
 });
 
 const styles = StyleSheet.create({
-  burstRing: {
-    borderRadius: 21,
-    borderWidth: 2,
-  },
   tile: {
     flex: 1,
     borderRadius: 20,
     paddingHorizontal: 16,
     paddingVertical: 15,
     justifyContent: 'space-between',
+    overflow: 'hidden',
+  },
+  shimmerClip: {
+    overflow: 'hidden',
+    borderRadius: 19,
+  },
+  shimmerBeam: {
+    position: 'absolute',
+    top: -40,
+    bottom: -40,
+    left: 0,
+    width: 34,
   },
   topRow: {
     flexDirection: 'row',
@@ -273,8 +288,8 @@ const styles = StyleSheet.create({
   },
   tagLabel: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 10.5,
-    letterSpacing: 0.9,
+    fontSize: 11,
+    letterSpacing: 0.7,
     fontVariant: ['tabular-nums'],
   },
   valueWrap: {

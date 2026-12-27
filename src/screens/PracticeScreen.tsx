@@ -31,9 +31,9 @@ import { CharacterMascot } from '../components/CharacterMascot';
 import { FeedCardRenderer } from '../components/feed/FeedCardRenderer';
 import { getGamePalette } from '../components/feed/feedGameShared';
 import {
-  FeedCelebrationData,
-  FeedKnightCelebration,
-} from '../components/feed/FeedKnightCelebration';
+  EloFlipEvent,
+  EloFlipTicker,
+} from '../components/feed/EloFlipTicker';
 import { GameSolutionSheet } from '../components/feed/GameSolutionSheet';
 import {
   PeerAvatarStack,
@@ -713,8 +713,8 @@ export function PracticeScreen({
   const [activeReelIndex, setActiveReelIndex] = useState(0);
   const [rotationMode, setRotationMode] = useState<FeedRotationMode>('mix');
   const [streakCount, setStreakCount] = useState(0);
-  const [feedCelebration, setFeedCelebration] =
-    useState<FeedCelebrationData | null>(null);
+  const [eloFlipEvent, setEloFlipEvent] = useState<EloFlipEvent | null>(null);
+  const flipSeqRef = useRef(0);
 
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [recordsByKey, setRecordsByKey] = useState<
@@ -841,11 +841,9 @@ export function PracticeScreen({
       ? recordsByKey[activeItem.instanceKey] !== undefined
       : answers[activeItem.instanceKey] !== undefined
     : false;
-  // Defer mounting offscreen SVG Stats & Solution pages until any celebration completes
+  // Defer mounting offscreen SVG Stats & Solution pages during Arena Knight crest or Feed flip
   const isCelebratingActive = Boolean(
-    activeItem &&
-    (celebration?.key === activeItem.instanceKey ||
-      feedCelebration?.key === activeItem.instanceKey)
+    activeItem && celebration?.key === activeItem.instanceKey
   );
   const showSidePanels = Boolean(
     activeItem &&
@@ -900,10 +898,13 @@ export function PracticeScreen({
     }).start();
   }, [focusScrimAnim]);
 
+  const handleFlipFinished = useCallback(() => {
+    setEloFlipEvent(null);
+  }, []);
+
   const handleBadgeLanded = useCallback(() => {
-    const key = celebration?.key ?? feedCelebration?.key ?? null;
+    const key = celebration?.key ?? null;
     setCelebration(null);
-    setFeedCelebration(null);
     focusScrimAnim.setValue(0);
     if (key) {
       setDeferPanelsKey((prev) => (prev === key ? null : prev));
@@ -923,7 +924,7 @@ export function PracticeScreen({
         }),
       ]).start();
     }
-  }, [celebration?.key, feedCelebration?.key, focusScrimAnim, statsBtnBounce]);
+  }, [celebration?.key, focusScrimAnim, statsBtnBounce]);
 
   const recordCompletion = useCallback(
     (
@@ -959,24 +960,32 @@ export function PracticeScreen({
           else hapticWarning();
         }
 
-        // Keep heavy offscreen Stats/Solution SVGs unmounted until Knight celebration finishes
+        // Keep heavy offscreen Stats/Solution SVGs unmounted during the flip
         setDeferPanelsKey(item.instanceKey);
 
-        // Defer App-root ELO & history updates out of frame 0 so OptionTile paints instantaneously
+        // Fire flip-board ticker right after OptionTile paints emerald/crimson on frame 0
         if (feedRevealTimerRef.current) clearTimeout(feedRevealTimerRef.current);
-        const key = item.instanceKey;
+        flipSeqRef.current += 1;
+        const nextId = flipSeqRef.current;
+        const fromElo = liveElo;
+        const toElo = liveElo + eloDelta;
         feedRevealTimerRef.current = setTimeout(() => {
           feedRevealTimerRef.current = null;
           setSolvedHistory((prev) => [record, ...prev]);
           onDeltaElo(eloDelta);
-          setFeedCelebration({
-            key,
+          setEloFlipEvent({
+            id: nextId,
+            fromElo,
+            toElo,
+            delta: eloDelta,
             correct: isRight,
-            eloDelta,
-            seconds: elapsedSec,
             streak: nextStreak,
           });
-        }, 170);
+          // Mount offscreen Stats/Solution smoothly after the shimmer + flip roll finish
+          setTimeout(() => {
+            setDeferPanelsKey((prev) => (prev === item.instanceKey ? null : prev));
+          }, 380);
+        }, 45);
       } else {
         setSolvedHistory((prev) => [record, ...prev]);
         onDeltaElo(eloDelta);
@@ -1004,7 +1013,7 @@ export function PracticeScreen({
         });
       }
     },
-    [bounceTopElo, focusScrimAnim, isFeed, onDeltaElo, streakCount]
+    [bounceTopElo, focusScrimAnim, isFeed, liveElo, onDeltaElo, streakCount]
   );
 
   const handlePickOption = useCallback(
@@ -1070,11 +1079,15 @@ export function PracticeScreen({
 
   const handleOpenStats = useCallback(() => {
     if (!isCurrentAnsweredRef.current) return;
+    setDeferPanelsKey(null);
+    setEloFlipEvent(null);
     snapToPage(0, true);
   }, [snapToPage]);
 
   const handleOpenSolution = useCallback(() => {
     if (!isCurrentAnsweredRef.current) return;
+    setDeferPanelsKey(null);
+    setEloFlipEvent(null);
     snapToPage(2, true);
   }, [snapToPage]);
 
@@ -1155,7 +1168,7 @@ export function PracticeScreen({
         }
         setDeferPanelsKey(null);
         setCelebration(null);
-        setFeedCelebration(null);
+        setEloFlipEvent(null);
         focusScrimAnim.setValue(0);
         if (activePageRef.current !== 1) {
           snapToPage(1, false);
@@ -1191,7 +1204,7 @@ export function PracticeScreen({
         clearTimeout(feedRevealTimerRef.current);
         feedRevealTimerRef.current = null;
       }
-      setFeedCelebration(null);
+      setEloFlipEvent(null);
       setDeferPanelsKey(null);
       if (activePageRef.current !== 1) {
         snapToPage(1, false);
@@ -2091,12 +2104,11 @@ export function PracticeScreen({
       </ScrollView>
 
       {isFeed ? (
-        <FeedKnightCelebration
-          data={feedCelebration}
+        <EloFlipTicker
+          event={eloFlipEvent}
           theme={theme}
-          scrimColor={scrimColor}
-          badgeTop={Math.max(110, Math.round(screenHeight * 0.34))}
-          onLanded={handleBadgeLanded}
+          topInset={Math.max(insets.top, 10) + 4}
+          onFinished={handleFlipFinished}
         />
       ) : null}
 
