@@ -1,17 +1,17 @@
 import React from 'react';
-import { DARK_THEME, LIGHT_THEME } from '../theme/colors';
 import { AtmosphericBackground } from './AtmosphericBackground';
+import { DARK_THEME, LIGHT_THEME } from '../theme/colors';
 
 export function getFeedEdgeColor(isDark: boolean): string {
   return isDark ? DARK_THEME.bgEdge : LIGHT_THEME.bgEdge;
 }
 
 export function getFeedSurfaceColor(isDark: boolean): string {
-  return isDark ? '#141418' : '#FAF8F4';
+  return isDark ? DARK_THEME.surface : LIGHT_THEME.surface;
 }
 
 export function getFeedBorderColor(isDark: boolean): string {
-  return isDark ? '#292930' : '#DFD7CE';
+  return isDark ? DARK_THEME.border : LIGHT_THEME.border;
 }
 
 export function getFeedAccentColor(isDark: boolean): string {
@@ -23,8 +23,8 @@ interface FeedBackdropProps {
 }
 
 /**
- * Reuses the original Home screen AtmosphericBackground so Home, Feed, and
- * Arena all share the exact same dark green gradient rug texture.
+ * Reuses the exact original Home screen atmospheric rug background across the
+ * entire Practice Feed flow (zero green gradient).
  */
 export const FeedBackdrop = React.memo(function FeedBackdrop({
   isDark,
