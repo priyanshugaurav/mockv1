@@ -3,6 +3,7 @@ import {
   Animated,
   BackHandler,
   Easing,
+  Image,
   PanResponder,
   Pressable,
   ScrollView,
@@ -234,6 +235,7 @@ const SUB_TOPIC_META: Record<string, SubTopicMeta> = {
 };
 
 const FOCUS_THRESHOLD = 58;
+const RUG_TEXTURE = require('../../assets/rug-texture.png');
 const PRO_EASE = Easing.bezier(0.22, 1, 0.36, 1);
 const SUBTLE_EASE = Easing.out(Easing.cubic);
 
@@ -1297,6 +1299,17 @@ export const TopicsBottomSheet = React.memo(function TopicsBottomSheet({
           },
         ]}
       >
+        <Image
+          source={RUG_TEXTURE}
+          pointerEvents="none"
+          style={[
+            StyleSheet.absoluteFill,
+            styles.rugTexture,
+            { opacity: theme.isDark ? 0.085 : 0.14 },
+          ]}
+          resizeMode="cover"
+        />
+
         {/* Drag Handle Strip */}
         <View {...handlePanResponder.panHandlers} style={styles.handleArea}>
           <View
@@ -1690,7 +1703,9 @@ export const TopicsBottomSheet = React.memo(function TopicsBottomSheet({
               styles.footerBar,
               {
                 borderTopColor: hairlineColor,
-                backgroundColor: sheetBg,
+                backgroundColor: theme.isDark
+                  ? 'rgba(20, 19, 24, 0.92)'
+                  : 'rgba(244, 240, 233, 0.92)',
                 paddingBottom: Math.max(insets.bottom, 14) + 2,
               },
             ]}
@@ -1792,6 +1807,10 @@ const styles = StyleSheet.create({
     borderLeftWidth: 1,
     borderRightWidth: 1,
     overflow: 'hidden',
+  },
+  rugTexture: {
+    width: '100%',
+    height: '100%',
   },
   handleArea: {
     paddingTop: 10,

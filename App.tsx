@@ -3,6 +3,7 @@ import { setStatusBarStyle, StatusBar } from 'expo-status-bar';
 import {
   Animated,
   Easing,
+  Image,
   Pressable,
   StyleSheet,
   Text,
@@ -61,6 +62,7 @@ import {
 import { DARK_THEME, LIGHT_THEME } from './src/theme/colors';
 
 const CURRENT_PROGRESS = 0.7; // 1,480 ELO
+const RUG_TEXTURE = require('./assets/rug-texture.png');
 
 function getRankInfo(elo: number) {
   if (elo >= 1600) {
@@ -717,12 +719,23 @@ function HomeScreen() {
               pointerEvents="none"
               style={[
                 StyleSheet.absoluteFill,
+                styles.bottomNavFeedTint,
                 {
                   backgroundColor: feedNavBg,
                   opacity: feedTabAnim,
                 },
               ]}
-            />
+            >
+              <Image
+                source={RUG_TEXTURE}
+                style={[
+                  StyleSheet.absoluteFill,
+                  styles.rugTexture,
+                  { opacity: isDark ? 0.1 : 0.2 },
+                ]}
+                resizeMode="cover"
+              />
+            </Animated.View>
             <FloatingBottomNav
               activeTab={activeTab}
               onTabChange={handleTabChange}
@@ -848,6 +861,13 @@ const styles = StyleSheet.create({
   bottomNavHost: {
     width: '100%',
     position: 'relative',
+  },
+  bottomNavFeedTint: {
+    overflow: 'hidden',
+  },
+  rugTexture: {
+    width: '100%',
+    height: '100%',
   },
   topSection: {
     paddingHorizontal: 22,

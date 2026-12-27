@@ -3,6 +3,7 @@ import {
   Animated,
   Easing,
   FlatList,
+  Image,
   LayoutChangeEvent,
   NativeScrollEvent,
   NativeSyntheticEvent,
@@ -75,6 +76,8 @@ function computeSpeedPercentile(elapsedSec: number, avgSec: number): number {
   return Math.min(97, Math.max(14, Math.round(52 + ratio * 42)));
 }
 
+const RUG_TEXTURE = require('../../assets/rug-texture.png');
+
 const FeedAmbientGlow = React.memo(function FeedAmbientGlow({
   isDark,
 }: {
@@ -130,6 +133,16 @@ const FeedAmbientGlow = React.memo(function FeedAmbientGlow({
         <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${washId})`} />
         <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${mistId})`} />
       </Svg>
+
+      <Image
+        source={RUG_TEXTURE}
+        style={[
+          StyleSheet.absoluteFill,
+          styles.rugTexture,
+          { opacity: isDark ? 0.1 : 0.2 },
+        ]}
+        resizeMode="cover"
+      />
     </View>
   );
 });
@@ -1105,237 +1118,237 @@ export function PracticeScreen({
             },
           ]}
         >
-        {/* Minimal Single-Row Header */}
-        <View style={[styles.topHeader, isFeed && styles.feedTopHeader]}>
-          <View style={styles.topUtilityRow}>
-            {isFeed ? (
-              <View style={styles.feedHeaderLeft}>
-                <View style={styles.feedTitleRow}>
-                  <View
-                    style={[
-                      styles.feedDot,
-                      { backgroundColor: feedDotColor },
-                    ]}
-                  />
-                  <Text
-                    style={[
-                      styles.feedTitleText,
-                      { color: theme.textPrimary },
-                    ]}
-                  >
-                    Practice
-                  </Text>
-                </View>
-
-                <Animated.View
-                  style={{ transform: [{ scale: eloBounceAnim }] }}
-                >
-                  <ScaleButton
-                    style={[
-                      styles.feedSessionPill,
-                      {
-                        backgroundColor: feedPillBg,
-                        borderColor: feedPillBorder,
-                      },
-                    ]}
-                    onPress={() => setOverallStatsOpen(true)}
-                    accessibilityLabel="View practice session summary"
-                  >
+          {/* Minimal Single-Row Header */}
+          <View style={[styles.topHeader, isFeed && styles.feedTopHeader]}>
+            <View style={styles.topUtilityRow}>
+              {isFeed ? (
+                <View style={styles.feedHeaderLeft}>
+                  <View style={styles.feedTitleRow}>
+                    <View
+                      style={[
+                        styles.feedDot,
+                        { backgroundColor: feedDotColor },
+                      ]}
+                    />
                     <Text
                       style={[
-                        styles.feedSessionText,
-                        { color: theme.textSecondary },
+                        styles.feedTitleText,
+                        { color: theme.textPrimary },
                       ]}
                     >
-                      {feedDoneCount === 0
-                        ? '0 done'
-                        : `${feedDoneCount} done · ${feedAccuracy}%`}
+                      Practice
                     </Text>
+                  </View>
+
+                  <Animated.View
+                    style={{ transform: [{ scale: eloBounceAnim }] }}
+                  >
+                    <ScaleButton
+                      style={[
+                        styles.feedSessionPill,
+                        {
+                          backgroundColor: feedPillBg,
+                          borderColor: feedPillBorder,
+                        },
+                      ]}
+                      onPress={() => setOverallStatsOpen(true)}
+                      accessibilityLabel="View practice session summary"
+                    >
+                      <Text
+                        style={[
+                          styles.feedSessionText,
+                          { color: theme.textSecondary },
+                        ]}
+                      >
+                        {feedDoneCount === 0
+                          ? '0 done'
+                          : `${feedDoneCount} done · ${feedAccuracy}%`}
+                      </Text>
+                    </ScaleButton>
+                  </Animated.View>
+                </View>
+              ) : (
+                <View style={styles.topLeftGroup}>
+                  <ScaleButton
+                    style={[
+                      styles.iconCircle,
+                      { backgroundColor: theme.surface, borderColor: theme.border },
+                    ]}
+                    onPress={() => onExit?.()}
+                    accessibilityLabel="Back to Home"
+                  >
+                    <ArrowLeftIcon size={17.5} color={theme.textPrimary} />
                   </ScaleButton>
-                </Animated.View>
-              </View>
-            ) : (
-              <View style={styles.topLeftGroup}>
+
+                  <Animated.View
+                    style={{ transform: [{ scale: eloBounceAnim }] }}
+                  >
+                    <ScaleButton
+                      style={[
+                        styles.overallEloPill,
+                        {
+                          backgroundColor: theme.surface,
+                          borderColor: theme.border,
+                        },
+                      ]}
+                      onPress={() => setOverallStatsOpen(true)}
+                      accessibilityLabel="View overall ELO and session stats"
+                    >
+                      <CrownIcon size={13.5} color={theme.accentWarm} />
+                      <Text
+                        style={[styles.liveEloText, { color: theme.textPrimary }]}
+                      >
+                        {liveElo.toLocaleString('en-US')}
+                      </Text>
+                    </ScaleButton>
+                  </Animated.View>
+                </View>
+              )}
+
+              <View style={styles.topRightGroup}>
+                <ScaleButton
+                  style={[
+                    styles.compactPill,
+                    {
+                      backgroundColor: langPopoverOpen
+                        ? theme.activePillBg
+                        : isFeed
+                          ? feedPillBg
+                          : theme.surface,
+                      borderColor: langPopoverOpen
+                        ? theme.activePillBg
+                        : isFeed
+                          ? feedPillBorder
+                          : theme.border,
+                    },
+                  ]}
+                  onPress={() => setLangPopoverOpen((v) => !v)}
+                  accessibilityLabel="Switch language"
+                >
+                  <Text
+                    style={[
+                      styles.compactPillText,
+                      {
+                        color: langPopoverOpen
+                          ? theme.activePillText
+                          : theme.textPrimary,
+                      },
+                    ]}
+                  >
+                    {language}
+                  </Text>
+                  <Animated.View
+                    style={{ transform: [{ rotate: langChevronRotate }] }}
+                  >
+                    <ChevronDownIcon
+                      size={11.5}
+                      color={
+                        langPopoverOpen
+                          ? theme.activePillText
+                          : theme.textSecondary
+                      }
+                      strokeWidth={2.2}
+                    />
+                  </Animated.View>
+                </ScaleButton>
+
+                <ScaleButton
+                  style={[
+                    styles.compactPill,
+                    {
+                      backgroundColor: isFeed ? feedPillBg : theme.surface,
+                      borderColor: isFeed ? feedPillBorder : theme.border,
+                    },
+                  ]}
+                  onPress={() => {
+                    setLangPopoverOpen(false);
+                    onOpenTopics();
+                  }}
+                  accessibilityLabel="Filter Maths Topics"
+                >
+                  <Text
+                    style={[styles.compactPillText, { color: theme.textPrimary }]}
+                  >
+                    {topicCount} Topics
+                  </Text>
+                </ScaleButton>
+
                 <ScaleButton
                   style={[
                     styles.iconCircle,
-                    { backgroundColor: theme.surface, borderColor: theme.border },
-                  ]}
-                  onPress={() => onExit?.()}
-                  accessibilityLabel="Back to Home"
-                >
-                  <ArrowLeftIcon size={17.5} color={theme.textPrimary} />
-                </ScaleButton>
-
-                <Animated.View
-                  style={{ transform: [{ scale: eloBounceAnim }] }}
-                >
-                  <ScaleButton
-                    style={[
-                      styles.overallEloPill,
-                      {
-                        backgroundColor: theme.surface,
-                        borderColor: theme.border,
-                      },
-                    ]}
-                    onPress={() => setOverallStatsOpen(true)}
-                    accessibilityLabel="View overall ELO and session stats"
-                  >
-                    <CrownIcon size={13.5} color={theme.accentWarm} />
-                    <Text
-                      style={[styles.liveEloText, { color: theme.textPrimary }]}
-                    >
-                      {liveElo.toLocaleString('en-US')}
-                    </Text>
-                  </ScaleButton>
-                </Animated.View>
-              </View>
-            )}
-
-            <View style={styles.topRightGroup}>
-              <ScaleButton
-                style={[
-                  styles.compactPill,
-                  {
-                    backgroundColor: langPopoverOpen
-                      ? theme.activePillBg
-                      : isFeed
-                        ? feedPillBg
-                        : theme.surface,
-                    borderColor: langPopoverOpen
-                      ? theme.activePillBg
-                      : isFeed
-                        ? feedPillBorder
-                        : theme.border,
-                  },
-                ]}
-                onPress={() => setLangPopoverOpen((v) => !v)}
-                accessibilityLabel="Switch language"
-              >
-                <Text
-                  style={[
-                    styles.compactPillText,
                     {
-                      color: langPopoverOpen
-                        ? theme.activePillText
-                        : theme.textPrimary,
+                      backgroundColor: isFeed ? feedPillBg : theme.surface,
+                      borderColor: isFeed ? feedPillBorder : theme.border,
                     },
                   ]}
+                  onPress={onToggleTheme}
+                  accessibilityLabel="Toggle dark and light mode"
                 >
-                  {language}
-                </Text>
-                <Animated.View
-                  style={{ transform: [{ rotate: langChevronRotate }] }}
-                >
-                  <ChevronDownIcon
-                    size={11.5}
-                    color={
-                      langPopoverOpen
-                        ? theme.activePillText
-                        : theme.textSecondary
-                    }
-                    strokeWidth={2.2}
-                  />
-                </Animated.View>
-              </ScaleButton>
-
-              <ScaleButton
-                style={[
-                  styles.compactPill,
-                  {
-                    backgroundColor: isFeed ? feedPillBg : theme.surface,
-                    borderColor: isFeed ? feedPillBorder : theme.border,
-                  },
-                ]}
-                onPress={() => {
-                  setLangPopoverOpen(false);
-                  onOpenTopics();
-                }}
-                accessibilityLabel="Filter Maths Topics"
-              >
-                <Text
-                  style={[styles.compactPillText, { color: theme.textPrimary }]}
-                >
-                  {topicCount} Topics
-                </Text>
-              </ScaleButton>
-
-              <ScaleButton
-                style={[
-                  styles.iconCircle,
-                  {
-                    backgroundColor: isFeed ? feedPillBg : theme.surface,
-                    borderColor: isFeed ? feedPillBorder : theme.border,
-                  },
-                ]}
-                onPress={onToggleTheme}
-                accessibilityLabel="Toggle dark and light mode"
-              >
-                {isDark ? (
-                  <SunIcon size={15.5} color={theme.accentWarm} />
-                ) : (
-                  <MoonIcon size={15.5} color={theme.textPrimary} />
-                )}
-              </ScaleButton>
+                  {isDark ? (
+                    <SunIcon size={15.5} color={theme.accentWarm} />
+                  ) : (
+                    <MoonIcon size={15.5} color={theme.textPrimary} />
+                  )}
+                </ScaleButton>
+              </View>
             </View>
+
+            <Animated.View
+              pointerEvents={langPopoverOpen ? 'auto' : 'none'}
+              style={[
+                styles.langPopoverRow,
+                {
+                  opacity: langPopoverAnim,
+                  transform: [
+                    { translateY: langPopoverTranslateY },
+                    { scale: langPopoverScale },
+                  ],
+                },
+              ]}
+            >
+              <LanguageSwitcher
+                selectedLang={language}
+                onSelectLang={(lang) => {
+                  onLanguageChange(lang);
+                  setLangPopoverOpen(false);
+                }}
+                theme={theme}
+                compact
+              />
+            </Animated.View>
           </View>
 
-          <Animated.View
-            pointerEvents={langPopoverOpen ? 'auto' : 'none'}
-            style={[
-              styles.langPopoverRow,
-              {
-                opacity: langPopoverAnim,
-                transform: [
-                  { translateY: langPopoverTranslateY },
-                  { scale: langPopoverScale },
-                ],
-              },
-            ]}
-          >
-            <LanguageSwitcher
-              selectedLang={language}
-              onSelectLang={(lang) => {
-                onLanguageChange(lang);
-                setLangPopoverOpen(false);
-              }}
-              theme={theme}
-              compact
-            />
-          </Animated.View>
-        </View>
-
-        {/* Direct-Touch Unlimited Vertical Reels Feed */}
-        <View style={styles.feedContainer} onLayout={handleViewportLayout}>
-          {feedItems.length === 0 ? (
-            <View style={styles.emptyFilter}>
-              <Text style={[styles.emptyTitle, { color: theme.textPrimary }]}>
-                No topics selected
-              </Text>
-              <Text
-                style={[styles.emptySubtitle, { color: theme.textSecondary }]}
-              >
-                Enable at least one Maths chapter to resume unlimited PYQ
-                drills.
-              </Text>
-              <ScaleButton
-                style={[
-                  styles.emptyButton,
-                  { backgroundColor: theme.activePillBg },
-                ]}
-                onPress={onOpenTopics}
-              >
-                <Text
-                  style={[
-                    styles.emptyButtonText,
-                    { color: theme.activePillText },
-                  ]}
-                >
-                  Choose Topics
+          {/* Direct-Touch Unlimited Vertical Reels Feed */}
+          <View style={styles.feedContainer} onLayout={handleViewportLayout}>
+            {feedItems.length === 0 ? (
+              <View style={styles.emptyFilter}>
+                <Text style={[styles.emptyTitle, { color: theme.textPrimary }]}>
+                  No topics selected
                 </Text>
-              </ScaleButton>
-            </View>
-          ) : (
+                <Text
+                  style={[styles.emptySubtitle, { color: theme.textSecondary }]}
+                >
+                  Enable at least one Maths chapter to resume unlimited PYQ
+                  drills.
+                </Text>
+                <ScaleButton
+                  style={[
+                    styles.emptyButton,
+                    { backgroundColor: theme.activePillBg },
+                  ]}
+                  onPress={onOpenTopics}
+                >
+                  <Text
+                    style={[
+                      styles.emptyButtonText,
+                      { color: theme.activePillText },
+                    ]}
+                  >
+                    Choose Topics
+                  </Text>
+                </ScaleButton>
+              </View>
+            ) : (
               <FlatList
                 data={feedItems}
                 keyExtractor={(item) => item.instanceKey}
@@ -1401,6 +1414,10 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
     overflow: 'hidden',
+  },
+  rugTexture: {
+    width: '100%',
+    height: '100%',
   },
   pagerScroll: {
     flex: 1,
