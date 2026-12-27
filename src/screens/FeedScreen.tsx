@@ -66,7 +66,7 @@ export const FeedScreen = React.memo(function FeedScreen({
     sessionFade.stopAnimation();
     Animated.timing(sessionFade, {
       toValue: 1,
-      duration: 210,
+      duration: 145,
       easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
     }).start();
@@ -79,7 +79,7 @@ export const FeedScreen = React.memo(function FeedScreen({
     sessionFade.stopAnimation();
     Animated.timing(sessionFade, {
       toValue: 0,
-      duration: 165,
+      duration: 120,
       easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
     }).start();
@@ -94,7 +94,10 @@ export const FeedScreen = React.memo(function FeedScreen({
     <View style={styles.root}>
       {/* Always keep chooser mounted underneath so going back is 0ms lag */}
       <View
-        style={StyleSheet.absoluteFill}
+        style={[
+          StyleSheet.absoluteFill,
+          { opacity: stage === 'chooser' ? 1 : 0 },
+        ]}
         pointerEvents={stage === 'chooser' ? 'auto' : 'none'}
       >
         <FeedModeChooser

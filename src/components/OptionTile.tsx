@@ -58,21 +58,21 @@ export const OptionTile = React.memo(function OptionTile({
       Animated.parallel([
         Animated.sequence([
           Animated.timing(popAnim, {
-            toValue: 1.04,
-            duration: 85,
+            toValue: 1.035,
+            duration: 65,
             easing: Easing.out(Easing.cubic),
             useNativeDriver: true,
           }),
-          Animated.spring(popAnim, {
+          Animated.timing(popAnim, {
             toValue: 1,
-            damping: 13,
-            stiffness: 330,
+            duration: 105,
+            easing: Easing.out(Easing.cubic),
             useNativeDriver: true,
           }),
         ]),
         Animated.timing(burstAnim, {
           toValue: 1,
-          duration: 420,
+          duration: 280,
           easing: Easing.out(Easing.cubic),
           useNativeDriver: true,
         }),
@@ -80,23 +80,23 @@ export const OptionTile = React.memo(function OptionTile({
     } else if (isChosen && !isCorrect) {
       Animated.sequence([
         Animated.timing(shakeAnim, {
-          toValue: -6,
-          duration: 42,
+          toValue: -5,
+          duration: 34,
           useNativeDriver: true,
         }),
         Animated.timing(shakeAnim, {
-          toValue: 6,
-          duration: 48,
-          useNativeDriver: true,
-        }),
-        Animated.timing(shakeAnim, {
-          toValue: -3,
+          toValue: 5,
           duration: 38,
+          useNativeDriver: true,
+        }),
+        Animated.timing(shakeAnim, {
+          toValue: -2,
+          duration: 32,
           useNativeDriver: true,
         }),
         Animated.timing(shakeAnim, {
           toValue: 0,
-          duration: 38,
+          duration: 32,
           useNativeDriver: true,
         }),
       ]).start();
@@ -181,8 +181,8 @@ export const OptionTile = React.memo(function OptionTile({
             backgroundColor: tileBg,
             borderColor: tileBorder,
             borderWidth: activeHighlight ? 1.5 : 1,
-            transform: [{ scale: pressed && !isAnswered ? 0.965 : 1 }],
-            opacity: pressed && !isAnswered ? 0.86 : 1,
+            transform: [{ scale: pressed && !isAnswered ? 0.975 : 1 }],
+            opacity: pressed && !isAnswered ? 0.78 : 1,
           },
         ]}
         accessibilityRole="button"

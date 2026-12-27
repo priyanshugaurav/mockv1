@@ -27,7 +27,7 @@ interface StreakStripProps {
 /**
  * Borderless streak strip integrated directly onto the canvas in Light or Dark mode.
  */
-export function StreakStrip({ theme }: StreakStripProps) {
+export const StreakStrip = React.memo(function StreakStrip({ theme }: StreakStripProps) {
   const getLevelColor = (level: DayEntry['level']) => {
     if (level === 0) return theme.streakEmptyBg;
     return theme.streakDoneColors[level - 1];
@@ -128,7 +128,7 @@ export function StreakStrip({ theme }: StreakStripProps) {
       </View>
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   container: {

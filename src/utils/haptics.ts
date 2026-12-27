@@ -1,66 +1,31 @@
-import { Platform } from 'react-native';
 import * as Haptics from 'expo-haptics';
 
-/** Subtle selection tick for switches, filters, tabs, and ELO ticks. */
+/** Whisper-light tick for switches, filters, tabs, and option presses. */
 export function hapticSelection(): void {
   Haptics.selectionAsync().catch(() => {});
 }
 
-/** Crisp light tap for compact utility buttons and navigation back. */
+/** Ultra-light crisp tap for compact controls and navigation. */
 export function hapticLight(): void {
-  if (Platform.OS === 'android') {
-    Haptics.performAndroidHapticsAsync(Haptics.AndroidHaptics.Keyboard_Tap).catch(
-      () => Haptics.selectionAsync().catch(() => {})
-    );
-    return;
-  }
-  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-}
-
-/** Solid medium thump for primary CTA buttons and answer tile selection. */
-export function hapticMedium(): void {
-  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
-}
-
-/** Delicate celebratory tick synced with FEED dopamine peak (never heavy). */
-export function hapticDopamineWin(): void {
-  if (Platform.OS === 'android') {
-    Haptics.performAndroidHapticsAsync(Haptics.AndroidHaptics.Confirm).catch(
-      () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Soft).catch(() => {})
-    );
-    return;
-  }
-  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Soft).catch(() => {});
-}
-
-/** Ultra-light tick for incorrect FEED answer / miss without jarring buzz. */
-export function hapticDopamineMiss(): void {
-  if (Platform.OS === 'android') {
-    Haptics.performAndroidHapticsAsync(Haptics.AndroidHaptics.Clock_Tick).catch(
-      () => Haptics.selectionAsync().catch(() => {})
-    );
-    return;
-  }
   Haptics.selectionAsync().catch(() => {});
 }
 
-/** Celebratory success pulse when answering right in Arena or matching drills. */
+/** Subtle tap for primary CTAs without heavy motor rattle. */
+export function hapticMedium(): void {
+  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+}
+
+/** Gentle, light dopamine pulse on right answers (no heavy double buzz). */
 export function hapticSuccess(): void {
-  Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(
-    () => {}
-  );
+  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
 }
 
-/** Gentle warning vibration for wrong answers or flagged actions. */
+/** Soft, brief feedback for wrong answers or flagged actions. */
 export function hapticWarning(): void {
-  Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(
-    () => {}
-  );
+  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Soft).catch(() => {});
 }
 
-/** Crisp error feedback for incorrect game card moves or answers. */
+/** Soft subtle feedback for incorrect game moves. */
 export function hapticError(): void {
-  Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(
-    () => {}
-  );
+  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Soft).catch(() => {});
 }

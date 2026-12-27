@@ -41,10 +41,8 @@ import {
   PeerChatSheet,
 } from '../components/PeerChatSheet';
 import {
-  FeedBackdrop,
   getFeedAccentColor,
   getFeedBorderColor,
-  getFeedEdgeColor,
   getFeedSurfaceColor,
 } from '../components/FeedBackdrop';
 import {
@@ -83,7 +81,7 @@ import {
 } from '../types/feedCards';
 import { feedCardToStatsQuestion } from '../utils/feedCardAdapter';
 import { buildFeedQueue } from '../utils/feedQueue';
-import { hapticLight, hapticSelection } from '../utils/haptics';
+import { hapticLight, hapticSuccess, hapticWarning } from '../utils/haptics';
 
 interface ReelQuestionInstance {
   instanceKey: string;
@@ -162,7 +160,6 @@ interface ReelSlideProps {
   scrimColor: string;
   badgeTop: number;
   statsTargetOffset: { dx: number; dy: number };
-  metaTargetOffset: { dx: number; dy: number };
   onBottomZoneLayout: (e: LayoutChangeEvent) => void;
   onPickOption: (item: ReelQuestionInstance, optionIdx: number) => void;
   onCompleteCard: (item: ReelQuestionInstance, result: FeedCardCompletion) => void;
@@ -204,7 +201,6 @@ const ReelSlide = React.memo(function ReelSlide({
   scrimColor,
   badgeTop,
   statsTargetOffset,
-  metaTargetOffset,
   onBottomZoneLayout,
   onPickOption,
   onCompleteCard,
@@ -221,7 +217,6 @@ const ReelSlide = React.memo(function ReelSlide({
   const isAnswered = isGame ? record !== undefined : chosenIndex !== undefined;
   const isBadgeHere = celebration?.key === instanceKey;
   const isFeedBurstHere = isFeed && feedCelebration?.key === instanceKey;
-  const showSettledElo = isFeed && isAnswered && record && !isFeedBurstHere;
 
   const gamePalette = useMemo(() => getGamePalette(theme), [theme]);
 
@@ -256,62 +251,29 @@ const ReelSlide = React.memo(function ReelSlide({
   const promptLineHeight =
     !isGame && card.prompt[language].length > 90 ? 29 : isFeed ? 32 : 36;
 
-  // Compact `#id` + settled `+5` / `−2` slot aligned identically across all 6 cards
-  const renderMetaIdAndElo = () => (
-    <View style={styles.metaTrailingRow}>
-      {showSettledElo && record ? (
-        <Animated.View
-          style={[
-            styles.settledEloChip,
-            {
-              backgroundColor: record.correct
-                ? gamePalette.emeraldBg
-                : gamePalette.errorBg,
-              borderColor: record.correct
-                ? gamePalette.emerald
-                : gamePalette.error,
-              transform: [{ scale: justLanded ? statsBtnBounce : 1 }],
-            },
-          ]}
-        >
-          <Text
-            style={[
-              styles.settledEloText,
-              {
-                color: record.correct
-                  ? gamePalette.emerald
-                  : gamePalette.error,
-              },
-            ]}
-          >
-            {record.correct ? `+${record.eloDelta}` : `${record.eloDelta}`}
-          </Text>
-        </Animated.View>
-      ) : null}
-
-      {isPeerRoom && onShareQuestionId ? (
-        <Pressable
-          onPress={() => onShareQuestionId(card.id)}
-          hitSlop={8}
-          style={({ pressed }) => [
-            styles.metaIdTag,
-            pressed && { opacity: 0.55 },
-          ]}
-          accessibilityRole="button"
-          accessibilityLabel={`Share ${card.id} in room chat`}
-        >
-          <Hash size={10.5} color={theme.textMuted} strokeWidth={2.4} />
-          <Text style={[styles.metaIdText, { color: theme.textMuted }]}>
-            {card.id}
-          </Text>
-        </Pressable>
-      ) : (
+  // Minimal `#id` tag (no ELO badge here so metadata stays calm and airy)
+  const renderMetaIdAndElo = () =>
+    isPeerRoom && onShareQuestionId ? (
+      <Pressable
+        onPress={() => onShareQuestionId(card.id)}
+        hitSlop={8}
+        style={({ pressed }) => [
+          styles.metaIdTag,
+          pressed && { opacity: 0.55 },
+        ]}
+        accessibilityRole="button"
+        accessibilityLabel={`Share ${card.id} in room chat`}
+      >
+        <Hash size={10.5} color={theme.textMuted} strokeWidth={2.4} />
         <Text style={[styles.metaIdText, { color: theme.textMuted }]}>
-          #{card.id}
+          {card.id}
         </Text>
-      )}
-    </View>
-  );
+      </Pressable>
+    ) : (
+      <Text style={[styles.metaIdText, { color: theme.textMuted }]}>
+        #{card.id}
+      </Text>
+    );
 
   const renderToolbar = (bottomDocked = false) => (
     <View
@@ -490,41 +452,40 @@ const ReelSlide = React.memo(function ReelSlide({
                     isCompleted={isAnswered}
                     onComplete={handleGameComplete}
                     metaTrailing={renderMetaIdAndElo()}
-                    pinHeaderTop
                   />
                 </View>
               ) : (
                 <View style={styles.feedMcqWrap}>
-                  <View style={styles.feedMetaFullRow}>
-                    <View style={styles.leftMetaRowInline}>
-                      <Text
-                        style={[
-                          styles.topicLabel,
-                          { color: theme.accentCrimson },
-                        ]}
-                        numberOfLines={1}
-                      >
-                        {card.topic}
-                      </Text>
-                      <Text style={[styles.metaSepDot, { color: theme.textMuted }]}>
-                        ·
-                      </Text>
-                      <Text
-                        style={[
-                          styles.credibilityText,
-                          styles.credibilityShrink,
-                          { color: theme.textSecondary },
-                        ]}
-                        numberOfLines={1}
-                      >
-                        {card.pyqTag}
-                      </Text>
+                  <View style={styles.feedMcqPromptArea}>
+                    <View style={styles.feedMetaFullRow}>
+                      <View style={styles.leftMetaRowInline}>
+                        <Text
+                          style={[
+                            styles.topicLabel,
+                            { color: theme.accentCrimson },
+                          ]}
+                          numberOfLines={1}
+                        >
+                          {card.topic}
+                        </Text>
+                        <Text style={[styles.metaSepDot, { color: theme.textMuted }]}>
+                          ·
+                        </Text>
+                        <Text
+                          style={[
+                            styles.credibilityText,
+                            styles.credibilityShrink,
+                            { color: theme.textSecondary },
+                          ]}
+                          numberOfLines={1}
+                        >
+                          {card.pyqTag}
+                        </Text>
+                      </View>
+
+                      {renderMetaIdAndElo()}
                     </View>
 
-                    {renderMetaIdAndElo()}
-                  </View>
-
-                  <View style={styles.feedMcqPromptBox}>
                     <MathText
                       text={card.prompt[language]}
                       color={theme.textPrimary}
@@ -690,7 +651,6 @@ const ReelSlide = React.memo(function ReelSlide({
           theme={theme}
           scrimColor={scrimColor}
           badgeTop={badgeTop}
-          targetOffset={metaTargetOffset}
           onLanded={onBadgeLanded}
         />
       ) : null}
@@ -797,6 +757,7 @@ export function PracticeScreen({
   const pagerRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const flatListRef = useRef<FlatList<ReelQuestionInstance>>(null);
   const jumpToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const feedRevealTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const activePageRef = useRef<PagerIndex>(1);
   const pagerDidInitRef = useRef<boolean>(false);
   const lastPagerWidthRef = useRef<number>(screenWidth);
@@ -808,14 +769,15 @@ export function PracticeScreen({
     questionStartMsRef.current = Date.now();
     return () => {
       if (jumpToastTimerRef.current) clearTimeout(jumpToastTimerRef.current);
+      if (feedRevealTimerRef.current) clearTimeout(feedRevealTimerRef.current);
     };
   }, []);
 
   useEffect(() => {
-    Animated.spring(langPopoverAnim, {
+    Animated.timing(langPopoverAnim, {
       toValue: (isFeed ? toolboxOpen : langPopoverOpen) ? 1 : 0,
-      damping: 20,
-      stiffness: 310,
+      duration: 110,
+      easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
     }).start();
   }, [isFeed, langPopoverAnim, langPopoverOpen, toolboxOpen]);
@@ -951,6 +913,7 @@ export function PracticeScreen({
     setFeedCelebration(null);
     focusScrimAnim.setValue(0);
     if (key) {
+      setDeferPanelsKey((prev) => (prev === key ? null : prev));
       setLandedKey(key);
       Animated.sequence([
         Animated.spring(statsBtnBounce, {
@@ -1001,19 +964,27 @@ export function PracticeScreen({
       bounceTopElo();
 
       if (isFeed) {
-        // Ultra-light tap feedback on option selection; celebration fires its own delicate tick on arrival
         if (triggerHaptic) {
-          hapticSelection();
+          if (isRight) hapticSuccess();
+          else hapticWarning();
         }
 
-        setFeedCelebration({
-          key: item.instanceKey,
-          correct: isRight,
-          eloDelta,
-          seconds: elapsedSec,
-          streak: nextStreak,
-          delayMs: isGameCard(item.card) ? 140 : 210,
-        });
+        // Keep heavy offscreen Stats/Solution SVGs unmounted until Knight celebration finishes
+        setDeferPanelsKey(item.instanceKey);
+
+        // Wait 190ms so the user clearly sees OptionTile/drill reveal first, then pop Knight
+        if (feedRevealTimerRef.current) clearTimeout(feedRevealTimerRef.current);
+        const key = item.instanceKey;
+        feedRevealTimerRef.current = setTimeout(() => {
+          feedRevealTimerRef.current = null;
+          setFeedCelebration({
+            key,
+            correct: isRight,
+            eloDelta,
+            seconds: elapsedSec,
+            streak: nextStreak,
+          });
+        }, 190);
       } else {
         focusScrimAnim.setValue(0);
         Animated.timing(focusScrimAnim, {
@@ -1184,6 +1155,11 @@ export function PracticeScreen({
       if (activeReelIndexRef.current !== idx) {
         activeReelIndexRef.current = idx;
         questionStartMsRef.current = Date.now();
+        if (feedRevealTimerRef.current) {
+          clearTimeout(feedRevealTimerRef.current);
+          feedRevealTimerRef.current = null;
+        }
+        setDeferPanelsKey(null);
         setCelebration(null);
         setFeedCelebration(null);
         focusScrimAnim.setValue(0);
@@ -1308,22 +1284,14 @@ export function PracticeScreen({
     [viewportHeight]
   );
 
-  const badgeTop = Math.max(20, Math.round(viewportHeight * 0.41) - 93);
-  const badgeCenterY = badgeTop + 93;
+  const badgeTop = Math.max(20, Math.round(viewportHeight * 0.41) - 96);
+  const badgeCenterY = badgeTop + 94;
   const statsTargetOffset = useMemo(
     () => ({
       dx: -Math.round(screenWidth / 2 - 20 - 44),
       dy: Math.round(bottomZoneY + 17 - badgeCenterY),
     }),
     [badgeCenterY, bottomZoneY, screenWidth]
-  );
-  // Meta `#id + ELO` row is pinned identically at `paddingTop: 14` across all 6 cards
-  const metaTargetOffset = useMemo(
-    () => ({
-      dx: Math.round(screenWidth / 2 - 20 - 82),
-      dy: Math.round(25 - badgeCenterY),
-    }),
-    [badgeCenterY, screenWidth]
   );
 
   const langChevronRotate = langPopoverAnim.interpolate({
@@ -1357,7 +1325,6 @@ export function PracticeScreen({
     ? 16
     : Math.max(insets.bottom, 16) + 16 + Math.round(viewportHeight * 0.02);
 
-  const feedBgColor = getFeedEdgeColor(theme.isDark);
   const feedDotColor = getFeedAccentColor(theme.isDark);
   const isPeerRoom = isFeed && feedSessionKind === 'group';
 
@@ -1387,7 +1354,6 @@ export function PracticeScreen({
         scrimColor={scrimColor}
         badgeTop={badgeTop}
         statsTargetOffset={statsTargetOffset}
-        metaTargetOffset={metaTargetOffset}
         onBottomZoneLayout={handleBottomZoneLayout}
         onPickOption={handlePickOption}
         onCompleteCard={handleCompleteCard}
@@ -1422,7 +1388,6 @@ export function PracticeScreen({
       isPeerRoom,
       landedKey,
       language,
-      metaTargetOffset,
       recordsByKey,
       reelFocusScale,
       savedIds,
@@ -1440,10 +1405,10 @@ export function PracticeScreen({
     <View
       style={[
         styles.root,
-        isFeed && { backgroundColor: feedBgColor },
+        !isFeed && { backgroundColor: 'transparent' },
       ]}
     >
-      {isFeed ? <FeedBackdrop isDark={theme.isDark} /> : null}
+      {/* Single shared Home atmospheric background sits behind FeedScreen; zero duplicate SVG/Image */}
       {/* Native UI-thread horizontal pager: [Stats (0) | Question Reel (1) | Solution (2)] */}
       <ScrollView
         ref={pagerRef}
@@ -2273,20 +2238,21 @@ const styles = StyleSheet.create({
   },
   feedContentStage: {
     flex: 1,
-    paddingTop: 14,
+    justifyContent: 'center',
   },
   feedDrillWrap: {
-    flex: 1,
     width: '100%',
   },
   feedMcqWrap: {
     flex: 1,
     justifyContent: 'space-between',
+    paddingTop: 6,
   },
-  feedMcqPromptBox: {
+  feedMcqPromptArea: {
     flex: 1,
     justifyContent: 'center',
-    paddingVertical: 10,
+    gap: 12,
+    paddingBottom: 14,
   },
   bottomAnchoredDock: {
     borderTopWidth: StyleSheet.hairlineWidth,

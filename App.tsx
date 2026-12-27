@@ -3,7 +3,6 @@ import { setStatusBarStyle, StatusBar } from 'expo-status-bar';
 import {
   Animated,
   Easing,
-  Image,
   Pressable,
   StyleSheet,
   Text,
@@ -53,7 +52,6 @@ import {
 } from './src/components/TopicsBottomSheet';
 import { PracticeScreen } from './src/screens/PracticeScreen';
 import { FeedScreen } from './src/screens/FeedScreen';
-import { getFeedEdgeColor } from './src/components/FeedBackdrop';
 import { PracticeSplash } from './src/components/PracticeSplash';
 import {
   ChevronDownIcon,
@@ -64,7 +62,6 @@ import {
 import { DARK_THEME, LIGHT_THEME } from './src/theme/colors';
 
 const CURRENT_PROGRESS = 0.7; // 1,480 ELO
-const RUG_TEXTURE = require('./assets/rug-texture.png');
 
 function getRankInfo(elo: number) {
   if (elo >= 1600) {
@@ -128,27 +125,37 @@ function HomeScreen() {
   }, [isDark]);
 
   useEffect(() => {
-    Animated.stagger(75, [
-      Animated.spring(topAnim, {
+    const ease = Easing.out(Easing.cubic);
+    Animated.stagger(35, [
+      Animated.timing(topAnim, {
         toValue: 1,
-        damping: 18,
-        stiffness: 170,
+        duration: 180,
+        easing: ease,
         useNativeDriver: true,
       }),
-      Animated.spring(heroAnim, {
+      Animated.timing(heroAnim, {
         toValue: 1,
-        damping: 18,
-        stiffness: 170,
+        duration: 200,
+        easing: ease,
         useNativeDriver: true,
       }),
-      Animated.spring(lowerAnim, {
+      Animated.timing(lowerAnim, {
         toValue: 1,
-        damping: 18,
-        stiffness: 170,
+        duration: 180,
+        easing: ease,
         useNativeDriver: true,
       }),
     ]).start();
+  }, [topAnim, heroAnim, lowerAnim]);
 
+  // Pause idle mascot float whenever Home isn't visible
+  const isHomeVisible = showHome && !showPractice && !isFeedTab;
+  useEffect(() => {
+    if (!isHomeVisible) {
+      mascotFloat.stopAnimation();
+      mascotFloat.setValue(0);
+      return;
+    }
     const floatLoop = Animated.loop(
       Animated.sequence([
         Animated.timing(mascotFloat, {
@@ -168,7 +175,7 @@ function HomeScreen() {
     floatLoop.start();
 
     return () => floatLoop.stop();
-  }, [topAnim, heroAnim, lowerAnim, mascotFloat]);
+  }, [isHomeVisible, mascotFloat]);
 
   useEffect(() => {
     Animated.timing(chevronAnim, {
@@ -191,34 +198,36 @@ function HomeScreen() {
   const isPreviewing = Math.abs(dialProgress - CURRENT_PROGRESS) > 0.015;
   const rankInfo = getRankInfo(displayedElo);
 
-  // Subtle ELO spring pop when rank tier changes
+  // Subtle ELO pop when rank tier changes
   useEffect(() => {
     Animated.sequence([
       Animated.timing(eloPopScale, {
-        toValue: 1.06,
-        duration: 110,
+        toValue: 1.05,
+        duration: 85,
         easing: Easing.out(Easing.quad),
         useNativeDriver: true,
       }),
-      Animated.spring(eloPopScale, {
+      Animated.timing(eloPopScale, {
         toValue: 1,
-        damping: 12,
-        stiffness: 240,
+        duration: 110,
+        easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
     ]).start();
   }, [rankInfo.tier, eloPopScale]);
 
-  const handleToggleTheme = () => {
-    const nextDark = !isDark;
-    setIsDark(nextDark);
-    Animated.spring(toggleX, {
-      toValue: nextDark ? 1 : 0,
-      damping: 16,
-      stiffness: 240,
-      useNativeDriver: true,
-    }).start();
-  };
+  const handleToggleTheme = useCallback(() => {
+    setIsDark((prev) => {
+      const nextDark = !prev;
+      Animated.timing(toggleX, {
+        toValue: nextDark ? 1 : 0,
+        duration: 110,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }).start();
+      return nextDark;
+    });
+  }, [toggleX]);
 
   const thumbTranslate = toggleX.interpolate({
     inputRange: [0, 1],
@@ -408,8 +417,8 @@ function HomeScreen() {
         feedTabAnim.stopAnimation();
         Animated.timing(feedTabAnim, {
           toValue: target,
-          duration: 240,
-          easing: Easing.bezier(0.22, 1, 0.36, 1),
+          duration: 155,
+          easing: Easing.out(Easing.cubic),
           useNativeDriver: true,
         }).start();
       };
@@ -454,21 +463,11 @@ function HomeScreen() {
   });
 
   const homeTabStyle = {
-    opacity: feedTabAnim.interpolate({
-      inputRange: [0, 1],
-      outputRange: [1, 0.35],
-    }),
     transform: [
       {
         translateX: feedTabAnim.interpolate({
           inputRange: [0, 1],
-          outputRange: [0, -Math.round(screenWidth * 0.28)],
-        }),
-      },
-      {
-        scale: feedTabAnim.interpolate({
-          inputRange: [0, 1],
-          outputRange: [1, 0.96],
+          outputRange: [0, -screenWidth],
         }),
       },
     ],
@@ -485,7 +484,6 @@ function HomeScreen() {
     ],
   };
 
-  const feedNavBg = getFeedEdgeColor(isDark);
   const feedEdgeBorder = isDark
     ? 'rgba(255, 255, 255, 0.08)'
     : 'rgba(30, 27, 24, 0.08)';
@@ -683,6 +681,7 @@ function HomeScreen() {
               theme={theme}
               topicCount={selectedCount}
               language={selectedLang}
+              isActive={isHomeVisible}
             />
           </Animated.View>
             </Animated.View>
@@ -714,29 +713,8 @@ function HomeScreen() {
             ) : null}
           </View>
 
-          {/* 4. Hairline-Notch 5-Tab Bottom Navigation (smoothly tinted for Feed) */}
+          {/* 4. Hairline-Notch 5-Tab Bottom Navigation (shares single Home background) */}
           <View style={styles.bottomNavHost}>
-            <Animated.View
-              pointerEvents="none"
-              style={[
-                StyleSheet.absoluteFill,
-                styles.bottomNavFeedTint,
-                {
-                  backgroundColor: feedNavBg,
-                  opacity: feedTabAnim,
-                },
-              ]}
-            >
-              <Image
-                source={RUG_TEXTURE}
-                style={[
-                  StyleSheet.absoluteFill,
-                  styles.rugTexture,
-                  { opacity: isDark ? 0.1 : 0.2 },
-                ]}
-                resizeMode="cover"
-              />
-            </Animated.View>
             <FloatingBottomNav
               activeTab={activeTab}
               onTabChange={handleTabChange}

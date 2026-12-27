@@ -15,6 +15,7 @@ interface SlideToPracticeProps {
   theme: ThemePalette;
   topicCount?: number;
   language?: string;
+  isActive?: boolean;
 }
 
 function pad2(n: number): string {
@@ -69,19 +70,34 @@ function formatNextSprintShort(nowMs: number): {
  * Tactile single Play Lobby capsule with honest, scannable signifiers:
  * Left: "4 Modes / PLAY LOBBY" | Center: 3D Play trigger | Right: Live "9 PM" sprint cue.
  */
-export function SlideToPractice({ onStart, theme }: SlideToPracticeProps) {
+export const SlideToPractice = React.memo(function SlideToPractice({
+  onStart,
+  theme,
+  isActive = true,
+}: SlideToPracticeProps) {
   const [pressAnim] = useState(() => new Animated.Value(0));
   const [pulseAnim] = useState(() => new Animated.Value(0));
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   useEffect(() => {
-    const id = setInterval(() => {
-      setNowMs(Date.now());
-    }, 1000);
+    if (!isActive) return;
+    const tick = () => setNowMs(Date.now());
+    const now = new Date();
+    const startToday = new Date(now);
+    startToday.setHours(21, 0, 0, 0);
+    const msUntil = startToday.getTime() - now.getTime();
+    const intervalMs =
+      msUntil > -15 * 60 * 1000 && msUntil < 60 * 60 * 1000 ? 1000 : 15000;
+    const id = setInterval(tick, intervalMs);
     return () => clearInterval(id);
-  }, []);
+  }, [isActive]);
 
   useEffect(() => {
+    if (!isActive) {
+      pulseAnim.stopAnimation();
+      pulseAnim.setValue(0);
+      return;
+    }
     const loop = Animated.loop(
       Animated.sequence([
         Animated.timing(pulseAnim, {
@@ -100,22 +116,22 @@ export function SlideToPractice({ onStart, theme }: SlideToPracticeProps) {
     );
     loop.start();
     return () => loop.stop();
-  }, [pulseAnim]);
+  }, [isActive, pulseAnim]);
 
   const handlePressIn = () => {
     Animated.timing(pressAnim, {
       toValue: 1,
-      duration: 55,
+      duration: 45,
       easing: Easing.out(Easing.quad),
       useNativeDriver: true,
     }).start();
   };
 
   const handlePressOut = () => {
-    Animated.spring(pressAnim, {
+    Animated.timing(pressAnim, {
       toValue: 0,
-      damping: 13,
-      stiffness: 340,
+      duration: 90,
+      easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
     }).start();
   };
@@ -243,7 +259,7 @@ export function SlideToPractice({ onStart, theme }: SlideToPracticeProps) {
       </Animated.View>
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   wrapper: {

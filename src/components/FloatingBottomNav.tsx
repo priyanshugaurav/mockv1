@@ -11,12 +11,10 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, {
-  Circle,
   Defs,
   LinearGradient,
   Path,
   Polygon,
-  RadialGradient,
   Stop,
 } from 'react-native-svg';
 import {
@@ -112,7 +110,7 @@ const TABS: TabItem[] = [
 ];
 
 const CREST_WIDTH = 56;
-const TRANSITION_MS = 125;
+const TRANSITION_MS = 90;
 
 interface NavTabButtonProps {
   tab: TabItem;
@@ -122,7 +120,7 @@ interface NavTabButtonProps {
   theme: ThemePalette;
 }
 
-function NavTabButton({
+const NavTabButton = React.memo(function NavTabButton({
   tab,
   isActive,
   badgeCount = 0,
@@ -179,26 +177,16 @@ function NavTabButton({
       >
         <Animated.View
           pointerEvents="none"
-          style={[styles.activeAura, { opacity: activeAnim }]}
-        >
-          <Svg width={44} height={44}>
-            <Defs>
-              <RadialGradient id={`tabAura-${tab.id}`} cx="50%" cy="50%" r="50%">
-                <Stop
-                  offset="0%"
-                  stopColor={theme.accentCrimson}
-                  stopOpacity={theme.isDark ? '0.24' : '0.15'}
-                />
-                <Stop
-                  offset="100%"
-                  stopColor={theme.accentCrimson}
-                  stopOpacity="0"
-                />
-              </RadialGradient>
-            </Defs>
-            <Circle cx="22" cy="22" r="22" fill={`url(#tabAura-${tab.id})`} />
-          </Svg>
-        </Animated.View>
+          style={[
+            styles.activeAura,
+            {
+              opacity: activeAnim,
+              backgroundColor: theme.isDark
+                ? 'rgba(168, 88, 79, 0.16)'
+                : 'rgba(148, 76, 68, 0.11)',
+            },
+          ]}
+        />
 
         {tab.renderIcon({
           color: tint,
@@ -240,7 +228,7 @@ function NavTabButton({
       </Text>
     </TouchableOpacity>
   );
-}
+});
 
 interface FloatingBottomNavProps {
   activeTab: TabId;
@@ -253,7 +241,7 @@ interface FloatingBottomNavProps {
  * Refined pill-free 5-tab hairline notch bottom navigation bar matching the warm
  * parchment editorial aesthetic, with fast (<150ms) transitions and center hero Rank crest.
  */
-export function FloatingBottomNav({
+export const FloatingBottomNav = React.memo(function FloatingBottomNav({
   activeTab,
   onTabChange,
   theme,
@@ -356,7 +344,7 @@ export function FloatingBottomNav({
       </View>
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   wrapper: {
@@ -413,10 +401,11 @@ const styles = StyleSheet.create({
   },
   activeAura: {
     position: 'absolute',
-    top: -8,
-    left: -8,
-    width: 44,
-    height: 44,
+    top: -4,
+    left: -4,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
   },
   terracottaDot: {
     position: 'absolute',

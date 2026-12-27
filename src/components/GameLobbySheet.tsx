@@ -89,30 +89,27 @@ export function GameLobbySheet({
       Animated.parallel([
         Animated.timing(backdropOpacity, {
           toValue: 1,
-          duration: 220,
+          duration: 150,
           easing: Easing.out(Easing.cubic),
           useNativeDriver: true,
         }),
-        Animated.spring(translateY, {
+        Animated.timing(translateY, {
           toValue: 0,
-          damping: 22,
-          stiffness: 250,
+          duration: 185,
+          easing: Easing.out(Easing.cubic),
           useNativeDriver: true,
         }),
-        Animated.sequence([
-          Animated.delay(55),
-          Animated.stagger(
-            48,
-            cardAnims.map((anim) =>
-              Animated.spring(anim, {
-                toValue: 1,
-                damping: 16,
-                stiffness: 240,
-                useNativeDriver: true,
-              })
-            )
-          ),
-        ]),
+        Animated.stagger(
+          25,
+          cardAnims.map((anim) =>
+            Animated.timing(anim, {
+              toValue: 1,
+              duration: 150,
+              easing: Easing.out(Easing.cubic),
+              useNativeDriver: true,
+            })
+          )
+        ),
       ]).start();
     } else if (mounted) {
       Animated.parallel([

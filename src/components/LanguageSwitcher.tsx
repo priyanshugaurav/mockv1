@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Animated, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Animated, Easing, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { ThemePalette } from '../theme/colors';
 
 export type LangCode = 'HIN' | 'ENG' | 'HING';
@@ -16,7 +16,7 @@ interface LanguageSwitcherProps {
 /**
  * Smooth spring-sliding segmented control for switching between HIN, ENG, and HING.
  */
-export function LanguageSwitcher({
+export const LanguageSwitcher = React.memo(function LanguageSwitcher({
   selectedLang,
   onSelectLang,
   theme,
@@ -29,10 +29,10 @@ export function LanguageSwitcher({
   );
 
   useEffect(() => {
-    Animated.spring(slideX, {
+    Animated.timing(slideX, {
       toValue: activeIndex * segmentWidth,
-      damping: 18,
-      stiffness: 250,
+      duration: 95,
+      easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
     }).start();
   }, [activeIndex, segmentWidth, slideX]);
@@ -96,7 +96,7 @@ export function LanguageSwitcher({
       })}
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   track: {

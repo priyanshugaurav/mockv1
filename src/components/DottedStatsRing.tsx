@@ -21,7 +21,7 @@ interface DottedStatsRingProps {
 /**
  * Minimal radial-lit medallion framed by a crisp circular progress arc.
  */
-export function DottedStatsRing({
+export const DottedStatsRing = React.memo(function DottedStatsRing({
   size = 232,
   progress = 0.7,
   onProgressChange,
@@ -165,7 +165,7 @@ export function DottedStatsRing({
       {bottomSlot ? <View style={styles.bottomSlot}>{bottomSlot}</View> : null}
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   wrapper: {

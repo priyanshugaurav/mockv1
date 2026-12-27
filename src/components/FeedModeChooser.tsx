@@ -10,11 +10,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowRight, User } from 'lucide-react-native';
 import { CharacterMascot } from './CharacterMascot';
-import {
-  FeedBackdrop,
-  getFeedAccentColor,
-  getFeedEdgeColor,
-} from './FeedBackdrop';
+import { getFeedAccentColor } from './FeedBackdrop';
 import { MoonIcon, SunIcon } from './icons/NavIcons';
 import { PeerAvatarStack } from './PeerChatSheet';
 import { ScaleButton } from './ScaleButton';
@@ -124,7 +120,6 @@ export const FeedModeChooser = React.memo(function FeedModeChooser({
 }: FeedModeChooserProps) {
   const insets = useSafeAreaInsets();
   const accent = getFeedAccentColor(isDark);
-  const edge = getFeedEdgeColor(isDark);
 
   const groupBg = isDark ? '#16171A' : '#FAF8F4';
   const groupLedge = isDark ? '#070709' : '#CBC3B8';
@@ -141,8 +136,7 @@ export const FeedModeChooser = React.memo(function FeedModeChooser({
   const mutedInk = isDark ? '#96938D' : '#66615B';
 
   return (
-    <View style={[styles.root, { backgroundColor: edge }]}>
-      <FeedBackdrop isDark={isDark} />
+    <View style={styles.root}>
 
       <View
         style={[
