@@ -218,15 +218,50 @@ const ReelSlide = React.memo(function ReelSlide({
           isBadgeHere ? { transform: [{ scale: reelFocusScale }] } : undefined,
         ]}
       >
-        {/* Left-Aligned Question Stage (shifted ~5% upward in upper canvas) */}
+        {/* Left-Aligned Question Stage (aligned cleanly to 20px outer grid) */}
         <View
           style={[
             styles.questionStage,
+            isFeed && styles.feedQuestionStage,
             { paddingBottom: stageBottomShift },
           ]}
         >
           <View style={styles.questionHeaderStack}>
-            <CharacterMascot size={mascotSize} align="left" />
+            <View style={styles.mascotShareRow}>
+              <CharacterMascot size={mascotSize} align="left" />
+
+              {isPeerRoom && onShareQuestionId ? (
+                <Pressable
+                  onPress={() => onShareQuestionId(question.id)}
+                  style={({ pressed }) => [
+                    styles.shareIdPill,
+                    {
+                      backgroundColor: theme.isDark
+                        ? 'rgba(255, 255, 255, 0.045)'
+                        : 'rgba(30, 27, 24, 0.045)',
+                      borderColor: getFeedBorderColor(theme.isDark),
+                      opacity: pressed ? 0.68 : 1,
+                    },
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Share ${question.id} in room chat`}
+                >
+                  <Hash
+                    size={10.5}
+                    color={getFeedAccentColor(theme.isDark)}
+                    strokeWidth={2.5}
+                  />
+                  <Text
+                    style={[
+                      styles.shareIdText,
+                      { color: theme.textSecondary },
+                    ]}
+                  >
+                    {question.id}
+                  </Text>
+                </Pressable>
+              ) : null}
+            </View>
 
             <View style={styles.leftMetaRow}>
               <View
@@ -250,38 +285,6 @@ const ReelSlide = React.memo(function ReelSlide({
                   {question.pyqTag}
                 </Text>
               </View>
-
-              {isPeerRoom && onShareQuestionId ? (
-                <Pressable
-                  onPress={() => onShareQuestionId(question.id)}
-                  style={({ pressed }) => [
-                    styles.shareIdPill,
-                    {
-                      backgroundColor: theme.isDark
-                        ? 'rgba(255, 255, 255, 0.045)'
-                        : 'rgba(30, 27, 24, 0.045)',
-                      borderColor: getFeedBorderColor(theme.isDark),
-                      opacity: pressed ? 0.68 : 1,
-                    },
-                  ]}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Share ${question.id} in room chat`}
-                >
-                  <Hash
-                    size={11}
-                    color={getFeedAccentColor(theme.isDark)}
-                    strokeWidth={2.5}
-                  />
-                  <Text
-                    style={[
-                      styles.shareIdText,
-                      { color: theme.textSecondary },
-                    ]}
-                  >
-                    {question.id}
-                  </Text>
-                </Pressable>
-              ) : null}
 
               <View style={styles.topicPillInline}>
                 <View
@@ -1205,22 +1208,14 @@ export function PracticeScreen({
                     <ArrowLeftIcon size={17.5} color={theme.textPrimary} />
                   </ScaleButton>
 
-                  <View style={styles.feedTitleRow}>
-                    <View
-                      style={[
-                        styles.feedDot,
-                        { backgroundColor: feedDotColor },
-                      ]}
-                    />
-                    <Text
-                      style={[
-                        styles.feedModeTitle,
-                        { color: theme.textPrimary },
-                      ]}
-                    >
-                      {isPeerRoom ? `Room #${roomNumber}` : 'Solo'}
-                    </Text>
-                  </View>
+                  <Text
+                    style={[
+                      styles.feedModeTitle,
+                      { color: theme.textPrimary },
+                    ]}
+                  >
+                    {isPeerRoom ? `Room #${roomNumber}` : 'Solo'}
+                  </Text>
                 </View>
               ) : (
                 <View style={styles.topLeftGroup}>
@@ -1352,6 +1347,7 @@ export function PracticeScreen({
               pointerEvents={langPopoverOpen ? 'auto' : 'none'}
               style={[
                 styles.langPopoverRow,
+                !isFeed && styles.langPopoverRowArena,
                 {
                   opacity: langPopoverAnim,
                   transform: [
@@ -1372,19 +1368,14 @@ export function PracticeScreen({
               />
             </Animated.View>
 
-            {/* Row 2: Flat hairline strip — Solo summary OR clean Group peers bar */}
+            {/* Row 2: Borderless editorial row — exact 20px outer alignment */}
             {isFeed ? (
               isPeerRoom ? (
                 <Pressable
                   onPress={handleOpenRoomChat}
                   style={({ pressed }) => [
                     styles.peerRoomStrip,
-                    {
-                      borderBottomColor: theme.isDark
-                        ? 'rgba(255, 255, 255, 0.08)'
-                        : 'rgba(30, 27, 24, 0.09)',
-                      opacity: pressed ? 0.72 : 1,
-                    },
+                    { opacity: pressed ? 0.72 : 1 },
                   ]}
                   accessibilityRole="button"
                   accessibilityLabel={`Open Room ${roomNumber} chat`}
@@ -1395,14 +1386,22 @@ export function PracticeScreen({
                       ringColor={theme.isDark ? '#121315' : '#EFEBE4'}
                       size={26}
                     />
-                    <Text
-                      style={[
-                        styles.peerActiveText,
-                        { color: theme.textPrimary },
-                      ]}
-                    >
-                      {otherPeerCount} others
-                    </Text>
+                    <View style={styles.peerLiveLine}>
+                      <View
+                        style={[
+                          styles.livePeerDot,
+                          { backgroundColor: feedDotColor },
+                        ]}
+                      />
+                      <Text
+                        style={[
+                          styles.peerActiveText,
+                          { color: theme.textSecondary },
+                        ]}
+                      >
+                        {otherPeerCount} others
+                      </Text>
+                    </View>
                   </View>
 
                   <View
@@ -1641,40 +1640,20 @@ const styles = StyleSheet.create({
     zIndex: 20,
   },
   feedTopHeader: {
-    paddingHorizontal: 16,
-    paddingBottom: 8,
-    gap: 8,
+    paddingHorizontal: 20,
+    paddingBottom: 6,
+    gap: 12,
   },
   feedModeTitle: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 16.5,
-    letterSpacing: -0.3,
-    fontVariant: ['tabular-nums'],
-  },
-  avatarCluster: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  moreCountChip: {
-    height: 23,
-    minWidth: 25,
-    paddingHorizontal: 4.5,
-    borderRadius: 12,
-    borderWidth: 1.5,
-    marginLeft: -7,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  moreCountText: {
-    fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 9.5,
+    fontSize: 17,
+    letterSpacing: -0.35,
     fontVariant: ['tabular-nums'],
   },
   soloSubStrip: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 2,
     minHeight: 32,
   },
   soloModeLabel: {
@@ -1685,15 +1664,22 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 2,
-    paddingTop: 2,
-    paddingBottom: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    minHeight: 34,
   },
   peerRoomLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 9,
+  },
+  peerLiveLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  livePeerDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
   },
   peerActiveText: {
     fontFamily: 'PlusJakartaSans_600SemiBold',
@@ -1704,8 +1690,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 6.5,
+    height: 34,
+    paddingHorizontal: 13,
     borderRadius: 999,
     borderWidth: 1,
   },
@@ -1718,18 +1704,24 @@ const styles = StyleSheet.create({
     height: 5.5,
     borderRadius: 3,
   },
+  mascotShareRow: {
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+  },
   shareIdPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
-    paddingHorizontal: 8.5,
-    paddingVertical: 4.5,
+    gap: 1.5,
+    paddingHorizontal: 9,
+    paddingVertical: 5,
     borderRadius: 999,
     borderWidth: 1,
   },
   shareIdText: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 11,
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontSize: 11.5,
     fontVariant: ['tabular-nums'],
   },
   jumpToast: {
@@ -1779,17 +1771,17 @@ const styles = StyleSheet.create({
   topLeftGroup: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 9,
   },
   topRightGroup: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 6,
   },
   iconCircle: {
-    width: 35,
-    height: 35,
-    borderRadius: 17.5,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1798,8 +1790,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
+    height: 36,
+    paddingHorizontal: 11,
     borderRadius: 999,
     borderWidth: 1,
   },
@@ -1812,8 +1804,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
+    height: 36,
+    paddingHorizontal: 11,
     borderRadius: 999,
     borderWidth: 1,
   },
@@ -1824,8 +1816,11 @@ const styles = StyleSheet.create({
   langPopoverRow: {
     position: 'absolute',
     top: 44,
-    right: 14,
+    right: 20,
     zIndex: 30,
+  },
+  langPopoverRowArena: {
+    right: 14,
   },
   feedContainer: {
     flex: 1,
@@ -1844,9 +1839,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 2,
     gap: 13,
   },
+  feedQuestionStage: {
+    paddingHorizontal: 0,
+  },
   questionHeaderStack: {
+    width: '100%',
     alignItems: 'flex-start',
-    gap: 6,
+    gap: 10,
   },
   leftMetaRow: {
     flexDirection: 'row',
