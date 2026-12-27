@@ -89,34 +89,20 @@ export const OptionTile = React.memo(function OptionTile({
     }
   }, [burstAnim, isAnswered, isChosen, isCorrect, popAnim, shakeAnim]);
 
-  const surfaceTint = practiceMode
-    ? theme.isDark
-      ? '#121715'
-      : '#FAF8F4'
-    : theme.isDark
-      ? 'rgba(255, 255, 255, 0.045)'
+  const surfaceTint = theme.isDark
+    ? 'rgba(255, 255, 255, 0.045)'
+    : practiceMode
+      ? '#FAF8F4'
       : 'rgba(30, 27, 24, 0.04)';
 
   let tileBg = surfaceTint;
-  let tileBorder = practiceMode
-    ? theme.isDark
-      ? 'rgba(82, 190, 128, 0.16)'
-      : '#D4DBD4'
-    : theme.border;
+  let tileBorder = theme.border;
   let valueColor = theme.textPrimary;
   let subColor = theme.textSecondary;
-  let badgeBg = practiceMode
-    ? theme.isDark
-      ? 'rgba(74, 222, 128, 0.12)'
-      : '#E8EEE8'
-    : theme.isDark
-      ? 'rgba(255, 255, 255, 0.08)'
-      : 'rgba(30, 27, 24, 0.07)';
-  let badgeColor = practiceMode
-    ? theme.isDark
-      ? '#8CE5AC'
-      : '#1C6E45'
-    : theme.textPrimary;
+  let badgeBg = theme.isDark
+    ? 'rgba(255, 255, 255, 0.08)'
+    : 'rgba(30, 27, 24, 0.07)';
+  let badgeColor = theme.textPrimary;
   let cornerTag: string | null = null;
   let statusText: string | null = null;
   let tileOpacity = 1;
@@ -124,31 +110,31 @@ export const OptionTile = React.memo(function OptionTile({
   if (isAnswered) {
     if (isCorrect && isChosen) {
       tileBg = theme.isDark
-        ? 'rgba(46, 150, 94, 0.28)'
-        : '#E0F1E6';
-      tileBorder = theme.isDark ? '#4ADE80' : '#1C6E45';
-      badgeBg = theme.isDark ? '#4ADE80' : '#1C6E45';
-      badgeColor = theme.isDark ? '#0A140E' : '#FFFFFF';
-      subColor = theme.isDark ? '#6EE79F' : '#1C6E45';
+        ? 'rgba(65, 138, 96, 0.20)'
+        : '#E8F2EC';
+      tileBorder = theme.isDark ? '#5BAE7E' : '#2E6B4C';
+      badgeBg = theme.isDark ? '#5BAE7E' : '#2E6B4C';
+      badgeColor = theme.isDark ? '#0B0F0D' : '#FFFFFF';
+      subColor = theme.isDark ? '#7AC49A' : '#2E6B4C';
       cornerTag = practiceMode ? null : '+5 ELO';
       statusText = practiceMode ? 'Nice!' : 'Correct';
     } else if (isCorrect) {
       tileBg = theme.isDark
-        ? 'rgba(46, 150, 94, 0.18)'
-        : '#EBF5EE';
-      tileBorder = theme.isDark ? '#4ADE80' : '#1C6E45';
-      badgeBg = theme.isDark ? '#4ADE80' : '#1C6E45';
-      badgeColor = theme.isDark ? '#0A140E' : '#FFFFFF';
-      subColor = theme.isDark ? '#6EE79F' : '#1C6E45';
+        ? 'rgba(65, 138, 96, 0.13)'
+        : '#EFF5F1';
+      tileBorder = theme.isDark ? '#5BAE7E' : '#2E6B4C';
+      badgeBg = theme.isDark ? '#5BAE7E' : '#2E6B4C';
+      badgeColor = theme.isDark ? '#0B0F0D' : '#FFFFFF';
+      subColor = theme.isDark ? '#7AC49A' : '#2E6B4C';
       statusText = practiceMode ? 'Answer' : 'Right answer';
     } else if (isChosen) {
       tileBg = theme.isDark
-        ? 'rgba(184, 96, 84, 0.24)'
-        : '#F6E8E5';
-      tileBorder = theme.isDark ? '#E08475' : '#9B483D';
-      badgeBg = theme.isDark ? '#E08475' : '#9B483D';
+        ? 'rgba(168, 88, 79, 0.20)'
+        : '#F4EAE8';
+      tileBorder = theme.isDark ? '#C97A70' : '#9B483D';
+      badgeBg = theme.isDark ? '#C97A70' : '#9B483D';
       badgeColor = theme.isDark ? '#140F0E' : '#FFFFFF';
-      subColor = theme.isDark ? '#ECA093' : '#9B483D';
+      subColor = theme.isDark ? '#DC9A91' : '#9B483D';
       cornerTag = practiceMode ? null : '−2 ELO';
       statusText = practiceMode ? 'Not quite' : 'Incorrect';
     } else {

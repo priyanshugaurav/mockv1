@@ -487,8 +487,8 @@ function HomeScreen() {
 
   const feedNavBg = getFeedEdgeColor(isDark);
   const feedEdgeBorder = isDark
-    ? 'rgba(82, 190, 128, 0.14)'
-    : 'rgba(28, 110, 69, 0.14)';
+    ? 'rgba(255, 255, 255, 0.08)'
+    : 'rgba(30, 27, 24, 0.08)';
 
   return (
     <View

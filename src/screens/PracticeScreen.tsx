@@ -239,9 +239,7 @@ const ReelSlide = React.memo(function ReelSlide({
                   size={14}
                   color={
                     isFeed
-                      ? theme.isDark
-                        ? '#4ADE80'
-                        : '#1C6E45'
+                      ? getFeedAccentColor(theme.isDark)
                       : theme.accentWarm
                   }
                 />
@@ -260,11 +258,9 @@ const ReelSlide = React.memo(function ReelSlide({
                     styles.shareIdPill,
                     {
                       backgroundColor: theme.isDark
-                        ? 'rgba(74, 222, 128, 0.14)'
-                        : 'rgba(28, 110, 69, 0.11)',
-                      borderColor: theme.isDark
-                        ? 'rgba(74, 222, 128, 0.30)'
-                        : 'rgba(28, 110, 69, 0.25)',
+                        ? 'rgba(255, 255, 255, 0.045)'
+                        : 'rgba(30, 27, 24, 0.045)',
+                      borderColor: getFeedBorderColor(theme.isDark),
                       opacity: pressed ? 0.68 : 1,
                     },
                   ]}
@@ -273,13 +269,13 @@ const ReelSlide = React.memo(function ReelSlide({
                 >
                   <Hash
                     size={11}
-                    color={theme.isDark ? '#4ADE80' : '#1C6E45'}
+                    color={getFeedAccentColor(theme.isDark)}
                     strokeWidth={2.5}
                   />
                   <Text
                     style={[
                       styles.shareIdText,
-                      { color: theme.isDark ? '#4ADE80' : '#1C6E45' },
+                      { color: theme.textSecondary },
                     ]}
                   >
                     {question.id}
@@ -293,9 +289,7 @@ const ReelSlide = React.memo(function ReelSlide({
                     styles.topicDot,
                     {
                       backgroundColor: isFeed
-                        ? theme.isDark
-                          ? '#4ADE80'
-                          : '#1C6E45'
+                        ? getFeedAccentColor(theme.isDark)
                         : theme.accentCrimson,
                     },
                   ]}
@@ -306,8 +300,8 @@ const ReelSlide = React.memo(function ReelSlide({
                     {
                       color: isFeed
                         ? theme.isDark
-                          ? '#8CE5AC'
-                          : '#1C6E45'
+                          ? '#9BB9A7'
+                          : '#2E6B4C'
                         : theme.accentCrimson,
                     },
                   ]}
@@ -1447,11 +1441,9 @@ export function PracticeScreen({
                       styles.roomChatBtn,
                       {
                         backgroundColor: theme.isDark
-                          ? 'rgba(74, 222, 128, 0.14)'
-                          : 'rgba(28, 110, 69, 0.11)',
-                        borderColor: theme.isDark
-                          ? 'rgba(74, 222, 128, 0.30)'
-                          : 'rgba(28, 110, 69, 0.25)',
+                          ? 'rgba(255, 255, 255, 0.055)'
+                          : 'rgba(30, 27, 24, 0.05)',
+                        borderColor: feedPillBorder,
                       },
                     ]}
                   >
@@ -1463,7 +1455,7 @@ export function PracticeScreen({
                     <Text
                       style={[
                         styles.roomChatBtnText,
-                        { color: feedDotColor },
+                        { color: theme.textPrimary },
                       ]}
                     >
                       Chat
@@ -1638,22 +1630,20 @@ export function PracticeScreen({
           style={[
             styles.jumpToast,
             {
-              backgroundColor: theme.isDark ? '#16221C' : '#1C6E45',
-              borderColor: theme.isDark
-                ? 'rgba(74, 222, 128, 0.34)'
-                : '#165836',
+              backgroundColor: theme.isDark ? '#17171B' : '#1E1B18',
+              borderColor: theme.isDark ? '#2B2932' : '#2E2A26',
             },
           ]}
         >
           <Hash
             size={12}
-            color={theme.isDark ? '#4ADE80' : '#FFFFFF'}
+            color={getFeedAccentColor(true)}
             strokeWidth={2.6}
           />
           <Text
             style={[
               styles.jumpToastText,
-              { color: theme.isDark ? '#E9F7EF' : '#FFFFFF' },
+              { color: '#F5F4F2' },
             ]}
           >
             {jumpToast}

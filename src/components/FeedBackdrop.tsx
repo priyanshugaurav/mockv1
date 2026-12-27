@@ -15,15 +15,15 @@ export function getFeedEdgeColor(isDark: boolean): string {
 }
 
 export function getFeedSurfaceColor(isDark: boolean): string {
-  return isDark ? '#121715' : '#F4F6F3';
+  return isDark ? '#141418' : '#FAF8F4';
 }
 
 export function getFeedBorderColor(isDark: boolean): string {
-  return isDark ? 'rgba(82, 190, 128, 0.16)' : '#CDD6CE';
+  return isDark ? '#292930' : '#DFD7CE';
 }
 
 export function getFeedAccentColor(isDark: boolean): string {
-  return isDark ? '#4ADE80' : '#1C6E45';
+  return isDark ? '#5BAE7E' : '#2E6B4C';
 }
 
 interface FeedBackdropProps {
@@ -31,16 +31,16 @@ interface FeedBackdropProps {
 }
 
 /**
- * Matches Home's deep obsidian / warm parchment rug depth with a restrained
- * emerald-green gradient whisper for the Practice Feed ecosystem.
+ * Matches Home's deep obsidian / warm parchment rug depth with just a faint
+ * emerald-sage gradient whisper for the Practice Feed ecosystem.
  */
 export const FeedBackdrop = React.memo(function FeedBackdrop({
   isDark,
 }: FeedBackdropProps) {
-  const bgCenter = isDark ? '#16221D' : '#F6F9F5';
-  const bgMid = isDark ? '#0E1211' : '#EBEDE8';
+  const bgCenter = isDark ? '#19201E' : '#F8FAF7';
+  const bgMid = isDark ? '#121216' : '#EFEBE4';
   const bgEdge = getFeedEdgeColor(isDark);
-  const mistTop = isDark ? '#2E7D4F' : '#1C6E45';
+  const mistTop = isDark ? '#2E6F52' : '#2E6B4C';
   const glowId = isDark ? 'feedHeroGlowDark' : 'feedHeroGlowLight';
   const washId = isDark ? 'feedHeroWashDark' : 'feedHeroWashLight';
 
@@ -61,16 +61,16 @@ export const FeedBackdrop = React.memo(function FeedBackdrop({
             <Stop offset="55%" stopColor={bgMid} stopOpacity="1" />
             <Stop offset="100%" stopColor={bgEdge} stopOpacity="1" />
           </RadialGradient>
-          <LinearGradient id={washId} x1="0%" y1="0%" x2="0%" y2="44%">
+          <LinearGradient id={washId} x1="0%" y1="0%" x2="0%" y2="36%">
             <Stop
               offset="0%"
               stopColor={mistTop}
-              stopOpacity={isDark ? '0.11' : '0.075'}
+              stopOpacity={isDark ? '0.05' : '0.04'}
             />
             <Stop
-              offset="50%"
+              offset="55%"
               stopColor={mistTop}
-              stopOpacity={isDark ? '0.03' : '0.02'}
+              stopOpacity={isDark ? '0.015' : '0.01'}
             />
             <Stop offset="100%" stopColor={mistTop} stopOpacity="0" />
           </LinearGradient>

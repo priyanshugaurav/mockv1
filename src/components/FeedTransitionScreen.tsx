@@ -52,7 +52,7 @@ export function FeedTransitionScreen({
   const isGroup = kind === 'group';
   const accent = getFeedAccentColor(isDark);
   const edge = getFeedEdgeColor(isDark);
-  const subtleInk = isDark ? '#9EAAA4' : '#58665E';
+  const subtleInk = isDark ? '#9E9B97' : '#5F625E';
 
   const [matched, setMatched] = useState(false);
   const [scanIdx, setScanIdx] = useState(0);
@@ -207,7 +207,7 @@ export function FeedTransitionScreen({
   });
   const pulseAOpacity = pulseA.interpolate({
     inputRange: [0, 0.2, 1],
-    outputRange: [0, 0.36, 0],
+    outputRange: [0, 0.22, 0],
   });
   const pulseBScale = pulseB.interpolate({
     inputRange: [0, 1],
@@ -215,7 +215,7 @@ export function FeedTransitionScreen({
   });
   const pulseBOpacity = pulseB.interpolate({
     inputRange: [0, 0.2, 1],
-    outputRange: [0, 0.3, 0],
+    outputRange: [0, 0.18, 0],
   });
 
   const currentRoomNum = matched
@@ -291,11 +291,11 @@ export function FeedTransitionScreen({
               styles.kickerPill,
               {
                 backgroundColor: isDark
-                  ? 'rgba(74, 222, 128, 0.12)'
-                  : 'rgba(28, 110, 69, 0.10)',
+                  ? 'rgba(255, 255, 255, 0.045)'
+                  : 'rgba(30, 27, 24, 0.045)',
                 borderColor: isDark
-                  ? 'rgba(74, 222, 128, 0.28)'
-                  : 'rgba(28, 110, 69, 0.24)',
+                  ? 'rgba(91, 174, 126, 0.22)'
+                  : 'rgba(46, 107, 76, 0.20)',
               },
             ]}
           >
@@ -304,7 +304,12 @@ export function FeedTransitionScreen({
             ) : (
               <View style={[styles.liveDot, { backgroundColor: accent }]} />
             )}
-            <Text style={[styles.kickerText, { color: accent }]}>
+            <Text
+              style={[
+                styles.kickerText,
+                { color: isDark ? '#B7CEC0' : '#2E6B4C' },
+              ]}
+            >
               {matched
                 ? `ROOM #${GROUP_ROOM_NUMBER} LOCKED`
                 : `${LIVE_ROOMS_COUNT} LIVE ROOMS · ${ACTIVE_STUDYING_COUNT.toLocaleString('en-US')}+ STUDYING`}
@@ -487,8 +492,9 @@ const styles = StyleSheet.create({
   },
   rule: {
     width: 108,
-    height: 2,
+    height: 1.5,
     borderRadius: 1,
+    opacity: 0.72,
     marginVertical: 2,
   },
   subtitle: {

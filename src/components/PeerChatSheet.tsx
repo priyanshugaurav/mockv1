@@ -451,25 +451,25 @@ export const PeerChatSheet = React.memo(function PeerChatSheet({
   const draftPreviewQuestion =
     draftMatchedIds.length > 0 ? QUESTIONS_BY_ID[draftMatchedIds[0]] : null;
 
-  // Home-dark obsidian with restrained emerald whisper (dark) / warm sage parchment (light)
-  const sheetBg = theme.isDark ? '#0B0D0C' : '#E5DDD5';
-  const cardBg = theme.isDark ? '#141917' : '#F8F6F2';
-  const cardBorder = theme.isDark
-    ? 'rgba(82, 190, 128, 0.18)'
-    : '#CBC6BE';
+  // Neutral Home-dark obsidian with just a whisper of muted sage accent
+  const sheetBg = theme.isDark ? '#0C0C0F' : '#E5DDD5';
+  const cardBg = theme.isDark ? '#16161B' : '#FAF8F4';
+  const cardBorder = theme.isDark ? '#2B2932' : '#D9D1C7';
   const hairline = theme.isDark
-    ? 'rgba(110, 200, 150, 0.12)'
-    : 'rgba(28, 110, 69, 0.12)';
-  const accent = theme.isDark ? '#4ADE80' : '#1C6E45';
+    ? 'rgba(255, 255, 255, 0.08)'
+    : 'rgba(30, 27, 24, 0.09)';
+  const accent = theme.isDark ? '#5BAE7E' : '#2E6B4C';
   const accentBg = theme.isDark
-    ? 'rgba(74, 222, 128, 0.12)'
-    : 'rgba(28, 110, 69, 0.10)';
-  const myBubbleBg = theme.isDark ? '#173124' : '#1C6E45';
-  const myBubbleBorder = theme.isDark ? 'rgba(74, 222, 128, 0.28)' : '#175B39';
-  const myTextColor = '#F4FAF6';
-  const inkPrimary = theme.isDark ? '#F3F6F4' : '#1C1B19';
-  const inkSecondary = theme.isDark ? '#9EABA4' : '#585F5A';
-  const inputBg = theme.isDark ? '#111514' : '#FAF8F4';
+    ? 'rgba(91, 174, 126, 0.11)'
+    : 'rgba(46, 107, 76, 0.09)';
+  const myBubbleBg = theme.isDark ? '#1C2923' : '#264D39';
+  const myBubbleBorder = theme.isDark
+    ? 'rgba(91, 174, 126, 0.24)'
+    : '#1F402F';
+  const myTextColor = '#F4F7F5';
+  const inkPrimary = theme.isDark ? '#F5F4F2' : '#1E1B18';
+  const inkSecondary = theme.isDark ? '#9E9B97' : '#5F625E';
+  const inputBg = theme.isDark ? '#131317' : '#FAF8F4';
 
   return (
     <View
@@ -542,7 +542,12 @@ export const PeerChatSheet = React.memo(function PeerChatSheet({
                     <View
                       style={[styles.liveDot, { backgroundColor: accent }]}
                     />
-                    <Text style={[styles.liveSubText, { color: accent }]}>
+                    <Text
+                      style={[
+                        styles.liveSubText,
+                        { color: inkSecondary },
+                      ]}
+                    >
                       {otherPeerCount} others here · {liveRoomsCount} rooms live
                     </Text>
                   </View>
@@ -734,8 +739,8 @@ export const PeerChatSheet = React.memo(function PeerChatSheet({
               {
                 borderTopColor: hairline,
                 backgroundColor: theme.isDark
-                  ? 'rgba(11, 13, 12, 0.94)'
-                  : 'rgba(229, 221, 213, 0.94)',
+                  ? 'rgba(12, 12, 15, 0.95)'
+                  : 'rgba(229, 221, 213, 0.95)',
                 paddingBottom: Math.max(insets.bottom, 12),
               },
             ]}
@@ -746,10 +751,8 @@ export const PeerChatSheet = React.memo(function PeerChatSheet({
                   style={[
                     styles.pasteIdChip,
                     {
-                      backgroundColor: justPasted ? accent : accentBg,
-                      borderColor: theme.isDark
-                        ? 'rgba(74, 222, 128, 0.34)'
-                        : 'rgba(28, 110, 69, 0.28)',
+                      backgroundColor: justPasted ? accent : cardBg,
+                      borderColor: justPasted ? accent : cardBorder,
                     },
                   ]}
                   onPress={() => insertQuestionId(activeQuestionId)}

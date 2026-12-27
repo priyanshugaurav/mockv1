@@ -127,19 +127,19 @@ export const FeedModeChooser = React.memo(function FeedModeChooser({
   const border = getFeedBorderColor(isDark);
   const edge = getFeedEdgeColor(isDark);
 
-  const soloBg = isDark ? '#141518' : '#FAF8F4';
+  const soloBg = isDark ? '#151419' : '#FAF8F4';
   const soloLedge = isDark ? '#070709' : '#CFC7BC';
-  const soloBorder = isDark ? '#27292E' : '#DBD3C8';
-  const soloBevel = isDark ? '#383B42' : '#FFFFFF';
+  const soloBorder = isDark ? '#27262E' : '#DBD3C8';
+  const soloBevel = isDark ? '#383642' : '#FFFFFF';
 
-  const groupBg = isDark ? '#131B17' : '#F3F7F3';
-  const groupLedge = isDark ? '#060A08' : '#BCC9BD';
+  const groupBg = isDark ? '#151717' : '#F8F9F6';
+  const groupLedge = isDark ? '#070808' : '#C6CCC6';
   const groupBorder = isDark
-    ? 'rgba(74, 222, 128, 0.28)'
-    : 'rgba(28, 110, 69, 0.28)';
-  const groupBevel = isDark ? 'rgba(130, 230, 170, 0.26)' : '#FFFFFF';
+    ? 'rgba(91, 174, 126, 0.22)'
+    : 'rgba(46, 107, 76, 0.20)';
+  const groupBevel = isDark ? 'rgba(255, 255, 255, 0.14)' : '#FFFFFF';
 
-  const subtleInk = isDark ? '#9EAAA4' : '#58665E';
+  const subtleInk = isDark ? '#9E9B97' : '#5F625E';
 
   return (
     <View style={[styles.root, { backgroundColor: edge }]}>
@@ -289,8 +289,8 @@ export const FeedModeChooser = React.memo(function FeedModeChooser({
                     styles.iconBadge,
                     {
                       backgroundColor: isDark
-                        ? 'rgba(74, 222, 128, 0.14)'
-                        : 'rgba(28, 110, 69, 0.11)',
+                        ? 'rgba(91, 174, 126, 0.10)'
+                        : 'rgba(46, 107, 76, 0.08)',
                       borderColor: groupBorder,
                     },
                   ]}
@@ -303,16 +303,21 @@ export const FeedModeChooser = React.memo(function FeedModeChooser({
                     styles.liveRoomsPill,
                     {
                       backgroundColor: isDark
-                        ? 'rgba(74, 222, 128, 0.12)'
-                        : 'rgba(28, 110, 69, 0.10)',
-                      borderColor: groupBorder,
+                        ? 'rgba(255, 255, 255, 0.045)'
+                        : 'rgba(30, 27, 24, 0.045)',
+                      borderColor: border,
                     },
                   ]}
                 >
                   <View
                     style={[styles.liveDot, { backgroundColor: accent }]}
                   />
-                  <Text style={[styles.liveRoomsText, { color: accent }]}>
+                  <Text
+                    style={[
+                      styles.liveRoomsText,
+                      { color: isDark ? '#CBD4CE' : '#3E4B44' },
+                    ]}
+                  >
                     {LIVE_ROOMS_COUNT} live rooms
                   </Text>
                 </View>
@@ -323,7 +328,7 @@ export const FeedModeChooser = React.memo(function FeedModeChooser({
               >
                 <ArrowRight
                   size={15}
-                  color={isDark ? '#08120C' : '#FFFFFF'}
+                  color={isDark ? '#0B0F0D' : '#FFFFFF'}
                   strokeWidth={2.5}
                 />
               </View>
@@ -344,8 +349,8 @@ export const FeedModeChooser = React.memo(function FeedModeChooser({
                 styles.groupFooterRow,
                 {
                   borderTopColor: isDark
-                    ? 'rgba(74, 222, 128, 0.12)'
-                    : 'rgba(28, 110, 69, 0.14)',
+                    ? 'rgba(255, 255, 255, 0.07)'
+                    : 'rgba(30, 27, 24, 0.08)',
                 },
               ]}
             >
@@ -359,7 +364,7 @@ export const FeedModeChooser = React.memo(function FeedModeChooser({
                   style={[
                     styles.moreCountChip,
                     {
-                      backgroundColor: isDark ? '#1D2923' : '#E3ECE4',
+                      backgroundColor: isDark ? '#202226' : '#E7E4DE',
                       borderColor: groupBg,
                     },
                   ]}
@@ -375,7 +380,12 @@ export const FeedModeChooser = React.memo(function FeedModeChooser({
                 </View>
               </View>
 
-              <Text style={[styles.footerMetaStrong, { color: accent }]}>
+              <Text
+                style={[
+                  styles.footerMetaStrong,
+                  { color: isDark ? '#A8C4B4' : '#2E6B4C' },
+                ]}
+              >
                 Room #{GROUP_ROOM_NUMBER} · {GROUP_OTHER_PEERS} solving
               </Text>
             </View>
