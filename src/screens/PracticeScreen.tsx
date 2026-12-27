@@ -13,6 +13,11 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
+import Reanimated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   BarChart2,
@@ -20,6 +25,7 @@ import {
   BookOpen,
   ChevronLeft,
   ChevronRight,
+  Clock,
   Flag,
   Hash,
   MessageCircle,
@@ -27,6 +33,14 @@ import {
 } from 'lucide-react-native';
 import { CelebrationData, DopamineBadge } from '../components/DopamineBadge';
 import { CharacterMascot } from '../components/CharacterMascot';
+import { FeedCardRenderer } from '../components/feed/FeedCardRenderer';
+import {
+  getGamePalette,
+  SNAP_EASE,
+  SNAP_MS,
+} from '../components/feed/feedGameShared';
+import { FeedReactionBadge } from '../components/feed/FeedReactionBadge';
+import { GameSolutionSheet } from '../components/feed/GameSolutionSheet';
 import {
   PeerAvatarStack,
   PeerChatSheet,
@@ -62,31 +76,204 @@ import { QuestionStatsPanel } from '../components/QuestionStatsPanel';
 import { ScaleButton } from '../components/ScaleButton';
 import { SolutionSheet } from '../components/SolutionSheet';
 import { MathsChapter } from '../components/TopicsBottomSheet';
+import { MOCK_GAME_CARDS } from '../data/mockGameCards';
 import { PRACTICE_QUESTIONS, PracticeQuestion } from '../data/practiceQuestions';
 import { ThemePalette } from '../theme/colors';
-import { hapticSuccess, hapticWarning } from '../utils/haptics';
+import {
+  FeedCard,
+  FeedCardCompletion,
+  FeedRotationMode,
+  isGameCard,
+  PyqMcqCard,
+} from '../types/feedCards';
+import { feedCardToStatsQuestion } from '../utils/feedCardAdapter';
+import { buildFeedQueue } from '../utils/feedQueue';
+import { hapticLight, hapticSuccess, hapticWarning } from '../utils/haptics';
 
 interface ReelQuestionInstance {
   instanceKey: string;
-  question: PracticeQuestion;
+  card: FeedCard;
+  statsQuestion: PracticeQuestion;
 }
 
 type PagerIndex = 0 | 1 | 2;
 
 const OPTION_LETTERS = ['A', 'B', 'C', 'D'] as const;
 
-function buildBatch(
-  pool: PracticeQuestion[],
+const ROTATION_OPTIONS: { key: FeedRotationMode; label: string }[] = [
+  { key: 'mix', label: 'Mix' },
+  { key: 'pyq', label: 'PYQ Only' },
+  { key: 'drills', label: 'Drills' },
+];
+
+const ALL_PYQ_CARDS: PyqMcqCard[] = PRACTICE_QUESTIONS.map((q) => ({
+  ...q,
+  type: 'PYQ_MCQ',
+}));
+
+function buildBatchFromCards(
+  pool: FeedCard[],
+  mode: FeedRotationMode,
   batchNumber: number
 ): ReelQuestionInstance[] {
   if (pool.length === 0) return [];
-  const offset = (batchNumber * 3) % pool.length;
-  const rotated = [...pool.slice(offset), ...pool.slice(0, offset)];
-  return rotated.map((q, idx) => ({
-    instanceKey: `${q.id}-b${batchNumber}-${idx}`,
-    question: q,
+  const mcqs = pool.filter((c): c is PyqMcqCard => !isGameCard(c));
+  const games = pool.filter(isGameCard);
+
+  const mcqOffset = mcqs.length > 0 ? (batchNumber * 3) % mcqs.length : 0;
+  const gameOffset = games.length > 0 ? (batchNumber * 2) % games.length : 0;
+
+  const rotatedMcqs =
+    mcqs.length > 0 ? [...mcqs.slice(mcqOffset), ...mcqs.slice(0, mcqOffset)] : [];
+  const rotatedGames =
+    games.length > 0
+      ? [...games.slice(gameOffset), ...games.slice(0, gameOffset)]
+      : [];
+
+  const ordered = buildFeedQueue([...rotatedMcqs, ...rotatedGames], mode);
+  return ordered.map((card, idx) => ({
+    instanceKey: `${card.id}-b${batchNumber}-${idx}`,
+    card,
+    statsQuestion: feedCardToStatsQuestion(card),
   }));
 }
+
+function formatTimerClock(totalSeconds: number): string {
+  const s = Math.max(0, Math.floor(totalSeconds));
+  const mins = Math.floor(s / 60);
+  const secs = s % 60;
+  return `${mins}:${secs.toString().padStart(2, '0')}`;
+}
+
+/** Isolated 1Hz tabular clock so ticking never re-renders the FlatList reel. */
+const FeedLiveTimer = React.memo(function FeedLiveTimer({
+  activeKey,
+  paused,
+  frozenSeconds,
+  color,
+}: {
+  activeKey: string | null;
+  paused: boolean;
+  frozenSeconds?: number;
+  color: string;
+}) {
+  const [elapsed, setElapsed] = useState(0);
+  const [prevKey, setPrevKey] = useState<string | null>(activeKey);
+
+  if (activeKey !== prevKey) {
+    setPrevKey(activeKey);
+    setElapsed(0);
+  }
+
+  useEffect(() => {
+    if (paused || !activeKey) return;
+    const id = setInterval(() => {
+      setElapsed((s) => s + 1);
+    }, 1000);
+    return () => clearInterval(id);
+  }, [activeKey, paused]);
+
+  const displayed =
+    paused && frozenSeconds !== undefined ? Math.round(frozenSeconds) : elapsed;
+
+  return (
+    <View style={styles.liveTimerRow}>
+      <Clock size={12} color={color} strokeWidth={2.2} />
+      <Text style={[styles.liveTimerText, { color }]}>
+        {formatTimerClock(displayed)}
+      </Text>
+    </View>
+  );
+});
+
+/** Slim Reanimated 3-way pill switch: Mix | PYQ Only | Drills. */
+const FeedModeToggle = React.memo(function FeedModeToggle({
+  mode,
+  theme,
+  containerWidth,
+  onSelectMode,
+}: {
+  mode: FeedRotationMode;
+  theme: ThemePalette;
+  containerWidth: number;
+  onSelectMode: (next: FeedRotationMode) => void;
+}) {
+  const palette = useMemo(() => getGamePalette(theme), [theme]);
+  const trackWidth = Math.max(210, containerWidth);
+  const segWidth = (trackWidth - 6) / ROTATION_OPTIONS.length;
+  const activeIdx = ROTATION_OPTIONS.findIndex((o) => o.key === mode);
+  const thumbX = useSharedValue(Math.max(0, activeIdx) * segWidth);
+
+  useEffect(() => {
+    thumbX.value = withTiming(Math.max(0, activeIdx) * segWidth, {
+      duration: SNAP_MS,
+      easing: SNAP_EASE,
+    });
+  }, [activeIdx, segWidth, thumbX]);
+
+  const thumbStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: thumbX.value }],
+  }));
+
+  return (
+    <View
+      style={[
+        styles.rotationTrack,
+        {
+          width: trackWidth,
+          backgroundColor: theme.isDark
+            ? 'rgba(255, 255, 255, 0.045)'
+            : 'rgba(30, 27, 24, 0.05)',
+          borderColor: theme.border,
+        },
+      ]}
+      accessibilityRole="tablist"
+    >
+      <Reanimated.View
+        pointerEvents="none"
+        style={[
+          styles.rotationThumb,
+          {
+            width: segWidth,
+            backgroundColor: palette.terracotta,
+          },
+          thumbStyle,
+        ]}
+      />
+
+      {ROTATION_OPTIONS.map((opt) => {
+        const isActive = opt.key === mode;
+        return (
+          <Pressable
+            key={opt.key}
+            style={[styles.rotationSeg, { width: segWidth }]}
+            onPress={() => {
+              if (!isActive) {
+                hapticLight();
+                onSelectMode(opt.key);
+              }
+            }}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: isActive }}
+          >
+            <Text
+              style={[
+                styles.rotationLabel,
+                {
+                  color: isActive
+                    ? palette.terracottaText
+                    : theme.textSecondary,
+                },
+              ]}
+            >
+              {opt.label}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+});
 
 function computeSpeedPercentile(elapsedSec: number, avgSec: number): number {
   const ratio = (avgSec - elapsedSec) / Math.max(10, avgSec);
@@ -118,6 +305,7 @@ interface ReelSlideProps {
   statsTargetOffset: { dx: number; dy: number };
   onBottomZoneLayout: (e: LayoutChangeEvent) => void;
   onPickOption: (item: ReelQuestionInstance, optionIdx: number) => void;
+  onCompleteCard: (item: ReelQuestionInstance, result: FeedCardCompletion) => void;
   onToggleSave: (questionId: string) => void;
   onReport: (question: PracticeQuestion) => void;
   onOpenStats: () => void;
@@ -128,7 +316,7 @@ interface ReelSlideProps {
 }
 
 /**
- * Memoized single Reel slide so option taps re-render only the active question.
+ * Memoized single Reel slide so interactions re-render only the active card.
  */
 const ReelSlide = React.memo(function ReelSlide({
   item,
@@ -155,6 +343,7 @@ const ReelSlide = React.memo(function ReelSlide({
   statsTargetOffset,
   onBottomZoneLayout,
   onPickOption,
+  onCompleteCard,
   onToggleSave,
   onReport,
   onOpenStats,
@@ -163,9 +352,12 @@ const ReelSlide = React.memo(function ReelSlide({
   onCollapseStart,
   onBadgeLanded,
 }: ReelSlideProps) {
-  const { question, instanceKey } = item;
-  const isAnswered = chosenIndex !== undefined;
+  const { card, statsQuestion, instanceKey } = item;
+  const isGame = isGameCard(card);
+  const isAnswered = isGame ? record !== undefined : chosenIndex !== undefined;
   const isBadgeHere = celebration?.key === instanceKey;
+
+  const gamePalette = useMemo(() => getGamePalette(theme), [theme]);
 
   const surfaceTint = isFeed
     ? getFeedSurfaceColor(theme.isDark)
@@ -173,34 +365,171 @@ const ReelSlide = React.memo(function ReelSlide({
       ? 'rgba(255, 255, 255, 0.045)'
       : 'rgba(30, 27, 24, 0.04)';
 
-  const mascotSize = isFeed
-    ? viewportHeight < 580
-      ? 68
-      : 82
-    : viewportHeight < 640
-      ? 86
-      : 104;
+  const mascotSize = viewportHeight < 640 ? 86 : 104;
   const stageBottomShift = isFeed
     ? viewportHeight < 580
       ? 10
-      : Math.round(viewportHeight * 0.038)
+      : Math.round(viewportHeight * 0.03)
     : viewportHeight < 640
       ? 22
       : Math.round(viewportHeight * 0.085);
 
   const statsAccent = record
     ? record.correct
-      ? isFeed
-        ? getFeedAccentColor(theme.isDark)
-        : '#2E7D4F'
-      : theme.isDark
-        ? '#E08475'
-        : theme.accentCrimson
+      ? gamePalette.emerald
+      : gamePalette.error
     : theme.textMuted;
 
   const pillBorder = isFeed
     ? getFeedBorderColor(theme.isDark)
     : theme.border;
+
+  const handleGameComplete = useCallback(
+    (result: FeedCardCompletion) => {
+      onCompleteCard(item, result);
+    },
+    [item, onCompleteCard]
+  );
+
+  const renderToolbar = () => (
+    <View style={[styles.utilityBar, isFeed && styles.bareUtilityBar]}>
+      <View
+        style={[
+          styles.utilityLeftGroup,
+          isFeed && styles.bareUtilityLeftGroup,
+        ]}
+      >
+        <Animated.View
+          style={{
+            transform: [{ scale: justLanded ? statsBtnBounce : 1 }],
+          }}
+        >
+          <ScaleButton
+            disabled={!isAnswered}
+            style={[
+              isFeed ? styles.bareActionBtn : styles.utilityPill,
+              !isFeed && {
+                backgroundColor: isAnswered
+                  ? record?.correct
+                    ? theme.isDark
+                      ? 'rgba(46, 125, 79, 0.2)'
+                      : 'rgba(46, 125, 79, 0.12)'
+                    : theme.isDark
+                      ? 'rgba(168, 88, 79, 0.2)'
+                      : 'rgba(148, 76, 68, 0.12)'
+                  : surfaceTint,
+                borderColor: isAnswered ? statsAccent : theme.border,
+              },
+              { opacity: isAnswered ? 1 : 0.38 },
+            ]}
+            onPress={onOpenStats}
+            accessibilityLabel={
+              isAnswered
+                ? 'View analytics for this card'
+                : 'Stats available after completing this card'
+            }
+          >
+            <ChevronLeft size={15} color={statsAccent} />
+            <BarChart2 size={14.5} color={statsAccent} />
+            <Text style={[styles.utilityLabel, { color: statsAccent }]}>
+              Stats
+            </Text>
+          </ScaleButton>
+        </Animated.View>
+
+        <ScaleButton
+          style={[
+            isFeed ? styles.bareIconAction : styles.iconUtilityBtn,
+            !isFeed && {
+              backgroundColor: isSaved ? theme.activePillBg : surfaceTint,
+              borderColor: isSaved ? theme.activePillBg : theme.border,
+            },
+          ]}
+          onPress={() => onToggleSave(card.id)}
+          accessibilityLabel={isSaved ? 'Saved card' : 'Save card'}
+        >
+          <Bookmark
+            size={isFeed ? 16.5 : 15}
+            color={
+              isSaved
+                ? isFeed
+                  ? theme.accentCrimson
+                  : theme.activePillText
+                : theme.textSecondary
+            }
+            fill={
+              isSaved
+                ? isFeed
+                  ? theme.accentCrimson
+                  : theme.activePillText
+                : 'none'
+            }
+          />
+        </ScaleButton>
+
+        <ScaleButton
+          style={[
+            isFeed ? styles.bareIconAction : styles.iconUtilityBtn,
+            !isFeed && {
+              backgroundColor: isFlagged
+                ? theme.isDark
+                  ? 'rgba(168, 88, 79, 0.18)'
+                  : 'rgba(148, 76, 68, 0.11)'
+                : surfaceTint,
+              borderColor: isFlagged ? theme.accentCrimson : theme.border,
+            },
+          ]}
+          onPress={() => onReport(statsQuestion)}
+          accessibilityLabel={isFlagged ? 'Flagged card' : 'Report card'}
+        >
+          <Flag
+            size={isFeed ? 16 : 15}
+            color={isFlagged ? theme.accentCrimson : theme.textSecondary}
+            fill={isFlagged ? theme.accentCrimson : 'none'}
+          />
+        </ScaleButton>
+      </View>
+
+      <View style={styles.utilityRightGroup}>
+        <ScaleButton
+          disabled={!isAnswered}
+          style={[
+            isFeed ? styles.bareActionBtn : styles.utilityPill,
+            !isFeed && {
+              backgroundColor: surfaceTint,
+              borderColor: theme.border,
+            },
+            { opacity: isAnswered ? 1 : 0.38 },
+          ]}
+          onPress={onOpenSolution}
+          accessibilityLabel={
+            isAnswered
+              ? 'Open solution'
+              : 'Solution available after completing this card'
+          }
+        >
+          <BookOpen
+            size={14.5}
+            color={isAnswered ? theme.accentCrimson : theme.textMuted}
+          />
+          <Text
+            style={[
+              styles.utilityLabel,
+              {
+                color: isAnswered ? theme.textPrimary : theme.textMuted,
+              },
+            ]}
+          >
+            Solution
+          </Text>
+          <ChevronRight
+            size={15}
+            color={isAnswered ? theme.textSecondary : theme.textMuted}
+          />
+        </ScaleButton>
+      </View>
+    </View>
+  );
 
   return (
     <View
@@ -218,289 +547,208 @@ const ReelSlide = React.memo(function ReelSlide({
           isBadgeHere ? { transform: [{ scale: reelFocusScale }] } : undefined,
         ]}
       >
-        {/* Left-Aligned Question Stage (aligned cleanly to 20px outer grid) */}
-        <View
-          style={[
-            styles.questionStage,
-            isFeed && styles.feedQuestionStage,
-            { paddingBottom: stageBottomShift },
-          ]}
-        >
-          <View style={styles.questionHeaderStack}>
-            <CharacterMascot size={mascotSize} align="left" />
+        {isGame ? (
+          <>
+            <View style={styles.gameCardStage}>
+              <FeedCardRenderer
+                card={card}
+                theme={theme}
+                isCompleted={isAnswered}
+                onComplete={handleGameComplete}
+              />
 
-            <View style={styles.leftMetaRow}>
-              <View
-                style={[
-                  isFeed ? styles.bareMetaItem : styles.credibilityPill,
-                  !isFeed && {
-                    backgroundColor: surfaceTint,
-                    borderColor: pillBorder,
-                  },
-                ]}
-              >
-                <ShieldCheck
-                  size={13.5}
-                  color={
-                    isFeed
-                      ? getFeedAccentColor(theme.isDark)
-                      : theme.accentWarm
-                  }
-                />
-                <Text
-                  style={[
-                    styles.credibilityText,
-                    { color: isFeed ? theme.textSecondary : theme.textPrimary },
+              {isPeerRoom && onShareQuestionId ? (
+                <Pressable
+                  onPress={() => onShareQuestionId(card.id)}
+                  hitSlop={10}
+                  style={({ pressed }) => [
+                    styles.inlineShareIdRow,
+                    pressed && { opacity: 0.55 },
                   ]}
-                  numberOfLines={1}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Share ${card.id} in room chat`}
                 >
-                  {question.pyqTag}
-                </Text>
-              </View>
+                  <Hash
+                    size={11.5}
+                    color={theme.accentCrimson}
+                    strokeWidth={2.4}
+                  />
+                  <Text
+                    style={[
+                      styles.inlineShareIdText,
+                      { color: theme.textMuted },
+                    ]}
+                  >
+                    {card.id}
+                  </Text>
+                </Pressable>
+              ) : null}
+            </View>
 
-              {isFeed ? (
-                <Text style={[styles.metaSepDot, { color: theme.textMuted }]}>
-                  ·
-                </Text>
+            <View
+              style={styles.bottomOptionsZone}
+              onLayout={onBottomZoneLayout}
+            >
+              {isFeed && isAnswered && record ? (
+                <FeedReactionBadge
+                  reaction={{
+                    isCorrect: record.correct,
+                    eloDelta: record.eloDelta,
+                    seconds: record.seconds,
+                  }}
+                  theme={theme}
+                />
               ) : null}
 
-              <View style={styles.topicPillInline}>
-                {!isFeed ? (
-                  <View
-                    style={[
-                      styles.topicDot,
-                      { backgroundColor: theme.accentCrimson },
-                    ]}
-                  />
-                ) : null}
-                <Text
-                  style={[
-                    styles.topicLabel,
-                    {
-                      color: isFeed
-                        ? theme.isDark
-                          ? '#9BB9A7'
-                          : '#2E6B4C'
-                        : theme.accentCrimson,
-                    },
-                  ]}
-                >
-                  {question.topic}
-                </Text>
-              </View>
+              {renderToolbar()}
             </View>
-          </View>
-
-          <View style={styles.questionPromptWrap}>
-            <MathText
-              text={question.prompt[language]}
-              color={theme.textPrimary}
-              fontSize={isFeed ? 23.5 : 25.5}
-              lineHeight={isFeed ? 33 : 36}
-            />
-
-            {isPeerRoom && onShareQuestionId ? (
-              <Pressable
-                onPress={() => onShareQuestionId(question.id)}
-                hitSlop={10}
-                style={({ pressed }) => [
-                  styles.inlineShareIdRow,
-                  pressed && { opacity: 0.55 },
-                ]}
-                accessibilityRole="button"
-                accessibilityLabel={`Share ${question.id} in room chat`}
-              >
-                <Hash
-                  size={11.5}
-                  color={getFeedAccentColor(theme.isDark)}
-                  strokeWidth={2.4}
-                />
-                <Text
-                  style={[
-                    styles.inlineShareIdText,
-                    { color: theme.textMuted },
-                  ]}
-                >
-                  {question.id}
-                </Text>
-              </Pressable>
-            ) : null}
-          </View>
-        </View>
-
-        {/* Bottom-Aligned Utility Bar + Clean 2x2 Option Grid */}
-        <View
-          style={styles.bottomOptionsZone}
-          onLayout={onBottomZoneLayout}
-        >
-          <View style={[styles.utilityBar, isFeed && styles.bareUtilityBar]}>
+          </>
+        ) : (
+          <>
+            {/* Left-Aligned Question Stage (static mascot ONLY in Arena mode) */}
             <View
               style={[
-                styles.utilityLeftGroup,
-                isFeed && styles.bareUtilityLeftGroup,
+                styles.questionStage,
+                isFeed && styles.feedQuestionStage,
+                { paddingBottom: stageBottomShift },
               ]}
             >
-              <Animated.View
-                style={{
-                  transform: [{ scale: justLanded ? statsBtnBounce : 1 }],
-                }}
-              >
-                <ScaleButton
-                  disabled={!isAnswered}
-                  style={[
-                    isFeed ? styles.bareActionBtn : styles.utilityPill,
-                    !isFeed && {
-                      backgroundColor: isAnswered
-                        ? record?.correct
-                          ? theme.isDark
-                            ? 'rgba(46, 125, 79, 0.2)'
-                            : 'rgba(46, 125, 79, 0.12)'
-                          : theme.isDark
-                            ? 'rgba(168, 88, 79, 0.2)'
-                            : 'rgba(148, 76, 68, 0.12)'
-                        : surfaceTint,
-                      borderColor: isAnswered ? statsAccent : theme.border,
-                    },
-                    { opacity: isAnswered ? 1 : 0.38 },
-                  ]}
-                  onPress={onOpenStats}
-                  accessibilityLabel={
-                    isAnswered
-                      ? 'View analytics for this question'
-                      : 'Stats available after selecting an answer'
-                  }
-                >
-                  <ChevronLeft size={15} color={statsAccent} />
-                  <BarChart2 size={14.5} color={statsAccent} />
-                  <Text style={[styles.utilityLabel, { color: statsAccent }]}>
-                    Stats
-                  </Text>
-                </ScaleButton>
-              </Animated.View>
+              <View style={styles.questionHeaderStack}>
+                {!isFeed ? (
+                  <CharacterMascot size={mascotSize} align="left" />
+                ) : null}
 
-              <ScaleButton
-                style={[
-                  isFeed ? styles.bareIconAction : styles.iconUtilityBtn,
-                  !isFeed && {
-                    backgroundColor: isSaved
-                      ? theme.activePillBg
-                      : surfaceTint,
-                    borderColor: isSaved ? theme.activePillBg : theme.border,
-                  },
-                ]}
-                onPress={() => onToggleSave(question.id)}
-                accessibilityLabel={isSaved ? 'Saved question' : 'Save question'}
-              >
-                <Bookmark
-                  size={isFeed ? 16.5 : 15}
-                  color={
-                    isSaved
-                      ? isFeed
-                        ? getFeedAccentColor(theme.isDark)
-                        : theme.activePillText
-                      : theme.textSecondary
-                  }
-                  fill={
-                    isSaved
-                      ? isFeed
-                        ? getFeedAccentColor(theme.isDark)
-                        : theme.activePillText
-                      : 'none'
-                  }
-                />
-              </ScaleButton>
+                <View style={styles.leftMetaRow}>
+                  <View
+                    style={[
+                      isFeed ? styles.bareMetaItem : styles.credibilityPill,
+                      !isFeed && {
+                        backgroundColor: surfaceTint,
+                        borderColor: pillBorder,
+                      },
+                    ]}
+                  >
+                    <ShieldCheck
+                      size={13.5}
+                      color={theme.accentWarm}
+                    />
+                    <Text
+                      style={[
+                        styles.credibilityText,
+                        { color: isFeed ? theme.textSecondary : theme.textPrimary },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {card.pyqTag}
+                    </Text>
+                  </View>
 
-              <ScaleButton
-                style={[
-                  isFeed ? styles.bareIconAction : styles.iconUtilityBtn,
-                  !isFeed && {
-                    backgroundColor: isFlagged
-                      ? theme.isDark
-                        ? 'rgba(168, 88, 79, 0.18)'
-                        : 'rgba(148, 76, 68, 0.11)'
-                      : surfaceTint,
-                    borderColor: isFlagged ? theme.accentCrimson : theme.border,
-                  },
-                ]}
-                onPress={() => onReport(question)}
-                accessibilityLabel={isFlagged ? 'Flagged question' : 'Report question'}
-              >
-                <Flag
-                  size={isFeed ? 16 : 15}
-                  color={isFlagged ? theme.accentCrimson : theme.textSecondary}
-                  fill={isFlagged ? theme.accentCrimson : 'none'}
+                  {isFeed ? (
+                    <Text style={[styles.metaSepDot, { color: theme.textMuted }]}>
+                      ·
+                    </Text>
+                  ) : null}
+
+                  <View style={styles.topicPillInline}>
+                    {!isFeed ? (
+                      <View
+                        style={[
+                          styles.topicDot,
+                          { backgroundColor: theme.accentCrimson },
+                        ]}
+                      />
+                    ) : null}
+                    <Text
+                      style={[
+                        styles.topicLabel,
+                        { color: theme.accentCrimson },
+                      ]}
+                    >
+                      {card.topic}
+                    </Text>
+                  </View>
+                </View>
+              </View>
+
+              <View style={styles.questionPromptWrap}>
+                <MathText
+                  text={card.prompt[language]}
+                  color={theme.textPrimary}
+                  fontSize={isFeed ? 24 : 25.5}
+                  lineHeight={isFeed ? 34 : 36}
                 />
-              </ScaleButton>
+
+                {isPeerRoom && onShareQuestionId ? (
+                  <Pressable
+                    onPress={() => onShareQuestionId(card.id)}
+                    hitSlop={10}
+                    style={({ pressed }) => [
+                      styles.inlineShareIdRow,
+                      pressed && { opacity: 0.55 },
+                    ]}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Share ${card.id} in room chat`}
+                  >
+                    <Hash
+                      size={11.5}
+                      color={theme.accentCrimson}
+                      strokeWidth={2.4}
+                    />
+                    <Text
+                      style={[
+                        styles.inlineShareIdText,
+                        { color: theme.textMuted },
+                      ]}
+                    >
+                      {card.id}
+                    </Text>
+                  </Pressable>
+                ) : null}
+              </View>
             </View>
 
-            <View style={styles.utilityRightGroup}>
-              <ScaleButton
-                disabled={!isAnswered}
-                style={[
-                  isFeed ? styles.bareActionBtn : styles.utilityPill,
-                  !isFeed && {
-                    backgroundColor: surfaceTint,
-                    borderColor: theme.border,
-                  },
-                  { opacity: isAnswered ? 1 : 0.38 },
-                ]}
-                onPress={onOpenSolution}
-                accessibilityLabel={
-                  isAnswered
-                    ? 'Open step by step solution'
-                    : 'Solution available after selecting an answer'
-                }
-              >
-                <BookOpen
-                  size={14.5}
-                  color={
-                    isAnswered
-                      ? isFeed
-                        ? getFeedAccentColor(theme.isDark)
-                        : theme.accentCrimson
-                      : theme.textMuted
-                  }
+            {/* Bottom-Aligned Reaction Badge (FEED only) + Utility Bar + 2x2 Option Grid */}
+            <View
+              style={styles.bottomOptionsZone}
+              onLayout={onBottomZoneLayout}
+            >
+              {isFeed && isAnswered && record ? (
+                <FeedReactionBadge
+                  reaction={{
+                    isCorrect: record.correct,
+                    eloDelta: record.eloDelta,
+                    seconds: record.seconds,
+                  }}
+                  theme={theme}
                 />
-                <Text
-                  style={[
-                    styles.utilityLabel,
-                    {
-                      color: isAnswered ? theme.textPrimary : theme.textMuted,
-                    },
-                  ]}
-                >
-                  Solution
-                </Text>
-                <ChevronRight
-                  size={15}
-                  color={isAnswered ? theme.textSecondary : theme.textMuted}
-                />
-              </ScaleButton>
-            </View>
-          </View>
+              ) : null}
 
-          {/* Instant 2x2 Option Grid */}
-          <View style={[styles.gridWrap, { gap: gridGap }]}>
-            {question.options.map((opt, idx) => (
-              <OptionTile
-                key={`${instanceKey}-opt-${idx}`}
-                letter={OPTION_LETTERS[idx]}
-                value={opt}
-                width={tileWidth}
-                height={tileHeight}
-                theme={theme}
-                isAnswered={isAnswered}
-                isChosen={chosenIndex === idx}
-                isCorrect={idx === question.correctIndex}
-                practiceMode={isFeed}
-                onPress={() => onPickOption(item, idx)}
-              />
-            ))}
-          </View>
-        </View>
+              {renderToolbar()}
+
+              {/* Instant 2x2 Option Grid */}
+              <View style={[styles.gridWrap, { gap: gridGap }]}>
+                {card.options.map((opt, idx) => (
+                  <OptionTile
+                    key={`${instanceKey}-opt-${idx}`}
+                    letter={OPTION_LETTERS[idx]}
+                    value={opt}
+                    width={tileWidth}
+                    height={tileHeight}
+                    theme={theme}
+                    isAnswered={isAnswered}
+                    isChosen={chosenIndex === idx}
+                    isCorrect={idx === card.correctIndex}
+                    practiceMode={isFeed}
+                    onPress={() => onPickOption(item, idx)}
+                  />
+                ))}
+              </View>
+            </View>
+          </>
+        )}
       </Animated.View>
 
-      {/* Spotlight Dim Scrim + Centered Knight Medallion */}
+      {/* Spotlight Dim Scrim + Centered Knight Medallion (Arena only) */}
       {isBadgeHere && celebration ? (
         <>
           <Animated.View
@@ -584,7 +832,7 @@ export function PracticeScreen({
   const [viewportHeight, setViewportHeight] = useState(() =>
     Math.max(
       420,
-      screenHeight - Math.max(insets.top, 10) - (isFeed ? 128 : 52)
+      screenHeight - Math.max(insets.top, 10) - (isFeed ? 168 : 52)
     )
   );
   const [bottomZoneY, setBottomZoneY] = useState(() =>
@@ -592,6 +840,7 @@ export function PracticeScreen({
   );
   const [langPopoverOpen, setLangPopoverOpen] = useState(false);
   const [activeReelIndex, setActiveReelIndex] = useState(0);
+  const [rotationMode, setRotationMode] = useState<FeedRotationMode>('mix');
 
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [recordsByKey, setRecordsByKey] = useState<
@@ -659,8 +908,16 @@ export function PracticeScreen({
     return ids;
   }, [chapters]);
 
-  const filteredPool = useMemo(
-    () => PRACTICE_QUESTIONS.filter((q) => enabledChapterIds.has(q.chapterId)),
+  const filteredMcqPool = useMemo(
+    () => ALL_PYQ_CARDS.filter((q) => enabledChapterIds.has(q.chapterId)),
+    [enabledChapterIds]
+  );
+
+  const filteredGamePool = useMemo(
+    () =>
+      MOCK_GAME_CARDS.filter(
+        (g) => !g.chapterId || enabledChapterIds.has(g.chapterId)
+      ),
     [enabledChapterIds]
   );
 
@@ -668,19 +925,48 @@ export function PracticeScreen({
 
   const feedItems = useMemo(() => {
     const list: ReelQuestionInstance[] = [...pinnedFromChat];
-    if (filteredPool.length > 0) {
+    if (!isFeed) {
+      if (filteredMcqPool.length > 0) {
+        for (let b = 0; b < batchCount; b += 1) {
+          list.push(...buildBatchFromCards(filteredMcqPool, 'pyq', b));
+        }
+      }
+      return list;
+    }
+
+    const combinedPool: FeedCard[] = [...filteredMcqPool, ...filteredGamePool];
+    const hasUsable =
+      rotationMode === 'pyq'
+        ? filteredMcqPool.length > 0
+        : rotationMode === 'drills'
+          ? filteredGamePool.length > 0
+          : combinedPool.length > 0;
+
+    if (hasUsable) {
       for (let b = 0; b < batchCount; b += 1) {
-        list.push(...buildBatch(filteredPool, b));
+        list.push(...buildBatchFromCards(combinedPool, rotationMode, b));
       }
     }
     return list;
-  }, [batchCount, filteredPool, pinnedFromChat]);
+  }, [
+    batchCount,
+    filteredGamePool,
+    filteredMcqPool,
+    isFeed,
+    pinnedFromChat,
+    rotationMode,
+  ]);
 
   const activeItem =
     feedItems[Math.min(activeReelIndex, Math.max(0, feedItems.length - 1))];
   const isCurrentAnswered = activeItem
-    ? answers[activeItem.instanceKey] !== undefined
+    ? isGameCard(activeItem.card)
+      ? recordsByKey[activeItem.instanceKey] !== undefined
+      : answers[activeItem.instanceKey] !== undefined
     : false;
+  const activeRecord = activeItem
+    ? recordsByKey[activeItem.instanceKey]
+    : undefined;
   const showSidePanels = Boolean(
     activeItem &&
     isCurrentAnswered &&
@@ -756,38 +1042,40 @@ export function PracticeScreen({
     }
   }, [celebration?.key, focusScrimAnim, statsBtnBounce]);
 
-  const handlePickOption = useCallback(
-    (item: ReelQuestionInstance, optionIdx: number) => {
-      if (answers[item.instanceKey] !== undefined) return;
-      const isRight = optionIdx === item.question.correctIndex;
+  const recordCompletion = useCallback(
+    (
+      item: ReelQuestionInstance,
+      isRight: boolean,
+      elapsedSec: number,
+      chosenIdx: number,
+      triggerHaptic: boolean
+    ) => {
       const eloDelta = isRight ? 5 : -2;
-      const elapsedSec = Math.max(
-        0.5,
-        Math.round((Date.now() - questionStartMsRef.current) / 100) / 10
-      );
       const percentileBeaten = computeSpeedPercentile(
         elapsedSec,
-        item.question.avgSeconds
+        item.statsQuestion.avgSeconds
       );
 
       const record: SolvedRecord = {
         instanceKey: item.instanceKey,
-        question: item.question,
-        chosenIndex: optionIdx,
+        question: item.statsQuestion,
+        chosenIndex: chosenIdx,
         correct: isRight,
         eloDelta,
         seconds: elapsedSec,
         percentileBeaten,
       };
 
-      setAnswers((prev) => ({ ...prev, [item.instanceKey]: optionIdx }));
       setRecordsByKey((prev) => ({ ...prev, [item.instanceKey]: record }));
       setSolvedHistory((prev) => [record, ...prev]);
+      onDeltaElo(eloDelta);
+      bounceTopElo();
 
       if (isFeed) {
-        if (isRight) hapticSuccess();
-        else hapticWarning();
-        bounceTopElo();
+        if (triggerHaptic) {
+          if (isRight) hapticSuccess();
+          else hapticWarning();
+        }
         setLandedKey(item.instanceKey);
         Animated.sequence([
           Animated.spring(statsBtnBounce, {
@@ -804,9 +1092,6 @@ export function PracticeScreen({
           }),
         ]).start();
       } else {
-        onDeltaElo(eloDelta);
-        bounceTopElo();
-
         focusScrimAnim.setValue(0);
         Animated.timing(focusScrimAnim, {
           toValue: 1,
@@ -821,7 +1106,7 @@ export function PracticeScreen({
           eloDelta,
           seconds: elapsedSec,
           percentileBeaten,
-          avgSeconds: item.question.avgSeconds,
+          avgSeconds: item.statsQuestion.avgSeconds,
         });
       }
 
@@ -830,7 +1115,42 @@ export function PracticeScreen({
         setDeferPanelsKey((prev) => (prev === item.instanceKey ? null : prev));
       });
     },
-    [answers, bounceTopElo, focusScrimAnim, isFeed, onDeltaElo, statsBtnBounce]
+    [bounceTopElo, focusScrimAnim, isFeed, onDeltaElo, statsBtnBounce]
+  );
+
+  const handlePickOption = useCallback(
+    (item: ReelQuestionInstance, optionIdx: number) => {
+      if (isGameCard(item.card) || answers[item.instanceKey] !== undefined) {
+        return;
+      }
+      const isRight = optionIdx === item.card.correctIndex;
+      const elapsedSec = Math.max(
+        0.5,
+        Math.round((Date.now() - questionStartMsRef.current) / 100) / 10
+      );
+
+      setAnswers((prev) => ({ ...prev, [item.instanceKey]: optionIdx }));
+      recordCompletion(item, isRight, elapsedSec, optionIdx, true);
+    },
+    [answers, recordCompletion]
+  );
+
+  const handleCompleteCard = useCallback(
+    (item: ReelQuestionInstance, result: FeedCardCompletion) => {
+      if (recordsByKey[item.instanceKey] !== undefined) return;
+      const elapsedSec = Math.max(
+        0.5,
+        Math.round(result.elapsedMs / 100) / 10
+      );
+      recordCompletion(
+        item,
+        result.isCorrect,
+        elapsedSec,
+        result.isCorrect ? 0 : 1,
+        false
+      );
+    },
+    [recordCompletion, recordsByKey]
   );
 
   const handleToggleSave = useCallback((questionId: string) => {
@@ -951,11 +1271,33 @@ export function PracticeScreen({
     [feedItems.length, focusScrimAnim, snapToPage, viewportHeight]
   );
 
+  const handleChangeRotationMode = useCallback(
+    (nextMode: FeedRotationMode) => {
+      if (nextMode === rotationMode) return;
+      if (activePageRef.current !== 1) {
+        snapToPage(1, false);
+      }
+      setRotationMode(nextMode);
+      setBatchCount(2);
+      setPinnedFromChat([]);
+      activeReelIndexRef.current = 0;
+      questionStartMsRef.current = Date.now();
+      setActiveReelIndex(0);
+      requestAnimationFrame(() => {
+        flatListRef.current?.scrollToOffset({ offset: 0, animated: false });
+      });
+    },
+    [rotationMode, snapToPage]
+  );
+
   const handleEndReached = useCallback(() => {
-    if (filteredPool.length > 0) {
+    if (
+      filteredMcqPool.length > 0 ||
+      (isFeed && filteredGamePool.length > 0)
+    ) {
       setBatchCount((c) => c + 1);
     }
-  }, [filteredPool.length]);
+  }, [filteredGamePool.length, filteredMcqPool.length, isFeed]);
 
   const handleOpenRoomChat = useCallback(() => {
     setLangPopoverOpen(false);
@@ -984,15 +1326,19 @@ export function PracticeScreen({
 
   const handleOpenQuestionById = useCallback(
     (questionId: string) => {
-      const target = PRACTICE_QUESTIONS.find((q) => q.id === questionId);
-      if (!target) return;
+      const pyqTarget = ALL_PYQ_CARDS.find((q) => q.id === questionId);
+      const gameTarget = !pyqTarget
+        ? MOCK_GAME_CARDS.find((g) => g.id === questionId)
+        : undefined;
+      const targetCard: FeedCard | undefined = pyqTarget ?? gameTarget;
+      if (!targetCard) return;
 
       if (activePageRef.current !== 1) {
         snapToPage(1, false);
       }
 
       const existingIdx = feedItems.findIndex(
-        (it) => it.question.id === questionId
+        (it) => it.card.id === questionId
       );
       if (existingIdx >= 0) {
         activeReelIndexRef.current = existingIdx;
@@ -1007,12 +1353,13 @@ export function PracticeScreen({
       }
 
       const pinned: ReelQuestionInstance = {
-        instanceKey: `${target.id}-chat-${Date.now()}`,
-        question: target,
+        instanceKey: `${targetCard.id}-chat-${Date.now()}`,
+        card: targetCard,
+        statsQuestion: feedCardToStatsQuestion(targetCard),
       };
       setPinnedFromChat((prev) => [
         pinned,
-        ...prev.filter((p) => p.question.id !== target.id),
+        ...prev.filter((p) => p.card.id !== targetCard.id),
       ]);
       activeReelIndexRef.current = 0;
       questionStartMsRef.current = Date.now();
@@ -1101,8 +1448,8 @@ export function PracticeScreen({
         gridGap={gridGap}
         chosenIndex={answers[item.instanceKey]}
         record={recordsByKey[item.instanceKey]}
-        isSaved={Boolean(savedIds[item.question.id])}
-        isFlagged={Boolean(flaggedIds[item.question.id])}
+        isSaved={Boolean(savedIds[item.card.id])}
+        isFlagged={Boolean(flaggedIds[item.card.id])}
         celebration={celebration}
         justLanded={landedKey === item.instanceKey}
         statsBtnBounce={statsBtnBounce}
@@ -1113,6 +1460,7 @@ export function PracticeScreen({
         statsTargetOffset={statsTargetOffset}
         onBottomZoneLayout={handleBottomZoneLayout}
         onPickOption={handlePickOption}
+        onCompleteCard={handleCompleteCard}
         onToggleSave={handleToggleSave}
         onReport={setReportTarget}
         onOpenStats={handleOpenStats}
@@ -1133,6 +1481,7 @@ export function PracticeScreen({
       handleBadgeLanded,
       handleBottomZoneLayout,
       handleCollapseStart,
+      handleCompleteCard,
       handleOpenSolution,
       handleOpenStats,
       handlePickOption,
@@ -1191,7 +1540,7 @@ export function PracticeScreen({
         >
           {showSidePanels && activeItem ? (
             <QuestionStatsPanel
-              question={activeItem.question}
+              question={activeItem.statsQuestion}
               record={recordsByKey[activeItem.instanceKey]}
               liveElo={liveElo}
               solvedHistory={solvedHistory}
@@ -1403,6 +1752,19 @@ export function PracticeScreen({
                   </Text>
                 </ScaleButton>
 
+                {isFeed ? (
+                  <FeedLiveTimer
+                    activeKey={activeItem?.instanceKey ?? null}
+                    paused={isCurrentAnswered}
+                    frozenSeconds={activeRecord?.seconds}
+                    color={
+                      isCurrentAnswered
+                        ? theme.textMuted
+                        : theme.textSecondary
+                    }
+                  />
+                ) : null}
+
                 <ScaleButton
                   style={[
                     isFeed ? styles.bareThemeBtn : styles.iconCircle,
@@ -1578,6 +1940,16 @@ export function PracticeScreen({
                 </View>
               )
             ) : null}
+
+            {/* Slim 3-Way Rotation Toggle: Mix | PYQ Only | Drills */}
+            {isFeed ? (
+              <FeedModeToggle
+                mode={rotationMode}
+                theme={theme}
+                containerWidth={screenWidth - 40}
+                onSelectMode={handleChangeRotationMode}
+              />
+            ) : null}
           </View>
 
           {/* Direct-Touch Unlimited Vertical Reels Feed */}
@@ -1585,20 +1957,27 @@ export function PracticeScreen({
             {feedItems.length === 0 ? (
               <View style={styles.emptyFilter}>
                 <Text style={[styles.emptyTitle, { color: theme.textPrimary }]}>
-                  No topics selected
+                  {rotationMode === 'drills' && filteredGamePool.length === 0
+                    ? 'No drills in selected topics'
+                    : 'No topics selected'}
                 </Text>
                 <Text
                   style={[styles.emptySubtitle, { color: theme.textSecondary }]}
                 >
-                  Enable at least one Maths chapter to resume unlimited PYQ
-                  drills.
+                  {rotationMode === 'drills' && filteredGamePool.length === 0
+                    ? 'Enable Percentage, Trigonometry, CI & SI, Discount, Speed, or Number System — or switch back to Mix.'
+                    : 'Enable at least one Maths chapter to resume unlimited PYQ drills.'}
                 </Text>
                 <ScaleButton
                   style={[
                     styles.emptyButton,
                     { backgroundColor: theme.activePillBg },
                   ]}
-                  onPress={onOpenTopics}
+                  onPress={
+                    rotationMode === 'drills' && filteredMcqPool.length > 0
+                      ? () => handleChangeRotationMode('mix')
+                      : onOpenTopics
+                  }
                 >
                   <Text
                     style={[
@@ -1606,7 +1985,9 @@ export function PracticeScreen({
                       { color: theme.activePillText },
                     ]}
                   >
-                    Choose Topics
+                    {rotationMode === 'drills' && filteredMcqPool.length > 0
+                      ? 'Switch to Mix'
+                      : 'Choose Topics'}
                   </Text>
                 </ScaleButton>
               </View>
@@ -1635,22 +2016,33 @@ export function PracticeScreen({
           </View>
         </View>
 
-        {/* Page 2: Two-Mode Solution */}
+        {/* Page 2: Two-Mode Solution (Shortcut | Visual for drills, Topper | Normal for MCQs) */}
         <View
           collapsable={false}
           renderToHardwareTextureAndroid
           style={[styles.pagerPage, { width: screenWidth }]}
         >
           {showSidePanels && activeItem ? (
-            <SolutionSheet
-              question={activeItem.question}
-              language={language}
-              theme={theme}
-              saved={Boolean(savedIds[activeItem.question.id])}
-              width={screenWidth}
-              onToggleSave={handleToggleSave}
-              onClose={closePanel}
-            />
+            isGameCard(activeItem.card) ? (
+              <GameSolutionSheet
+                card={activeItem.card}
+                theme={theme}
+                saved={Boolean(savedIds[activeItem.card.id])}
+                width={screenWidth}
+                onToggleSave={handleToggleSave}
+                onClose={closePanel}
+              />
+            ) : (
+              <SolutionSheet
+                question={activeItem.card}
+                language={language}
+                theme={theme}
+                saved={Boolean(savedIds[activeItem.card.id])}
+                width={screenWidth}
+                onToggleSave={handleToggleSave}
+                onClose={closePanel}
+              />
+            )
           ) : null}
         </View>
       </ScrollView>
@@ -1674,7 +2066,7 @@ export function PracticeScreen({
         <PeerChatSheet
           visible={chatOpen}
           theme={theme}
-          activeQuestionId={activeItem?.question.id ?? null}
+          activeQuestionId={activeItem?.card.id ?? null}
           pendingPasteId={pendingPasteId}
           onConsumePendingPaste={handleConsumePendingPaste}
           roomNumber={roomNumber}
@@ -1745,7 +2137,8 @@ const styles = StyleSheet.create({
   topLeftBare: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 5,
+    flexShrink: 1,
   },
   bareBackBtn: {
     height: 36,
@@ -1756,20 +2149,20 @@ const styles = StyleSheet.create({
   bareExitBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 3,
     height: 36,
   },
   bareExitText: {
     fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontSize: 13.5,
+    fontSize: 13,
   },
   topRoomSep: {
     fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 13,
+    fontSize: 12.5,
   },
   topRoomIdText: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 15,
+    fontSize: 14,
     letterSpacing: -0.25,
     fontVariant: ['tabular-nums'],
   },
@@ -1819,7 +2212,51 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
   },
   topRightBare: {
-    gap: 12,
+    gap: 8,
+  },
+  liveTimerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    height: 36,
+  },
+  liveTimerText: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 11.5,
+    fontVariant: ['tabular-nums'],
+    minWidth: 27,
+  },
+  rotationTrack: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: 34,
+    padding: 3,
+    borderRadius: 12,
+    borderWidth: 1,
+    position: 'relative',
+  },
+  rotationThumb: {
+    position: 'absolute',
+    left: 3,
+    top: 3,
+    bottom: 3,
+    borderRadius: 9,
+  },
+  rotationSeg: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    height: '100%',
+    zIndex: 1,
+  },
+  rotationLabel: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 12,
+    letterSpacing: 0.2,
+  },
+  gameCardStage: {
+    flex: 1,
+    justifyContent: 'center',
+    paddingVertical: 8,
   },
   bareHeaderAction: {
     flexDirection: 'row',

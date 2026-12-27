@@ -28,3 +28,10 @@ export function hapticWarning(): void {
     () => {}
   );
 }
+
+/** Crisp error feedback for incorrect game card moves or answers. */
+export function hapticError(): void {
+  Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(
+    () => {}
+  );
+}

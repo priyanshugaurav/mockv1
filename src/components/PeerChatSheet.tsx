@@ -19,8 +19,10 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowUpRight, Check, Hash, Send, X } from 'lucide-react-native';
+import { MOCK_GAME_CARDS } from '../data/mockGameCards';
 import { PRACTICE_QUESTIONS, PracticeQuestion } from '../data/practiceQuestions';
 import { ThemePalette } from '../theme/colors';
+import { gameCardToStatsQuestion } from '../utils/feedCardAdapter';
 import { hapticLight } from '../utils/haptics';
 
 const RUG_TEXTURE = require('../../assets/rug-texture.png');
@@ -90,7 +92,7 @@ export interface PeerChatMessage {
   timestamp: string;
 }
 
-const QUESTION_ID_REGEX = /#?(pyq-[a-z]+-\d+)/gi;
+const QUESTION_ID_REGEX = /#?((?:pyq|game)-[a-z]+-\d+)/gi;
 
 const INITIAL_ROOM_MESSAGES: PeerChatMessage[] = [
   {
@@ -139,9 +141,10 @@ const INITIAL_ROOM_MESSAGES: PeerChatMessage[] = [
   },
 ];
 
-const QUESTIONS_BY_ID: Record<string, PracticeQuestion> = Object.fromEntries(
-  PRACTICE_QUESTIONS.map((q) => [q.id, q])
-);
+const QUESTIONS_BY_ID: Record<string, PracticeQuestion> = Object.fromEntries([
+  ...PRACTICE_QUESTIONS.map((q) => [q.id, q]),
+  ...MOCK_GAME_CARDS.map((g) => [g.id, gameCardToStatsQuestion(g)]),
+]);
 
 function extractValidQuestionIds(text: string): string[] {
   const seen = new Set<string>();
