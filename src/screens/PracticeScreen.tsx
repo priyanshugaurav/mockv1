@@ -227,42 +227,7 @@ const ReelSlide = React.memo(function ReelSlide({
           ]}
         >
           <View style={styles.questionHeaderStack}>
-            <View style={styles.mascotShareRow}>
-              <CharacterMascot size={mascotSize} align="left" />
-
-              {isPeerRoom && onShareQuestionId ? (
-                <Pressable
-                  onPress={() => onShareQuestionId(question.id)}
-                  hitSlop={10}
-                  style={({ pressed }) => [
-                    isFeed ? styles.bareShareLink : styles.shareIdPill,
-                    !isFeed && {
-                      backgroundColor: theme.isDark
-                        ? 'rgba(255, 255, 255, 0.045)'
-                        : 'rgba(30, 27, 24, 0.045)',
-                      borderColor: getFeedBorderColor(theme.isDark),
-                    },
-                    pressed && { opacity: 0.6 },
-                  ]}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Share ${question.id} in room chat`}
-                >
-                  <Hash
-                    size={11}
-                    color={getFeedAccentColor(theme.isDark)}
-                    strokeWidth={2.3}
-                  />
-                  <Text
-                    style={[
-                      styles.shareIdText,
-                      { color: theme.textSecondary },
-                    ]}
-                  >
-                    {question.id}
-                  </Text>
-                </Pressable>
-              ) : null}
-            </View>
+            <CharacterMascot size={mascotSize} align="left" />
 
             <View style={styles.leftMetaRow}>
               <View
@@ -333,6 +298,33 @@ const ReelSlide = React.memo(function ReelSlide({
               fontSize={isFeed ? 23.5 : 25.5}
               lineHeight={isFeed ? 33 : 36}
             />
+
+            {isPeerRoom && onShareQuestionId ? (
+              <Pressable
+                onPress={() => onShareQuestionId(question.id)}
+                hitSlop={10}
+                style={({ pressed }) => [
+                  styles.inlineShareIdRow,
+                  pressed && { opacity: 0.55 },
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel={`Share ${question.id} in room chat`}
+              >
+                <Hash
+                  size={11.5}
+                  color={getFeedAccentColor(theme.isDark)}
+                  strokeWidth={2.4}
+                />
+                <Text
+                  style={[
+                    styles.inlineShareIdText,
+                    { color: theme.textMuted },
+                  ]}
+                >
+                  {question.id}
+                </Text>
+              </Pressable>
+            ) : null}
           </View>
         </View>
 
@@ -1940,24 +1932,18 @@ const styles = StyleSheet.create({
     height: 5.5,
     borderRadius: 3,
   },
-  mascotShareRow: {
-    width: '100%',
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    justifyContent: 'space-between',
-  },
-  shareIdPill: {
+  inlineShareIdRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    alignSelf: 'flex-start',
     gap: 1.5,
-    paddingHorizontal: 9,
-    paddingVertical: 5,
-    borderRadius: 999,
-    borderWidth: 1,
+    marginTop: 10,
+    paddingVertical: 2,
   },
-  shareIdText: {
+  inlineShareIdText: {
     fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontSize: 11.5,
+    fontSize: 12,
+    letterSpacing: 0.2,
     fontVariant: ['tabular-nums'],
   },
   jumpToast: {

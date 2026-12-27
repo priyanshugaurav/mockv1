@@ -305,24 +305,32 @@ export function FeedTransitionScreen({
               <View style={[styles.liveDot, { backgroundColor: accent }]} />
             )}
             <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.82}
               style={[
                 styles.kickerText,
                 { color: isDark ? '#B7CEC0' : '#2E6B4C' },
               ]}
             >
               {matched
-                ? `ROOM #${GROUP_ROOM_NUMBER} LOCKED`
+                ? `ROOM #${GROUP_ROOM_NUMBER} READY`
                 : `${LIVE_ROOMS_COUNT} LIVE ROOMS · ${ACTIVE_STUDYING_COUNT.toLocaleString('en-US')}+ STUDYING`}
             </Text>
           </View>
         ) : null}
 
-        {/* Headline */}
-        <Text style={[styles.title, { color: theme.textPrimary }]}>
+        {/* Headline (fixed single line so text never jumps vertically) */}
+        <Text
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.82}
+          style={[styles.title, { color: theme.textPrimary }]}
+        >
           {isGroup
             ? matched
               ? `Joined Room #${GROUP_ROOM_NUMBER}`
-              : `Matching Room #${currentRoomNum}...`
+              : `Finding Room #${currentRoomNum}`
             : 'Solo Practice'}
         </Text>
 
@@ -337,72 +345,54 @@ export function FeedTransitionScreen({
           ]}
         />
 
-        {/* Subtitle / Matched Peer Avatars */}
+        {/* Subtitle / Matched Peer Avatars (always reserves height so zero layout shift) */}
         {isGroup ? (
           <View style={styles.groupMatchBox}>
-            <Text style={[styles.subtitle, { color: subtleInk }]}>
+            <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.85}
+              style={[styles.subtitle, { color: subtleInk }]}
+            >
               {matched
-                ? `Joining with ${GROUP_OTHER_PEERS} others solving now`
-                : 'Picking an active SSC CGL room near your level'}
+                ? `You + ${GROUP_OTHER_PEERS} others solving now`
+                : `Matching across ${LIVE_ROOMS_COUNT} active rooms`}
             </Text>
 
-            {matched ? (
-              <Animated.View
-                style={[
-                  styles.peersShowcase,
-                  {
-                    opacity: matchPop,
-                    transform: [
-                      {
-                        translateY: matchPop.interpolate({
-                          inputRange: [0, 1],
-                          outputRange: [8, 0],
-                        }),
-                      },
-                    ],
-                  },
-                ]}
-              >
-                <View style={styles.avatarsRow}>
-                  {visiblePeers.map((peer, idx) => (
-                    <Animated.View
-                      key={peer.id}
-                      style={[
-                        styles.peerAvatar,
-                        {
-                          backgroundColor: isDark
-                            ? peer.colorDark
-                            : peer.colorLight,
-                          borderColor: edge,
-                          marginLeft: idx === 0 ? 0 : -10,
-                          zIndex: 10 - idx,
-                          opacity: avatarAnims[idx],
-                          transform: [
-                            {
-                              scale: avatarAnims[idx].interpolate({
-                                inputRange: [0, 1],
-                                outputRange: [0.45, 1],
-                              }),
-                            },
-                          ],
-                        },
-                      ]}
-                    >
-                      <Text style={styles.peerInitial}>{peer.initial}</Text>
-                    </Animated.View>
-                  ))}
-
+            <Animated.View
+              pointerEvents="none"
+              style={[
+                styles.peersShowcase,
+                {
+                  opacity: matchPop,
+                  transform: [
+                    {
+                      translateY: matchPop.interpolate({
+                        inputRange: [0, 1],
+                        outputRange: [8, 0],
+                      }),
+                    },
+                  ],
+                },
+              ]}
+            >
+              <View style={styles.avatarsRow}>
+                {visiblePeers.map((peer, idx) => (
                   <Animated.View
+                    key={peer.id}
                     style={[
-                      styles.moreChip,
+                      styles.peerAvatar,
                       {
-                        backgroundColor: accent,
+                        backgroundColor: isDark
+                          ? peer.colorDark
+                          : peer.colorLight,
                         borderColor: edge,
-                        marginLeft: -10,
-                        opacity: avatarAnims[4],
+                        marginLeft: idx === 0 ? 0 : -10,
+                        zIndex: 10 - idx,
+                        opacity: avatarAnims[idx],
                         transform: [
                           {
-                            scale: avatarAnims[4].interpolate({
+                            scale: avatarAnims[idx].interpolate({
                               inputRange: [0, 1],
                               outputRange: [0.45, 1],
                             }),
@@ -411,25 +401,53 @@ export function FeedTransitionScreen({
                       },
                     ]}
                   >
-                    <Text
-                      style={[
-                        styles.moreChipText,
-                        { color: isDark ? '#08120C' : '#FFFFFF' },
-                      ]}
-                    >
-                      +8
-                    </Text>
+                    <Text style={styles.peerInitial}>{peer.initial}</Text>
                   </Animated.View>
-                </View>
+                ))}
 
-                <Text style={[styles.namesCaption, { color: subtleInk }]}>
-                  Aarav, Meera, Rohan, Sneha & 8 more
-                </Text>
-              </Animated.View>
-            ) : null}
+                <Animated.View
+                  style={[
+                    styles.moreChip,
+                    {
+                      backgroundColor: accent,
+                      borderColor: edge,
+                      marginLeft: -10,
+                      opacity: avatarAnims[4],
+                      transform: [
+                        {
+                          scale: avatarAnims[4].interpolate({
+                            inputRange: [0, 1],
+                            outputRange: [0.45, 1],
+                          }),
+                        },
+                      ],
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.moreChipText,
+                      { color: isDark ? '#08120C' : '#FFFFFF' },
+                    ]}
+                  >
+                    +8
+                  </Text>
+                </Animated.View>
+              </View>
+
+              <Text
+                numberOfLines={1}
+                style={[styles.namesCaption, { color: subtleInk }]}
+              >
+                Aarav, Meera, Rohan, Sneha & 8 more
+              </Text>
+            </Animated.View>
           </View>
         ) : (
-          <Text style={[styles.subtitle, { color: subtleInk }]}>
+          <Text
+            numberOfLines={1}
+            style={[styles.subtitle, { color: subtleInk }]}
+          >
             {topicCount} topics ready · take your time
           </Text>
         )}
@@ -468,11 +486,12 @@ const styles = StyleSheet.create({
   kickerPill: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
+    height: 32,
     gap: 7,
     borderRadius: 999,
     borderWidth: 1,
     paddingHorizontal: 14,
-    paddingVertical: 7,
   },
   liveDot: {
     width: 7,
@@ -481,15 +500,18 @@ const styles = StyleSheet.create({
   },
   kickerText: {
     fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 12,
-    letterSpacing: 1,
+    fontSize: 11.5,
+    lineHeight: 15,
+    letterSpacing: 0.9,
     fontVariant: ['tabular-nums'],
   },
   title: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 33,
-    letterSpacing: -0.9,
+    fontSize: 31,
+    lineHeight: 38,
+    letterSpacing: -0.8,
     textAlign: 'center',
+    width: '100%',
   },
   rule: {
     width: 132,
@@ -500,18 +522,21 @@ const styles = StyleSheet.create({
   },
   subtitle: {
     fontFamily: 'PlusJakartaSans_500Medium',
-    fontSize: 15.5,
+    fontSize: 15,
     lineHeight: 22,
     textAlign: 'center',
+    width: '100%',
   },
   groupMatchBox: {
+    width: '100%',
     alignItems: 'center',
     gap: 20,
-    minHeight: 118,
   },
   peersShowcase: {
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 11,
+    height: 82,
   },
   avatarsRow: {
     flexDirection: 'row',

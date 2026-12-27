@@ -8,14 +8,12 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ArrowRight, User, Users } from 'lucide-react-native';
+import { ArrowRight, User } from 'lucide-react-native';
 import { CharacterMascot } from './CharacterMascot';
 import {
   FeedBackdrop,
   getFeedAccentColor,
-  getFeedBorderColor,
   getFeedEdgeColor,
-  getFeedSurfaceColor,
 } from './FeedBackdrop';
 import { MoonIcon, SunIcon } from './icons/NavIcons';
 import { PeerAvatarStack } from './PeerChatSheet';
@@ -41,30 +39,32 @@ interface FeedModeChooserProps {
 
 const EASE_OUT = Easing.out(Easing.cubic);
 
-interface TactileChoiceCardProps {
+interface TactileCardProps {
   children: React.ReactNode;
   bg: string;
   ledge: string;
   border: string;
   bevel: string;
+  padding?: 'hero' | 'compact';
   onPress: () => void;
   accessibilityLabel: string;
 }
 
-function TactileChoiceCard({
+function TactileCard({
   children,
   bg,
   ledge,
   border,
   bevel,
+  padding = 'hero',
   onPress,
   accessibilityLabel,
-}: TactileChoiceCardProps) {
+}: TactileCardProps) {
   const [pressAnim] = useState(() => new Animated.Value(0));
 
   const translateY = pressAnim.interpolate({
     inputRange: [0, 1],
-    outputRange: [0, 3.5],
+    outputRange: [0, 3],
   });
 
   return (
@@ -72,7 +72,7 @@ function TactileChoiceCard({
       <Animated.View style={{ transform: [{ translateY }] }}>
         <Pressable
           style={[
-            styles.choiceCard,
+            padding === 'hero' ? styles.heroCard : styles.compactCard,
             {
               backgroundColor: bg,
               borderColor: border,
@@ -110,8 +110,9 @@ function TactileChoiceCard({
 }
 
 /**
- * Calm, dark-home entry hub shown on the FEED tab asking students to choose
- * between Solo Practice or joining one of 100+ live Study Group rooms.
+ * Editorial, pill-free entry hub on the FEED tab contrasting a featured
+ * Study Group room card (142 live rooms, 1,840+ studying) against a calm
+ * compact Solo Practice strip.
  */
 export const FeedModeChooser = React.memo(function FeedModeChooser({
   theme,
@@ -123,23 +124,21 @@ export const FeedModeChooser = React.memo(function FeedModeChooser({
 }: FeedModeChooserProps) {
   const insets = useSafeAreaInsets();
   const accent = getFeedAccentColor(isDark);
-  const surface = getFeedSurfaceColor(isDark);
-  const border = getFeedBorderColor(isDark);
   const edge = getFeedEdgeColor(isDark);
 
-  const soloBg = isDark ? '#151419' : '#FAF8F4';
-  const soloLedge = isDark ? '#070709' : '#CFC7BC';
-  const soloBorder = isDark ? '#27262E' : '#DBD3C8';
-  const soloBevel = isDark ? '#383642' : '#FFFFFF';
-
-  const groupBg = isDark ? '#151717' : '#F8F9F6';
-  const groupLedge = isDark ? '#070808' : '#C6CCC6';
+  const groupBg = isDark ? '#16171A' : '#FAF8F4';
+  const groupLedge = isDark ? '#070709' : '#CBC3B8';
   const groupBorder = isDark
-    ? 'rgba(91, 174, 126, 0.22)'
-    : 'rgba(46, 107, 76, 0.20)';
-  const groupBevel = isDark ? 'rgba(255, 255, 255, 0.14)' : '#FFFFFF';
+    ? 'rgba(91, 174, 126, 0.24)'
+    : 'rgba(46, 107, 76, 0.22)';
+  const groupBevel = isDark ? '#32343A' : '#FFFFFF';
 
-  const subtleInk = isDark ? '#9E9B97' : '#5F625E';
+  const soloBg = isDark ? '#131317' : '#F3EFE9';
+  const soloLedge = isDark ? '#070709' : '#CBC3B8';
+  const soloBorder = isDark ? '#25252B' : '#DCD4C9';
+  const soloBevel = isDark ? '#2F2F37' : '#FAF8F4';
+
+  const mutedInk = isDark ? '#96938D' : '#66615B';
 
   return (
     <View style={[styles.root, { backgroundColor: edge }]}>
@@ -151,115 +150,94 @@ export const FeedModeChooser = React.memo(function FeedModeChooser({
           { paddingTop: Math.max(insets.top, 14) + 6 },
         ]}
       >
-        {/* Minimal Top Header */}
+        {/* Bare Editorial Header (no floating pills) */}
         <View style={styles.headerRow}>
-          <View style={styles.brandRow}>
-            <View style={[styles.brandDot, { backgroundColor: accent }]} />
-            <Text style={[styles.brandText, { color: theme.textPrimary }]}>
-              Practice
-            </Text>
-          </View>
+          <Text style={[styles.brandText, { color: theme.textPrimary }]}>
+            Practice
+          </Text>
 
           <View style={styles.headerRight}>
             <ScaleButton
-              style={[
-                styles.topicPill,
-                { backgroundColor: surface, borderColor: border },
-              ]}
+              style={styles.bareHeaderAction}
               onPress={onOpenTopics}
               accessibilityLabel="Filter Maths Topics"
             >
-              <Text
-                style={[styles.topicPillText, { color: theme.textPrimary }]}
-              >
+              <Text style={[styles.bareActionText, { color: mutedInk }]}>
                 {topicCount} Topics
               </Text>
             </ScaleButton>
 
             <ScaleButton
-              style={[
-                styles.themeBtn,
-                { backgroundColor: surface, borderColor: border },
-              ]}
+              style={styles.bareThemeBtn}
               onPress={onToggleTheme}
               accessibilityLabel="Toggle dark and light mode"
             >
               {isDark ? (
-                <SunIcon size={15.5} color={theme.accentWarm} />
+                <SunIcon size={16.5} color={theme.accentWarm} />
               ) : (
-                <MoonIcon size={15.5} color={theme.textPrimary} />
+                <MoonIcon size={16} color={theme.textPrimary} />
               )}
             </ScaleButton>
           </View>
         </View>
 
-        {/* Quiet Editorial Center Hero */}
+        {/* Centered Mascot Hero with Live Platform Pulse */}
         <View style={styles.heroBlock}>
-          <CharacterMascot size={82} />
+          <CharacterMascot size={102} />
+
           <Text style={[styles.heroTitle, { color: theme.textPrimary }]}>
-            Pick your vibe
+            How do you want to drill?
           </Text>
-          <Text style={[styles.heroSub, { color: subtleInk }]}>
-            Unlimited PYQs · zero ELO pressure
-          </Text>
+
+          <View style={styles.liveCountLine}>
+            <View style={[styles.liveDot, { backgroundColor: accent }]} />
+            <Text style={[styles.liveCountText, { color: mutedInk }]}>
+              {ACTIVE_STUDYING_COUNT.toLocaleString('en-US')}+ studying across{' '}
+              {LIVE_ROOMS_COUNT} live rooms
+            </Text>
+          </View>
         </View>
 
-        {/* Two Distinct Tactile Mode Cards */}
+        {/* Asymmetric Two-Choice Stack: Featured Study Group + Calm Solo Strip */}
         <View style={styles.cardsStack}>
-          {/* 1. Solo Practice */}
-          <TactileChoiceCard
-            bg={soloBg}
-            ledge={soloLedge}
-            border={soloBorder}
-            bevel={soloBevel}
-            onPress={() => onSelectMode('solo')}
-            accessibilityLabel="Start Solo Practice"
+          {/* Featured Card: Study Group */}
+          <TactileCard
+            bg={groupBg}
+            ledge={groupLedge}
+            border={groupBorder}
+            bevel={groupBevel}
+            padding="hero"
+            onPress={() => onSelectMode('group')}
+            accessibilityLabel="Join Study Group Room 142 with 12 others"
           >
-            <View style={styles.cardTopRow}>
-              <View
-                style={[
-                  styles.iconBadge,
-                  {
-                    backgroundColor: isDark
-                      ? 'rgba(255,255,255,0.06)'
-                      : 'rgba(30,27,24,0.06)',
-                    borderColor: soloBorder,
-                  },
-                ]}
-              >
-                <User size={18} color={theme.textPrimary} strokeWidth={2.1} />
-              </View>
+            <View style={styles.groupTopRow}>
+              <PeerAvatarStack
+                theme={theme}
+                ringColor={groupBg}
+                size={29}
+              />
 
-              <View
-                style={[
-                  styles.arrowCircle,
-                  {
-                    backgroundColor: isDark
-                      ? 'rgba(255,255,255,0.06)'
-                      : 'rgba(30,27,24,0.06)',
-                  },
-                ]}
-              >
-                <ArrowRight
-                  size={15}
-                  color={theme.textPrimary}
-                  strokeWidth={2.4}
-                />
+              <View style={styles.liveRoomMeta}>
+                <View style={[styles.liveDot, { backgroundColor: accent }]} />
+                <Text style={[styles.liveRoomLabel, { color: mutedInk }]}>
+                  {LIVE_ROOMS_COUNT} live rooms
+                </Text>
               </View>
             </View>
 
-            <View style={styles.cardTextBlock}>
-              <Text style={[styles.cardTitle, { color: theme.textPrimary }]}>
-                Solo Practice
+            <View style={styles.groupBody}>
+              <Text style={[styles.groupTitle, { color: theme.textPrimary }]}>
+                Study Group
               </Text>
-              <Text style={[styles.cardDesc, { color: subtleInk }]}>
-                Quiet focus at your own pace
+              <Text style={[styles.groupDesc, { color: mutedInk }]}>
+                Join {GROUP_OTHER_PEERS} others solving live · share questions
+                in chat
               </Text>
             </View>
 
             <View
               style={[
-                styles.cardFooter,
+                styles.groupFooter,
                 {
                   borderTopColor: isDark
                     ? 'rgba(255,255,255,0.07)'
@@ -267,129 +245,65 @@ export const FeedModeChooser = React.memo(function FeedModeChooser({
                 },
               ]}
             >
-              <Text style={[styles.footerMeta, { color: subtleInk }]}>
-                {topicCount} topics ready · instant solutions
+              <Text style={[styles.roomTagText, { color: mutedInk }]}>
+                Room #{GROUP_ROOM_NUMBER} open
               </Text>
-            </View>
-          </TactileChoiceCard>
 
-          {/* 2. Study Group (100+ live rooms, joining 12 others) */}
-          <TactileChoiceCard
-            bg={groupBg}
-            ledge={groupLedge}
-            border={groupBorder}
-            bevel={groupBevel}
-            onPress={() => onSelectMode('group')}
-            accessibilityLabel="Join a Study Group room with 12 others"
-          >
-            <View style={styles.cardTopRow}>
-              <View style={styles.groupBadgeRow}>
-                <View
+              <View style={[styles.joinCta, { backgroundColor: accent }]}>
+                <Text
                   style={[
-                    styles.iconBadge,
-                    {
-                      backgroundColor: isDark
-                        ? 'rgba(91, 174, 126, 0.10)'
-                        : 'rgba(46, 107, 76, 0.08)',
-                      borderColor: groupBorder,
-                    },
+                    styles.joinCtaText,
+                    { color: isDark ? '#0B0F0D' : '#FFFFFF' },
                   ]}
                 >
-                  <Users size={18} color={accent} strokeWidth={2.1} />
-                </View>
-
-                <View
-                  style={[
-                    styles.liveRoomsPill,
-                    {
-                      backgroundColor: isDark
-                        ? 'rgba(255, 255, 255, 0.045)'
-                        : 'rgba(30, 27, 24, 0.045)',
-                      borderColor: border,
-                    },
-                  ]}
-                >
-                  <View
-                    style={[styles.liveDot, { backgroundColor: accent }]}
-                  />
-                  <Text
-                    style={[
-                      styles.liveRoomsText,
-                      { color: isDark ? '#CBD4CE' : '#3E4B44' },
-                    ]}
-                  >
-                    {LIVE_ROOMS_COUNT} live rooms
-                  </Text>
-                </View>
-              </View>
-
-              <View
-                style={[styles.arrowCircle, { backgroundColor: accent }]}
-              >
+                  Join Room
+                </Text>
                 <ArrowRight
-                  size={15}
+                  size={13.5}
                   color={isDark ? '#0B0F0D' : '#FFFFFF'}
-                  strokeWidth={2.5}
+                  strokeWidth={2.6}
                 />
               </View>
             </View>
+          </TactileCard>
 
-            <View style={styles.cardTextBlock}>
-              <Text style={[styles.cardTitle, { color: theme.textPrimary }]}>
-                Study Group
-              </Text>
-              <Text style={[styles.cardDesc, { color: subtleInk }]}>
-                Join {GROUP_OTHER_PEERS} others · share #question-ids in chat
-              </Text>
-            </View>
-
-            <View
-              style={[
-                styles.cardFooter,
-                styles.groupFooterRow,
-                {
-                  borderTopColor: isDark
-                    ? 'rgba(255, 255, 255, 0.07)'
-                    : 'rgba(30, 27, 24, 0.08)',
-                },
-              ]}
-            >
-              <View style={styles.avatarCluster}>
-                <PeerAvatarStack
-                  theme={theme}
-                  ringColor={groupBg}
-                  size={23}
-                />
-                <View
-                  style={[
-                    styles.moreCountChip,
-                    {
-                      backgroundColor: isDark ? '#202226' : '#E7E4DE',
-                      borderColor: groupBg,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.moreCountText,
-                      { color: theme.textPrimary },
-                    ]}
-                  >
-                    +8
-                  </Text>
-                </View>
+          {/* Compact Secondary Card: Solo Practice */}
+          <TactileCard
+            bg={soloBg}
+            ledge={soloLedge}
+            border={soloBorder}
+            bevel={soloBevel}
+            padding="compact"
+            onPress={() => onSelectMode('solo')}
+            accessibilityLabel="Start Solo Practice"
+          >
+            <View style={styles.soloLeft}>
+              <User
+                size={19}
+                color={theme.textSecondary}
+                strokeWidth={2}
+              />
+              <View style={styles.soloTextCol}>
+                <Text style={[styles.soloTitle, { color: theme.textPrimary }]}>
+                  Solo Practice
+                </Text>
+                <Text style={[styles.soloDesc, { color: mutedInk }]}>
+                  Own pace · {topicCount} topics ready
+                </Text>
               </View>
-
-              <Text
-                style={[
-                  styles.footerMetaStrong,
-                  { color: isDark ? '#A8C4B4' : '#2E6B4C' },
-                ]}
-              >
-                Room #{GROUP_ROOM_NUMBER} · {GROUP_OTHER_PEERS} solving
-              </Text>
             </View>
-          </TactileChoiceCard>
+
+            <View style={styles.soloAction}>
+              <Text style={[styles.soloActionText, { color: theme.textSecondary }]}>
+                Start
+              </Text>
+              <ArrowRight
+                size={15}
+                color={theme.textSecondary}
+                strokeWidth={2.2}
+              />
+            </View>
+          </TactileCard>
         </View>
       </View>
     </View>
@@ -404,179 +318,177 @@ const styles = StyleSheet.create({
   inner: {
     flex: 1,
     paddingHorizontal: 20,
-    paddingBottom: 20,
+    paddingBottom: 22,
     justifyContent: 'space-between',
   },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-  },
-  brandRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-  },
-  brandDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 3.5,
+    height: 36,
   },
   brandText: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 20,
-    letterSpacing: -0.4,
+    fontSize: 21,
+    letterSpacing: -0.5,
   },
   headerRight: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 14,
   },
-  topicPill: {
-    borderRadius: 999,
-    borderWidth: 1,
-    paddingHorizontal: 11,
-    paddingVertical: 7,
+  bareHeaderAction: {
+    height: 36,
+    justifyContent: 'center',
   },
-  topicPillText: {
+  bareActionText: {
     fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontSize: 12.5,
+    fontSize: 13,
   },
-  themeBtn: {
-    width: 35,
-    height: 35,
-    borderRadius: 17.5,
-    borderWidth: 1,
+  bareThemeBtn: {
+    height: 36,
     alignItems: 'center',
     justifyContent: 'center',
   },
   heroBlock: {
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    marginVertical: 8,
+    gap: 10,
+    marginVertical: 6,
   },
   heroTitle: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
     fontSize: 27,
-    letterSpacing: -0.7,
+    letterSpacing: -0.75,
+    textAlign: 'center',
     marginTop: 4,
   },
-  heroSub: {
-    fontFamily: 'PlusJakartaSans_500Medium',
-    fontSize: 13.5,
-  },
-  cardsStack: {
-    gap: 14,
-  },
-  cardWell: {
-    width: '100%',
-    borderRadius: 23,
-    paddingBottom: 4,
-  },
-  choiceCard: {
-    width: '100%',
-    borderRadius: 22,
-    borderWidth: 1,
-    borderTopWidth: 1.5,
-    paddingHorizontal: 18,
-    paddingTop: 18,
-    paddingBottom: 14,
-    gap: 14,
-  },
-  cardTopRow: {
+  liveCountLine: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  groupBadgeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 9,
-  },
-  iconBadge: {
-    width: 40,
-    height: 40,
-    borderRadius: 13,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  liveRoomsPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5.5,
-    borderRadius: 999,
-    borderWidth: 1,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+    gap: 6,
   },
   liveDot: {
     width: 6,
     height: 6,
     borderRadius: 3,
   },
-  liveRoomsText: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 11.5,
+  liveCountText: {
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontSize: 13,
     fontVariant: ['tabular-nums'],
   },
-  arrowCircle: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+  cardsStack: {
+    gap: 12,
+  },
+  cardWell: {
+    width: '100%',
+    borderRadius: 21,
+    paddingBottom: 3.5,
+  },
+  heroCard: {
+    width: '100%',
+    borderRadius: 20,
+    borderWidth: 1,
+    borderTopWidth: 1.5,
+    paddingHorizontal: 18,
+    paddingTop: 18,
+    paddingBottom: 14,
+    gap: 16,
+  },
+  compactCard: {
+    width: '100%',
+    borderRadius: 19,
+    borderWidth: 1,
+    borderTopWidth: 1.25,
+    paddingHorizontal: 18,
+    paddingVertical: 16,
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
   },
-  cardTextBlock: {
-    gap: 3,
-  },
-  cardTitle: {
-    fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 21,
-    letterSpacing: -0.45,
-  },
-  cardDesc: {
-    fontFamily: 'PlusJakartaSans_500Medium',
-    fontSize: 13.5,
-    lineHeight: 18,
-  },
-  cardFooter: {
-    borderTopWidth: 1,
-    paddingTop: 11,
-  },
-  groupFooterRow: {
+  groupTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  avatarCluster: {
+  liveRoomMeta: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 6,
   },
-  moreCountChip: {
-    height: 23,
-    minWidth: 26,
-    paddingHorizontal: 5,
-    borderRadius: 12,
-    borderWidth: 1.5,
-    marginLeft: -7,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  moreCountText: {
-    fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 9.5,
-    fontVariant: ['tabular-nums'],
-  },
-  footerMeta: {
+  liveRoomLabel: {
     fontFamily: 'PlusJakartaSans_600SemiBold',
     fontSize: 12,
     fontVariant: ['tabular-nums'],
   },
-  footerMetaStrong: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 12,
+  groupBody: {
+    gap: 4,
+  },
+  groupTitle: {
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontSize: 23,
+    letterSpacing: -0.5,
+  },
+  groupDesc: {
+    fontFamily: 'PlusJakartaSans_500Medium',
+    fontSize: 13.5,
+    lineHeight: 19,
+  },
+  groupFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderTopWidth: 1,
+    paddingTop: 13,
+  },
+  roomTagText: {
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontSize: 12.5,
     fontVariant: ['tabular-nums'],
+  },
+  joinCta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    borderRadius: 999,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  joinCtaText: {
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontSize: 12.5,
+  },
+  soloLeft: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 13,
+    minWidth: 0,
+  },
+  soloTextCol: {
+    flex: 1,
+    gap: 2,
+    minWidth: 0,
+  },
+  soloTitle: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 17.5,
+    letterSpacing: -0.3,
+  },
+  soloDesc: {
+    fontFamily: 'PlusJakartaSans_500Medium',
+    fontSize: 12.5,
+    fontVariant: ['tabular-nums'],
+  },
+  soloAction: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  soloActionText: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 13,
   },
 });
