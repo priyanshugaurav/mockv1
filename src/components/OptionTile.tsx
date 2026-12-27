@@ -1,12 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
-import {
-  Animated,
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import Animated, {
   Easing,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+  useAnimatedStyle,
+  useSharedValue,
+  withSequence,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
 import { CheckIcon, CloseIcon } from './icons/NavIcons';
 import { MathText } from './MathText';
 import { ThemePalette } from '../theme/colors';
@@ -25,8 +26,10 @@ interface OptionTileProps {
 }
 
 /**
- * Zero-lag 2x2 option tile with instant optimistic color flip, clipped diagonal
- * shimmer sweep on correct pick, and crisp micro shake on miss.
+ * Zero-lag 2x2 option tile running 100% on the Reanimated UI thread:
+ * - Instant frame-0 optimistic color flip on `onPress`
+ * - Smooth diagonal sheen + micro bounce on right pick
+ * - Fluid single-impulse damped spring rebound on wrong pick (no choppy zig-zag)
  */
 export const OptionTile = React.memo(function OptionTile({
   letter,
@@ -54,9 +57,9 @@ export const OptionTile = React.memo(function OptionTile({
   const effectiveAnswered = isAnswered || optimisticPicked;
   const effectiveChosen = isChosen || optimisticPicked;
 
-  const [popAnim] = useState(() => new Animated.Value(1));
-  const [shakeAnim] = useState(() => new Animated.Value(0));
-  const [shimmerAnim] = useState(() => new Animated.Value(0));
+  const tileScale = useSharedValue(1);
+  const shakeX = useSharedValue(0);
+  const shimmerP = useSharedValue(0);
   const prevEffectiveRef = useRef(false);
 
   useEffect(() => {
@@ -66,81 +69,49 @@ export const OptionTile = React.memo(function OptionTile({
     if (!justAnswered) return;
 
     if (effectiveChosen && isCorrect) {
-      shimmerAnim.setValue(0);
-      Animated.parallel([
-        Animated.sequence([
-          Animated.timing(popAnim, {
-            toValue: 1.03,
-            duration: 55,
-            easing: Easing.out(Easing.cubic),
-            useNativeDriver: true,
-          }),
-          Animated.timing(popAnim, {
-            toValue: 1,
-            duration: 95,
-            easing: Easing.out(Easing.cubic),
-            useNativeDriver: true,
-          }),
-        ]),
-        Animated.timing(shimmerAnim, {
-          toValue: 1,
-          duration: 320,
-          easing: Easing.out(Easing.cubic),
-          useNativeDriver: true,
-        }),
-      ]).start();
+      shimmerP.value = 0;
+      tileScale.value = withSequence(
+        withTiming(1.03, { duration: 60, easing: Easing.out(Easing.cubic) }),
+        withTiming(1, { duration: 110, easing: Easing.out(Easing.cubic) })
+      );
+      shimmerP.value = withTiming(1, {
+        duration: 320,
+        easing: Easing.out(Easing.cubic),
+      });
     } else if (effectiveChosen && !isCorrect) {
-      shimmerAnim.setValue(0);
-      Animated.parallel([
-        Animated.sequence([
-          Animated.timing(popAnim, {
-            toValue: 0.975,
-            duration: 60,
-            easing: Easing.out(Easing.cubic),
-            useNativeDriver: true,
-          }),
-          Animated.timing(popAnim, {
-            toValue: 1,
-            duration: 120,
-            easing: Easing.out(Easing.cubic),
-            useNativeDriver: true,
-          }),
-        ]),
-        Animated.sequence([
-          Animated.timing(shakeAnim, {
-            toValue: -5.5,
-            duration: 50,
-            easing: Easing.inOut(Easing.sin),
-            useNativeDriver: true,
-          }),
-          Animated.timing(shakeAnim, {
-            toValue: 5,
-            duration: 62,
-            easing: Easing.inOut(Easing.sin),
-            useNativeDriver: true,
-          }),
-          Animated.timing(shakeAnim, {
-            toValue: -2,
-            duration: 52,
-            easing: Easing.inOut(Easing.sin),
-            useNativeDriver: true,
-          }),
-          Animated.timing(shakeAnim, {
-            toValue: 0,
-            duration: 48,
-            easing: Easing.out(Easing.cubic),
-            useNativeDriver: true,
-          }),
-        ]),
-        Animated.timing(shimmerAnim, {
-          toValue: 1,
-          duration: 300,
-          easing: Easing.out(Easing.cubic),
-          useNativeDriver: true,
-        }),
-      ]).start();
+      shimmerP.value = 0;
+      tileScale.value = withSequence(
+        withTiming(0.975, { duration: 65, easing: Easing.out(Easing.cubic) }),
+        withTiming(1, { duration: 150, easing: Easing.out(Easing.cubic) })
+      );
+      // Single fluid damped spring rebound — completely UI-thread, zero choppy reversals
+      shakeX.value = withSequence(
+        withTiming(-7, { duration: 60, easing: Easing.out(Easing.quad) }),
+        withSpring(0, { damping: 9, stiffness: 360, mass: 0.6 })
+      );
+      shimmerP.value = withTiming(1, {
+        duration: 300,
+        easing: Easing.out(Easing.cubic),
+      });
     }
-  }, [effectiveAnswered, effectiveChosen, isCorrect, popAnim, shakeAnim, shimmerAnim]);
+  }, [effectiveAnswered, effectiveChosen, isCorrect, shakeX, shimmerP, tileScale]);
+
+  const cardAnimStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: shakeX.value }, { scale: tileScale.value }],
+  }));
+
+  const shimmerStyle = useAnimatedStyle(() => {
+    const p = shimmerP.value;
+    const opacity =
+      p === 0 ? 0 : p < 0.16 ? p / 0.16 : Math.max(0, (1 - p) / 0.84);
+    return {
+      opacity,
+      transform: [
+        { translateX: -width * 0.9 + p * (width * 2.15) },
+        { rotate: '22deg' },
+      ],
+    };
+  });
 
   const handlePress = () => {
     if (effectiveAnswered) return;
@@ -184,25 +155,14 @@ export const OptionTile = React.memo(function OptionTile({
     }
   }
 
-  const shimmerX = shimmerAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [-width * 0.9, width * 1.25],
-  });
-  const shimmerOpacity = shimmerAnim.interpolate({
-    inputRange: [0, 0.15, 0.85, 1],
-    outputRange: [0, 1, 0.7, 0],
-  });
-
   const activeHighlight = effectiveAnswered && (isCorrect || effectiveChosen);
 
   return (
     <Animated.View
-      style={{
-        width,
-        height,
-        opacity: tileOpacity,
-        transform: [{ translateX: shakeAnim }, { scale: popAnim }],
-      }}
+      style={[
+        { width, height, opacity: tileOpacity },
+        cardAnimStyle,
+      ]}
     >
       <Pressable
         onPress={handlePress}
@@ -236,11 +196,10 @@ export const OptionTile = React.memo(function OptionTile({
                       ? 'rgba(124, 232, 170, 0.22)'
                       : 'rgba(255, 255, 255, 0.65)'
                     : isDark
-                      ? 'rgba(225, 110, 102, 0.18)'
-                      : 'rgba(180, 68, 60, 0.14)',
-                  opacity: shimmerOpacity,
-                  transform: [{ translateX: shimmerX }, { rotate: '22deg' }],
+                      ? 'rgba(225, 110, 102, 0.16)'
+                      : 'rgba(180, 68, 60, 0.12)',
                 },
+                shimmerStyle,
               ]}
             />
           </View>

@@ -708,6 +708,9 @@ export function PracticeScreen({
   const [bottomZoneY, setBottomZoneY] = useState(() =>
     Math.round(viewportHeight * 0.44)
   );
+  const [feedHeaderHeight, setFeedHeaderHeight] = useState(() =>
+    isFeed ? (feedSessionKind === 'group' ? 110 : 44) : 52
+  );
   const [langPopoverOpen, setLangPopoverOpen] = useState(false);
   const [toolboxOpen, setToolboxOpen] = useState(false);
   const [activeReelIndex, setActiveReelIndex] = useState(0);
@@ -862,6 +865,13 @@ export function PracticeScreen({
       setViewportHeight((prev) =>
         Math.abs(prev - measured) > 4 ? measured : prev
       );
+    }
+  }, []);
+
+  const handleTopHeaderLayout = useCallback((e: LayoutChangeEvent) => {
+    const h = Math.round(e.nativeEvent.layout.height);
+    if (h > 0) {
+      setFeedHeaderHeight((prev) => (Math.abs(prev - h) > 2 ? h : prev));
     }
   }, []);
 
@@ -1500,7 +1510,10 @@ export function PracticeScreen({
           ) : null}
 
           {/* Header: Top bar (Exit + Room ID | eye-catching Topics + Toolbox) + Group chat card */}
-          <View style={[styles.topHeader, isFeed && styles.feedTopHeader]}>
+          <View
+            style={[styles.topHeader, isFeed && styles.feedTopHeader]}
+            onLayout={isFeed ? handleTopHeaderLayout : undefined}
+          >
             <View
               style={[
                 styles.topUtilityRow,
@@ -2069,6 +2082,16 @@ export function PracticeScreen({
               />
             )}
           </View>
+
+          {/* Minimal Done pill slides cleanly out from under the chat card edge */}
+          {isFeed ? (
+            <EloFlipTicker
+              event={eloFlipEvent}
+              theme={theme}
+              anchorTop={Math.max(insets.top, 10) + 2 + feedHeaderHeight - 2}
+              onFinished={handleFlipFinished}
+            />
+          ) : null}
         </View>
 
         {/* Page 2: Two-Mode Solution (Shortcut | Visual for drills, Topper | Normal for MCQs) */}
@@ -2100,15 +2123,6 @@ export function PracticeScreen({
           ) : null}
         </View>
       </ScrollView>
-
-      {isFeed ? (
-        <EloFlipTicker
-          event={eloFlipEvent}
-          theme={theme}
-          topInset={Math.max(insets.top, 10) + 4}
-          onFinished={handleFlipFinished}
-        />
-      ) : null}
 
       <OverallStatsModal
         visible={overallStatsOpen}
