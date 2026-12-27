@@ -22,7 +22,6 @@ import {
   ChevronRight,
   Flag,
   Hash,
-  LogOut,
   MessageCircle,
   ShieldCheck,
 } from 'lucide-react-native';
@@ -1224,7 +1223,12 @@ export function PracticeScreen({
         >
           {/* Header: Top bar (Exit + Room ID | prefs) + minimal Group card */}
           <View style={[styles.topHeader, isFeed && styles.feedTopHeader]}>
-            <View style={styles.topUtilityRow}>
+            <View
+              style={[
+                styles.topUtilityRow,
+                isFeed && styles.feedTopUtilityRow,
+              ]}
+            >
               {isFeed ? (
                 <View style={styles.topLeftBare}>
                   {isPeerRoom ? (
@@ -1234,15 +1238,15 @@ export function PracticeScreen({
                         onPress={() => onBackToFeedChooser?.()}
                         accessibilityLabel="Exit room"
                       >
-                        <LogOut
-                          size={14}
-                          color={theme.isDark ? '#C9857A' : '#8F483E'}
+                        <ArrowLeftIcon
+                          size={16.5}
+                          color={theme.textSecondary}
                           strokeWidth={2.2}
                         />
                         <Text
                           style={[
                             styles.bareExitText,
-                            { color: theme.isDark ? '#C9857A' : '#8F483E' },
+                            { color: theme.textSecondary },
                           ]}
                         >
                           Exit
@@ -1452,7 +1456,7 @@ export function PracticeScreen({
               />
             </Animated.View>
 
-            {/* Row 2: Minimal tappable Group card (avatars + chat icon) OR Solo line */}
+            {/* Row 2: Crafted minimal Group card OR quiet Solo line */}
             {isFeed ? (
               isPeerRoom ? (
                 <Pressable
@@ -1460,20 +1464,22 @@ export function PracticeScreen({
                   style={({ pressed }) => [
                     styles.groupRoomCard,
                     {
-                      backgroundColor: theme.isDark ? '#141418' : '#FAF8F4',
+                      backgroundColor: theme.isDark ? '#151519' : '#FAF8F4',
                       borderColor: theme.isDark ? '#27272E' : '#DBD3C8',
-                      opacity: pressed ? 0.78 : 1,
+                      borderTopColor: theme.isDark ? '#363640' : '#FFFFFF',
+                      opacity: pressed ? 0.8 : 1,
                     },
                   ]}
                   accessibilityRole="button"
                   accessibilityLabel={`Open Room ${roomNumber} chat, ${otherPeerCount} studying`}
                 >
-                  <View style={styles.groupCardLeft}>
-                    <PeerAvatarStack
-                      theme={theme}
-                      ringColor={theme.isDark ? '#141418' : '#FAF8F4'}
-                      size={27}
-                    />
+                  <PeerAvatarStack
+                    theme={theme}
+                    ringColor={theme.isDark ? '#151519' : '#FAF8F4'}
+                    size={29}
+                  />
+
+                  <View style={styles.groupCardTextCol}>
                     <View style={styles.peerLiveLine}>
                       <View
                         style={[
@@ -1483,19 +1489,40 @@ export function PracticeScreen({
                       />
                       <Text
                         style={[
-                          styles.groupCardCountText,
-                          { color: theme.textSecondary },
+                          styles.groupCardHeadline,
+                          { color: theme.textPrimary },
                         ]}
                         numberOfLines={1}
                       >
-                        {otherPeerCount} studying
+                        {otherPeerCount} studying now
                       </Text>
                     </View>
+                    <Text
+                      style={[
+                        styles.groupCardSubline,
+                        { color: theme.isDark ? '#928F89' : '#6A655E' },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      Aarav, Meera & {otherPeerCount - 2} more · tap to chat
+                    </Text>
                   </View>
 
-                  <View style={styles.chatIconWrap}>
+                  <View
+                    style={[
+                      styles.chatIconWell,
+                      {
+                        backgroundColor: theme.isDark
+                          ? 'rgba(255, 255, 255, 0.055)'
+                          : 'rgba(30, 27, 24, 0.05)',
+                        borderColor: theme.isDark
+                          ? 'rgba(255, 255, 255, 0.09)'
+                          : 'rgba(30, 27, 24, 0.09)',
+                      },
+                    ]}
+                  >
                     <MessageCircle
-                      size={19}
+                      size={17}
                       color={theme.textPrimary}
                       strokeWidth={2}
                     />
@@ -1505,7 +1532,7 @@ export function PracticeScreen({
                           styles.chatIconUnreadDot,
                           {
                             backgroundColor: feedDotColor,
-                            borderColor: theme.isDark ? '#141418' : '#FAF8F4',
+                            borderColor: theme.isDark ? '#1F1F25' : '#EFECE6',
                           },
                         ]}
                       />
@@ -1719,10 +1746,14 @@ const styles = StyleSheet.create({
     paddingBottom: 4,
     gap: 8,
   },
+  feedTopUtilityRow: {
+    width: '100%',
+    paddingHorizontal: 2,
+  },
   topLeftBare: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 8,
   },
   bareBackBtn: {
     height: 36,
@@ -1733,12 +1764,12 @@ const styles = StyleSheet.create({
   bareExitBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4.5,
+    gap: 4,
     height: 36,
   },
   bareExitText: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 13,
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontSize: 13.5,
   },
   topRoomSep: {
     fontFamily: 'PlusJakartaSans_700Bold',
@@ -1751,41 +1782,48 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   groupRoomCard: {
+    width: '100%',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    borderRadius: 16,
+    borderRadius: 18,
     borderWidth: 1,
+    borderTopWidth: 1.25,
     paddingHorizontal: 14,
     paddingVertical: 11,
-    gap: 10,
-  },
-  groupCardLeft: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
     gap: 11,
+  },
+  groupCardTextCol: {
+    flex: 1,
+    gap: 2,
     minWidth: 0,
   },
-  groupCardCountText: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
+  groupCardHeadline: {
+    fontFamily: 'PlusJakartaSans_700Bold',
     fontSize: 13,
+    letterSpacing: -0.15,
     fontVariant: ['tabular-nums'],
   },
-  chatIconWrap: {
+  groupCardSubline: {
+    fontFamily: 'PlusJakartaSans_500Medium',
+    fontSize: 11.5,
+  },
+  chatIconWell: {
     position: 'relative',
-    width: 28,
-    height: 28,
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
   chatIconUnreadDot: {
     position: 'absolute',
-    top: 2,
-    right: 1,
-    width: 8,
-    height: 8,
-    borderRadius: 4,
+    top: 6,
+    right: 6,
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
     borderWidth: 1.5,
   },
   topRightBare: {
