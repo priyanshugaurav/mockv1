@@ -91,8 +91,8 @@ export const OptionTile = React.memo(function OptionTile({
 
   const surfaceTint = practiceMode
     ? theme.isDark
-      ? '#16221C'
-      : '#F8FBF7'
+      ? '#121715'
+      : '#FAF8F4'
     : theme.isDark
       ? 'rgba(255, 255, 255, 0.045)'
       : 'rgba(30, 27, 24, 0.04)';
@@ -100,21 +100,21 @@ export const OptionTile = React.memo(function OptionTile({
   let tileBg = surfaceTint;
   let tileBorder = practiceMode
     ? theme.isDark
-      ? 'rgba(82, 190, 128, 0.22)'
-      : '#C2D2C3'
+      ? 'rgba(82, 190, 128, 0.16)'
+      : '#D4DBD4'
     : theme.border;
   let valueColor = theme.textPrimary;
   let subColor = theme.textSecondary;
   let badgeBg = practiceMode
     ? theme.isDark
-      ? 'rgba(74, 222, 128, 0.14)'
-      : '#E4EDE4'
+      ? 'rgba(74, 222, 128, 0.12)'
+      : '#E8EEE8'
     : theme.isDark
       ? 'rgba(255, 255, 255, 0.08)'
       : 'rgba(30, 27, 24, 0.07)';
   let badgeColor = practiceMode
     ? theme.isDark
-      ? '#9AE6B8'
+      ? '#8CE5AC'
       : '#1C6E45'
     : theme.textPrimary;
   let cornerTag: string | null = null;

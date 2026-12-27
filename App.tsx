@@ -52,6 +52,8 @@ import {
   TopicsBottomSheet,
 } from './src/components/TopicsBottomSheet';
 import { PracticeScreen } from './src/screens/PracticeScreen';
+import { FeedScreen } from './src/screens/FeedScreen';
+import { getFeedEdgeColor } from './src/components/FeedBackdrop';
 import { PracticeSplash } from './src/components/PracticeSplash';
 import {
   ChevronDownIcon,
@@ -483,10 +485,10 @@ function HomeScreen() {
     ],
   };
 
-  const feedNavBg = isDark ? '#0A110E' : '#D2DDD3';
+  const feedNavBg = getFeedEdgeColor(isDark);
   const feedEdgeBorder = isDark
-    ? 'rgba(82, 190, 128, 0.18)'
-    : 'rgba(28, 110, 69, 0.16)';
+    ? 'rgba(82, 190, 128, 0.14)'
+    : 'rgba(28, 110, 69, 0.14)';
 
   return (
     <View
@@ -696,8 +698,7 @@ function HomeScreen() {
                   feedTabStyle,
                 ]}
               >
-                <PracticeScreen
-                  mode="feed"
+                <FeedScreen
                   theme={theme}
                   isDark={isDark}
                   onToggleTheme={handleToggleTheme}
@@ -731,7 +732,7 @@ function HomeScreen() {
                 style={[
                   StyleSheet.absoluteFill,
                   styles.rugTexture,
-                  { opacity: isDark ? 0.13 : 0.22 },
+                  { opacity: isDark ? 0.1 : 0.2 },
                 ]}
                 resizeMode="cover"
               />

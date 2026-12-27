@@ -219,13 +219,15 @@ interface PeerChatSheetProps {
   activeQuestionId: string | null;
   pendingPasteId: string | null;
   onConsumePendingPaste: () => void;
-  activePeerCount: number;
+  roomNumber?: number;
+  otherPeerCount: number;
+  liveRoomsCount?: number;
   onOpenQuestion: (questionId: string) => void;
   onClose: () => void;
 }
 
 /**
- * In-tree bottom sheet chat room sharing the rich sage woven-rug theme.
+ * In-tree bottom sheet chat room sharing the Home-dark + emerald rug theme.
  * Supports 1-click pasting of the current question ID and tapping any ID chip
  * in chat to jump directly to that question on screen.
  */
@@ -235,7 +237,9 @@ export const PeerChatSheet = React.memo(function PeerChatSheet({
   activeQuestionId,
   pendingPasteId,
   onConsumePendingPaste,
-  activePeerCount,
+  roomNumber = 142,
+  otherPeerCount,
+  liveRoomsCount = 142,
   onOpenQuestion,
   onClose,
 }: PeerChatSheetProps) {
@@ -447,25 +451,25 @@ export const PeerChatSheet = React.memo(function PeerChatSheet({
   const draftPreviewQuestion =
     draftMatchedIds.length > 0 ? QUESTIONS_BY_ID[draftMatchedIds[0]] : null;
 
-  // Rich sage-obsidian (dark) / sage-parchment (light) matching FEED theme
-  const sheetBg = theme.isDark ? '#0E1512' : '#DCE5DC';
-  const cardBg = theme.isDark ? '#17231D' : '#F4F8F3';
+  // Home-dark obsidian with restrained emerald whisper (dark) / warm sage parchment (light)
+  const sheetBg = theme.isDark ? '#0B0D0C' : '#E5DDD5';
+  const cardBg = theme.isDark ? '#141917' : '#F8F6F2';
   const cardBorder = theme.isDark
-    ? 'rgba(82, 190, 128, 0.20)'
-    : '#B9CBBB';
+    ? 'rgba(82, 190, 128, 0.18)'
+    : '#CBC6BE';
   const hairline = theme.isDark
-    ? 'rgba(130, 210, 165, 0.14)'
-    : 'rgba(28, 110, 69, 0.14)';
+    ? 'rgba(110, 200, 150, 0.12)'
+    : 'rgba(28, 110, 69, 0.12)';
   const accent = theme.isDark ? '#4ADE80' : '#1C6E45';
   const accentBg = theme.isDark
-    ? 'rgba(74, 222, 128, 0.14)'
-    : 'rgba(28, 110, 69, 0.12)';
-  const myBubbleBg = theme.isDark ? '#1B3A2A' : '#1C6E45';
-  const myBubbleBorder = theme.isDark ? 'rgba(74, 222, 128, 0.30)' : '#175B39';
+    ? 'rgba(74, 222, 128, 0.12)'
+    : 'rgba(28, 110, 69, 0.10)';
+  const myBubbleBg = theme.isDark ? '#173124' : '#1C6E45';
+  const myBubbleBorder = theme.isDark ? 'rgba(74, 222, 128, 0.28)' : '#175B39';
   const myTextColor = '#F4FAF6';
-  const inkPrimary = theme.isDark ? '#F1F6F3' : '#16211B';
-  const inkSecondary = theme.isDark ? '#A7BDB0' : '#40564A';
-  const inputBg = theme.isDark ? '#131D18' : '#F8FBF7';
+  const inkPrimary = theme.isDark ? '#F3F6F4' : '#1C1B19';
+  const inkSecondary = theme.isDark ? '#9EABA4' : '#585F5A';
+  const inputBg = theme.isDark ? '#111514' : '#FAF8F4';
 
   return (
     <View
@@ -505,7 +509,7 @@ export const PeerChatSheet = React.memo(function PeerChatSheet({
             style={[
               StyleSheet.absoluteFill,
               styles.rugTexture,
-              { opacity: theme.isDark ? 0.11 : 0.18 },
+              { opacity: theme.isDark ? 0.095 : 0.18 },
             ]}
             resizeMode="cover"
           />
@@ -532,14 +536,14 @@ export const PeerChatSheet = React.memo(function PeerChatSheet({
                 />
                 <View style={styles.headerTextCol}>
                   <Text style={[styles.roomTitle, { color: inkPrimary }]}>
-                    SSC CGL Room
+                    Room #{roomNumber}
                   </Text>
                   <View style={styles.liveSubRow}>
                     <View
                       style={[styles.liveDot, { backgroundColor: accent }]}
                     />
                     <Text style={[styles.liveSubText, { color: accent }]}>
-                      {activePeerCount}+ practicing now
+                      {otherPeerCount} others here · {liveRoomsCount} rooms live
                     </Text>
                   </View>
                 </View>
@@ -730,8 +734,8 @@ export const PeerChatSheet = React.memo(function PeerChatSheet({
               {
                 borderTopColor: hairline,
                 backgroundColor: theme.isDark
-                  ? 'rgba(14, 21, 18, 0.94)'
-                  : 'rgba(220, 229, 220, 0.94)',
+                  ? 'rgba(11, 13, 12, 0.94)'
+                  : 'rgba(229, 221, 213, 0.94)',
                 paddingBottom: Math.max(insets.bottom, 12),
               },
             ]}
