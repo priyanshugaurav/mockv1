@@ -25,8 +25,8 @@ interface OptionTileProps {
 }
 
 /**
- * Tactile keycap 2x2 option tile with real physical bottom lip depth, crisp
- * press-down travel, punchy burst ring on correct reveal, and instant shake on miss.
+ * Tactile keycap 2x2 option tile with generous vertical proportions, physical
+ * bottom lip depth, crisp press-down travel, burst ring on reveal, and shake on miss.
  */
 export const OptionTile = React.memo(function OptionTile({
   letter,
@@ -57,7 +57,7 @@ export const OptionTile = React.memo(function OptionTile({
       Animated.parallel([
         Animated.sequence([
           Animated.timing(popAnim, {
-            toValue: 1.05,
+            toValue: 1.045,
             duration: 85,
             easing: Easing.out(Easing.cubic),
             useNativeDriver: true,
@@ -189,8 +189,8 @@ export const OptionTile = React.memo(function OptionTile({
             borderColor: tileBorder,
             borderBottomColor: tileLip,
             borderWidth: activeHighlight ? 1.5 : 1,
-            borderBottomWidth: pressed && !isAnswered ? 1 : 4,
-            transform: [{ translateY: pressed && !isAnswered ? 3 : 0 }],
+            borderBottomWidth: pressed && !isAnswered ? 1 : 3.5,
+            transform: [{ translateY: pressed && !isAnswered ? 2.5 : 0 }],
           },
         ]}
         accessibilityRole="button"
@@ -228,8 +228,8 @@ export const OptionTile = React.memo(function OptionTile({
           <MathText
             text={value}
             color={valueColor}
-            fontSize={24.5}
-            lineHeight={31}
+            fontSize={27}
+            lineHeight={34}
             mathMode
             bold
           />
@@ -247,9 +247,9 @@ const styles = StyleSheet.create({
   tile: {
     flex: 1,
     borderRadius: 20,
-    paddingHorizontal: 15,
-    paddingTop: 13,
-    paddingBottom: 12,
+    paddingHorizontal: 16,
+    paddingTop: 15,
+    paddingBottom: 16,
     justifyContent: 'space-between',
   },
   topRow: {
@@ -258,8 +258,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   keycapBadge: {
-    width: 30,
-    height: 30,
+    width: 32,
+    height: 32,
     borderRadius: 10,
     borderWidth: 1,
     alignItems: 'center',
@@ -267,7 +267,7 @@ const styles = StyleSheet.create({
   },
   letter: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 12.5,
+    fontSize: 13,
     letterSpacing: 0.2,
   },
   tagLabel: {
@@ -277,6 +277,8 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   valueWrap: {
-    justifyContent: 'flex-end',
+    flex: 1,
+    justifyContent: 'center',
+    paddingTop: 6,
   },
 });
