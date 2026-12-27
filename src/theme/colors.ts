@@ -28,8 +28,8 @@ export interface ThemePalette {
 export const DARK_THEME: ThemePalette = {
   isDark: true,
   bg: '#0B0A0D',
-  bgCenter: '#231E24',
-  bgMid: '#131216',
+  bgCenter: '#1A2B24',
+  bgMid: '#0F1412',
   bgEdge: '#09090B',
   medallionCenter: '#2C252A',
   medallionEdge: '#151418',
@@ -54,10 +54,10 @@ export const DARK_THEME: ThemePalette = {
 
 export const LIGHT_THEME: ThemePalette = {
   isDark: false,
-  bg: '#E7DED7',
-  bgCenter: '#FCFBF8',
-  bgMid: '#EFEBE4',
-  bgEdge: '#E5DDD5',
+  bg: '#E3E6E0',
+  bgCenter: '#F6F9F4',
+  bgMid: '#ECEFE9',
+  bgEdge: '#E3E6E0',
   medallionCenter: '#FFFFFF',
   medallionEdge: '#F2EDE6',
   surface: '#FAF8F4',
