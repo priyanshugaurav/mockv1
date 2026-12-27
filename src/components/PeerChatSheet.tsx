@@ -459,17 +459,14 @@ export const PeerChatSheet = React.memo(function PeerChatSheet({
     ? 'rgba(255, 255, 255, 0.08)'
     : 'rgba(30, 27, 24, 0.09)';
   const accent = theme.isDark ? '#5BAE7E' : '#2E6B4C';
-  const accentBg = theme.isDark
-    ? 'rgba(91, 174, 126, 0.11)'
-    : 'rgba(46, 107, 76, 0.09)';
-  const myBubbleBg = theme.isDark ? '#1C2923' : '#264D39';
-  const myBubbleBorder = theme.isDark
-    ? 'rgba(91, 174, 126, 0.24)'
-    : '#1F402F';
-  const myTextColor = '#F4F7F5';
+  const myBubbleBg = theme.isDark ? '#232329' : '#1E1B18';
+  const myBubbleBorder = theme.isDark ? '#36353F' : '#2C2824';
+  const myTextColor = '#F5F4F2';
   const inkPrimary = theme.isDark ? '#F5F4F2' : '#1E1B18';
   const inkSecondary = theme.isDark ? '#9E9B97' : '#5F625E';
   const inputBg = theme.isDark ? '#131317' : '#FAF8F4';
+  const qCardBgPeer = theme.isDark ? '#1E1E24' : '#EFECE6';
+  const qCardBorderPeer = theme.isDark ? '#302F38' : '#D5CDC3';
 
   return (
     <View
@@ -662,13 +659,11 @@ export const PeerChatSheet = React.memo(function PeerChatSheet({
                                   styles.qRefCard,
                                   {
                                     backgroundColor: msg.isMe
-                                      ? 'rgba(255, 255, 255, 0.14)'
-                                      : accentBg,
+                                      ? 'rgba(255, 255, 255, 0.08)'
+                                      : qCardBgPeer,
                                     borderColor: msg.isMe
-                                      ? 'rgba(255, 255, 255, 0.24)'
-                                      : theme.isDark
-                                        ? 'rgba(74, 222, 128, 0.30)'
-                                        : 'rgba(28, 110, 69, 0.24)',
+                                      ? 'rgba(255, 255, 255, 0.16)'
+                                      : qCardBorderPeer,
                                     opacity: pressed ? 0.72 : 1,
                                   },
                                 ]}
@@ -682,7 +677,7 @@ export const PeerChatSheet = React.memo(function PeerChatSheet({
                                       {
                                         color: msg.isMe
                                           ? '#FFFFFF'
-                                          : accent,
+                                          : inkPrimary,
                                       },
                                     ]}
                                   >
@@ -693,7 +688,7 @@ export const PeerChatSheet = React.memo(function PeerChatSheet({
                                       styles.qRefTopic,
                                       {
                                         color: msg.isMe
-                                          ? 'rgba(255,255,255,0.8)'
+                                          ? 'rgba(255,255,255,0.72)'
                                           : inkSecondary,
                                       },
                                     ]}
@@ -703,8 +698,12 @@ export const PeerChatSheet = React.memo(function PeerChatSheet({
                                   </Text>
                                   <ArrowUpRight
                                     size={13.5}
-                                    color={msg.isMe ? '#FFFFFF' : accent}
-                                    strokeWidth={2.5}
+                                    color={
+                                      msg.isMe
+                                        ? 'rgba(255,255,255,0.85)'
+                                        : accent
+                                    }
+                                    strokeWidth={2.3}
                                   />
                                 </View>
                                 <Text

@@ -1372,7 +1372,7 @@ export function PracticeScreen({
               />
             </Animated.View>
 
-            {/* Row 2: Calm Solo Progress Line OR Live Study Group Room Strip */}
+            {/* Row 2: Flat hairline strip — Solo summary OR clean Group peers bar */}
             {isFeed ? (
               isPeerRoom ? (
                 <Pressable
@@ -1380,77 +1380,44 @@ export function PracticeScreen({
                   style={({ pressed }) => [
                     styles.peerRoomStrip,
                     {
-                      backgroundColor: feedPillBg,
-                      borderColor: feedPillBorder,
-                      opacity: pressed ? 0.82 : 1,
+                      borderBottomColor: theme.isDark
+                        ? 'rgba(255, 255, 255, 0.08)'
+                        : 'rgba(30, 27, 24, 0.09)',
+                      opacity: pressed ? 0.72 : 1,
                     },
                   ]}
                   accessibilityRole="button"
                   accessibilityLabel={`Open Room ${roomNumber} chat`}
                 >
                   <View style={styles.peerRoomLeft}>
-                    <View style={styles.avatarCluster}>
-                      <PeerAvatarStack
-                        theme={theme}
-                        ringColor={feedPillBg}
-                        size={23}
-                      />
-                      <View
-                        style={[
-                          styles.moreCountChip,
-                          {
-                            backgroundColor: theme.isDark
-                              ? '#1B2822'
-                              : '#E3ECE4',
-                            borderColor: feedPillBg,
-                          },
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.moreCountText,
-                            { color: theme.textPrimary },
-                          ]}
-                        >
-                          +8
-                        </Text>
-                      </View>
-                    </View>
-                    <View style={styles.peerCountCol}>
-                      <View style={styles.peerLiveLine}>
-                        <View
-                          style={[
-                            styles.feedDot,
-                            { backgroundColor: feedDotColor },
-                          ]}
-                        />
-                        <Text
-                          style={[
-                            styles.peerActiveText,
-                            { color: theme.textPrimary },
-                          ]}
-                        >
-                          {otherPeerCount} others · {otherPeerCount + 1} in room
-                        </Text>
-                      </View>
-                    </View>
+                    <PeerAvatarStack
+                      theme={theme}
+                      ringColor={theme.isDark ? '#121315' : '#EFEBE4'}
+                      size={26}
+                    />
+                    <Text
+                      style={[
+                        styles.peerActiveText,
+                        { color: theme.textPrimary },
+                      ]}
+                    >
+                      {otherPeerCount} others
+                    </Text>
                   </View>
 
                   <View
                     style={[
                       styles.roomChatBtn,
                       {
-                        backgroundColor: theme.isDark
-                          ? 'rgba(255, 255, 255, 0.055)'
-                          : 'rgba(30, 27, 24, 0.05)',
+                        backgroundColor: feedPillBg,
                         borderColor: feedPillBorder,
                       },
                     ]}
                   >
                     <MessageCircle
-                      size={13}
+                      size={13.5}
                       color={feedDotColor}
-                      strokeWidth={2.3}
+                      strokeWidth={2.2}
                     />
                     <Text
                       style={[
@@ -1718,41 +1685,33 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 999,
-    borderWidth: 1,
+    paddingHorizontal: 2,
+    paddingTop: 2,
+    paddingBottom: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   peerRoomLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-  },
-  peerCountCol: {
-    justifyContent: 'center',
-  },
-  peerLiveLine: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
+    gap: 10,
   },
   peerActiveText: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 12.5,
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontSize: 13,
     fontVariant: ['tabular-nums'],
   },
   roomChatBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6.5,
     borderRadius: 999,
     borderWidth: 1,
   },
   roomChatBtnText: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 12,
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontSize: 12.5,
   },
   chatUnreadDot: {
     width: 5.5,

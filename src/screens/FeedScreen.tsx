@@ -50,39 +50,53 @@ export const FeedScreen = React.memo(function FeedScreen({
   const [sessionMounted, setSessionMounted] = useState(false);
   const [sessionFade] = useState(() => new Animated.Value(0));
 
-  const handleSelectMode = useCallback((kind: FeedSessionKind) => {
-    setSessionKind(kind);
-    setSessionMounted(true);
-    sessionFade.setValue(0);
-    setStage('joining');
-  }, [sessionFade]);
+  const handleSelectMode = useCallback(
+    (kind: FeedSessionKind) => {
+      setSessionKind(kind);
+      setSessionMounted(true);
+      sessionFade.stopAnimation();
+      sessionFade.setValue(0);
+      setStage('joining');
+    },
+    [sessionFade]
+  );
 
   const handleTransitionComplete = useCallback(() => {
     setStage('session');
+    sessionFade.stopAnimation();
     Animated.timing(sessionFade, {
       toValue: 1,
-      duration: 240,
+      duration: 210,
       easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
     }).start();
   }, [sessionFade]);
 
   const handleBackToChooser = useCallback(() => {
+    // Flip stage immediately so chooser (already mounted underneath) takes input
+    // with zero blank flash or cold-mount stall while Practice slides out
+    setStage('chooser');
+    sessionFade.stopAnimation();
     Animated.timing(sessionFade, {
       toValue: 0,
-      duration: 150,
-      easing: Easing.in(Easing.cubic),
+      duration: 165,
+      easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
-    }).start(({ finished }) => {
-      if (finished) {
-        setStage('chooser');
-      }
-    });
+    }).start();
   }, [sessionFade]);
+
+  const sessionSlideX = sessionFade.interpolate({
+    inputRange: [0, 1],
+    outputRange: [20, 0],
+  });
 
   return (
     <View style={styles.root}>
-      {stage === 'chooser' ? (
+      {/* Always keep chooser mounted underneath so going back is 0ms lag */}
+      <View
+        style={StyleSheet.absoluteFill}
+        pointerEvents={stage === 'chooser' ? 'auto' : 'none'}
+      >
         <FeedModeChooser
           theme={theme}
           isDark={isDark}
@@ -91,7 +105,7 @@ export const FeedScreen = React.memo(function FeedScreen({
           onOpenTopics={onOpenTopics}
           onSelectMode={handleSelectMode}
         />
-      ) : null}
+      </View>
 
       {sessionMounted ? (
         <Animated.View
@@ -99,7 +113,8 @@ export const FeedScreen = React.memo(function FeedScreen({
           style={[
             StyleSheet.absoluteFill,
             {
-              opacity: stage === 'chooser' ? 0 : sessionFade,
+              opacity: sessionFade,
+              transform: [{ translateX: sessionSlideX }],
             },
           ]}
         >

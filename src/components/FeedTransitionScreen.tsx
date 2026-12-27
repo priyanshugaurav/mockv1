@@ -26,7 +26,7 @@ import { ThemePalette } from '../theme/colors';
 import { hapticSuccess } from '../utils/haptics';
 
 const PRO_EASE = Easing.bezier(0.22, 1, 0.36, 1);
-const SCANNING_ROOMS = [118, 129, 136, GROUP_ROOM_NUMBER];
+const SCANNING_ROOMS = [118, 124, 131, 136, 139, GROUP_ROOM_NUMBER];
 
 interface FeedTransitionScreenProps {
   kind: FeedSessionKind;
@@ -39,8 +39,8 @@ interface FeedTransitionScreenProps {
 /**
  * Intentional intermission screen bridging the Practice chooser and the reel:
  * - Solo: calm mascot arrival + hairline rule settle (~820ms)
- * - Group: live matchmaking pulse across 142 rooms, landing in Room #142
- *   with staggered peer avatar pop-ins for 12 others (~1.75s)
+ * - Group: live matchmaking pulse across 142 rooms (~4.0s total), landing in
+ *   Room #142 with staggered peer avatar pop-ins for 12 others
  */
 export function FeedTransitionScreen({
   kind,
@@ -109,21 +109,21 @@ export function FeedTransitionScreen({
       };
     }
 
-    // Group mode: delicate concentric pulse rings across 142 live rooms
+    // Group mode: delicate concentric pulse rings contained inside mascotWrap
     const loopA = Animated.loop(
       Animated.timing(pulseA, {
         toValue: 1,
-        duration: 1450,
+        duration: 1650,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       })
     );
     const loopB = Animated.loop(
       Animated.sequence([
-        Animated.delay(650),
+        Animated.delay(780),
         Animated.timing(pulseB, {
           toValue: 1,
-          duration: 1450,
+          duration: 1650,
           easing: Easing.out(Easing.cubic),
           useNativeDriver: true,
         }),
@@ -137,7 +137,7 @@ export function FeedTransitionScreen({
       setScanIdx((prev) =>
         prev < SCANNING_ROOMS.length - 1 ? prev + 1 : prev
       );
-    }, 175);
+    }, 315);
 
     const matchTimer = setTimeout(() => {
       if (!active) return;
@@ -148,26 +148,26 @@ export function FeedTransitionScreen({
       Animated.spring(matchPop, {
         toValue: 1,
         damping: 13,
-        stiffness: 220,
+        stiffness: 210,
         useNativeDriver: true,
       }).start();
 
       Animated.stagger(
-        60,
+        85,
         avatarAnims.map((a) =>
           Animated.spring(a, {
             toValue: 1,
             damping: 12,
-            stiffness: 240,
+            stiffness: 220,
             useNativeDriver: true,
           })
         )
       ).start();
-    }, 640);
+    }, 1880);
 
     const doneTimer = setTimeout(() => {
       if (active) finishNow();
-    }, 1750);
+    }, 3790);
 
     return () => {
       active = false;
@@ -203,19 +203,19 @@ export function FeedTransitionScreen({
 
   const pulseAScale = pulseA.interpolate({
     inputRange: [0, 1],
-    outputRange: [0.7, 2.3],
+    outputRange: [0.92, 1.48],
   });
   const pulseAOpacity = pulseA.interpolate({
-    inputRange: [0, 0.2, 1],
-    outputRange: [0, 0.22, 0],
+    inputRange: [0, 0.25, 1],
+    outputRange: [0, 0.28, 0],
   });
   const pulseBScale = pulseB.interpolate({
     inputRange: [0, 1],
-    outputRange: [0.7, 2.3],
+    outputRange: [0.92, 1.48],
   });
   const pulseBOpacity = pulseB.interpolate({
-    inputRange: [0, 0.2, 1],
-    outputRange: [0, 0.18, 0],
+    inputRange: [0, 0.25, 1],
+    outputRange: [0, 0.22, 0],
   });
 
   const currentRoomNum = matched
@@ -280,7 +280,7 @@ export function FeedTransitionScreen({
           ) : null}
 
           <Animated.View style={{ transform: [{ scale: enterScale }] }}>
-            <CharacterMascot size={78} />
+            <CharacterMascot size={108} />
           </Animated.View>
         </View>
 
@@ -447,69 +447,71 @@ const styles = StyleSheet.create({
   centerStage: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 32,
-    gap: 12,
+    paddingHorizontal: 28,
+    gap: 15,
   },
   mascotWrap: {
-    width: 112,
-    height: 112,
+    width: 172,
+    height: 172,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 4,
+    marginBottom: 8,
+    overflow: 'visible',
   },
   pulseRing: {
     position: 'absolute',
-    width: 96,
-    height: 96,
-    borderRadius: 48,
-    borderWidth: 1.25,
+    width: 112,
+    height: 112,
+    borderRadius: 56,
+    borderWidth: 1.5,
   },
   kickerPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 7,
     borderRadius: 999,
     borderWidth: 1,
-    paddingHorizontal: 11,
-    paddingVertical: 5,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
   },
   liveDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
   },
   kickerText: {
     fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 10.5,
-    letterSpacing: 1.1,
+    fontSize: 12,
+    letterSpacing: 1,
     fontVariant: ['tabular-nums'],
   },
   title: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 28,
-    letterSpacing: -0.7,
+    fontSize: 33,
+    letterSpacing: -0.9,
     textAlign: 'center',
   },
   rule: {
-    width: 108,
-    height: 1.5,
+    width: 132,
+    height: 2,
     borderRadius: 1,
     opacity: 0.72,
     marginVertical: 2,
   },
   subtitle: {
     fontFamily: 'PlusJakartaSans_500Medium',
-    fontSize: 13.5,
+    fontSize: 15.5,
+    lineHeight: 22,
     textAlign: 'center',
   },
   groupMatchBox: {
     alignItems: 'center',
-    gap: 16,
-    minHeight: 92,
+    gap: 20,
+    minHeight: 118,
   },
   peersShowcase: {
     alignItems: 'center',
-    gap: 9,
+    gap: 11,
   },
   avatarsRow: {
     flexDirection: 'row',
@@ -517,34 +519,34 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   peerAvatar: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    borderWidth: 2,
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    borderWidth: 2.5,
     alignItems: 'center',
     justifyContent: 'center',
   },
   peerInitial: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 13,
+    fontSize: 16,
     color: '#FAF8F4',
   },
   moreChip: {
-    height: 36,
-    minWidth: 38,
-    paddingHorizontal: 8,
-    borderRadius: 18,
-    borderWidth: 2,
+    height: 46,
+    minWidth: 48,
+    paddingHorizontal: 10,
+    borderRadius: 23,
+    borderWidth: 2.5,
     alignItems: 'center',
     justifyContent: 'center',
   },
   moreChipText: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 12,
+    fontSize: 13.5,
     fontVariant: ['tabular-nums'],
   },
   namesCaption: {
     fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontSize: 12,
+    fontSize: 13.5,
   },
 });
