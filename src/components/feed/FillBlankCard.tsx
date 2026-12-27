@@ -1,8 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, {
+  Easing,
   useAnimatedStyle,
   useSharedValue,
+  withSequence,
+  withTiming,
 } from 'react-native-reanimated';
 import {
   FeedCardCompletion,
@@ -14,11 +17,7 @@ import {
   hapticLight,
   hapticSuccess,
 } from '../../utils/haptics';
-import {
-  getGamePalette,
-  triggerShakeSequence,
-  triggerSnapSequence,
-} from './feedGameShared';
+import { getGamePalette, triggerSnapSequence } from './feedGameShared';
 
 interface BlankSlotProps {
   value: string | undefined;
@@ -42,7 +41,12 @@ function BlankSlot({
     if (grade === 'correct' || (value && grade === 'idle')) {
       scale.value = triggerSnapSequence();
     } else if (grade === 'wrong') {
-      translateX.value = triggerShakeSequence();
+      translateX.value = withSequence(
+        withTiming(-5, { duration: 48, easing: Easing.inOut(Easing.sin) }),
+        withTiming(5, { duration: 58, easing: Easing.inOut(Easing.sin) }),
+        withTiming(-2, { duration: 48, easing: Easing.inOut(Easing.sin) }),
+        withTiming(0, { duration: 44, easing: Easing.out(Easing.cubic) })
+      );
     }
   }, [grade, scale, translateX, value]);
 
@@ -57,7 +61,9 @@ function BlankSlot({
         ? palette.errorBg
         : value
           ? palette.activeBg
-          : 'transparent';
+          : isActive
+            ? 'rgba(168, 88, 79, 0.08)'
+            : 'transparent';
 
   const border =
     grade === 'correct'
@@ -82,7 +88,9 @@ function BlankSlot({
           },
         ]}
         accessibilityRole="button"
-        accessibilityLabel={value ? `Filled blank ${value}, tap to clear` : 'Empty blank'}
+        accessibilityLabel={
+          value ? `Filled blank ${value}, tap to clear` : 'Empty blank'
+        }
       >
         <Text
           style={[
@@ -95,11 +103,13 @@ function BlankSlot({
                     ? palette.error
                     : value
                       ? palette.textPrimary
-                      : palette.textMuted,
+                      : isActive
+                        ? palette.terracotta
+                        : palette.textMuted,
             },
           ]}
         >
-          {value ?? ' ? '}
+          {value ?? '?'}
         </Text>
       </Pressable>
     </Animated.View>
@@ -112,14 +122,11 @@ interface FillBlankCardProps {
   isCompleted: boolean;
   onComplete: (result: FeedCardCompletion) => void;
   metaTrailing?: React.ReactNode;
-  toolbarSlot?: React.ReactNode;
-  interactionHeight?: number;
-  pinHeaderTop?: boolean;
 }
 
 /**
- * Formula fill-in-the-blank card with inline dashed `[ ? ]` slots and a thumb-zone
- * chip bank (3–4 chips). Auto-grades as soon as every blank is filled.
+ * Formula fill-in-the-blank card with centered inline slots and a perfectly
+ * symmetric 2×2 (for 4 chips) or 1×3 (for 3 chips) option bank.
  */
 export const FillBlankCard = React.memo(function FillBlankCard({
   card,
@@ -127,9 +134,6 @@ export const FillBlankCard = React.memo(function FillBlankCard({
   isCompleted,
   onComplete,
   metaTrailing,
-  toolbarSlot,
-  interactionHeight,
-  pinHeaderTop = false,
 }: FillBlankCardProps) {
   const palette = useMemo(() => getGamePalette(theme), [theme]);
 
@@ -191,7 +195,16 @@ export const FillBlankCard = React.memo(function FillBlankCard({
         });
       }
     },
-    [activeBlankId, blankIds, card.correctMap, card.id, fills, graded, onComplete, usedChips]
+    [
+      activeBlankId,
+      blankIds,
+      card.correctMap,
+      card.id,
+      fills,
+      graded,
+      onComplete,
+      usedChips,
+    ]
   );
 
   const handleTapBlank = useCallback(
@@ -209,31 +222,45 @@ export const FillBlankCard = React.memo(function FillBlankCard({
 
   const isAllCorrect =
     graded &&
-    blankIds.every((id) => (fills[id] ?? card.correctMap[id]) === card.correctMap[id]);
+    blankIds.every(
+      (id) => (fills[id] ?? card.correctMap[id]) === card.correctMap[id]
+    );
   const hasWrongSlot =
     graded &&
-    blankIds.some((id) => fills[id] !== undefined && fills[id] !== card.correctMap[id]);
+    blankIds.some(
+      (id) => fills[id] !== undefined && fills[id] !== card.correctMap[id]
+    );
 
-  const isSplit = toolbarSlot !== undefined && interactionHeight !== undefined;
+  // Build symmetric rows: 2x2 for 4 chips, single 1xN row for <=3 chips
+  const chipRows = useMemo(() => {
+    if (card.bank.length === 4) {
+      return [card.bank.slice(0, 2), card.bank.slice(2, 4)];
+    }
+    return [card.bank];
+  }, [card.bank]);
 
-  const renderMeta = () => (
-    <View style={styles.metaRow}>
-      <Text style={[styles.typeBadge, { color: palette.terracotta }]}>
-        FILL BLANK
-      </Text>
-      <Text style={[styles.metaDot, { color: palette.textMuted }]}>·</Text>
-      <Text
-        style={[styles.tagText, { color: palette.textSecondary }]}
-        numberOfLines={1}
-      >
-        {card.tag}
-      </Text>
-      {metaTrailing}
-    </View>
-  );
+  return (
+    <View style={styles.root}>
+      <View style={styles.metaRow}>
+        <Text style={[styles.typeBadge, { color: palette.terracotta }]}>
+          FILL BLANK
+        </Text>
+        <Text style={[styles.metaDot, { color: palette.textMuted }]}>·</Text>
+        <Text
+          style={[styles.tagText, { color: palette.textSecondary }]}
+          numberOfLines={1}
+        >
+          {card.tag}
+        </Text>
+        {metaTrailing}
+      </View>
 
-  const renderInteractive = () => (
-    <>
+      {card.prompt ? (
+        <Text style={[styles.prompt, { color: palette.textPrimary }]}>
+          {card.prompt}
+        </Text>
+      ) : null}
+
       {/* Inline Formula Canvas */}
       <View
         style={[
@@ -254,7 +281,9 @@ export const FillBlankCard = React.memo(function FillBlankCard({
               );
             }
 
-            const filledVal = fills[part.blankId] ?? (isCompleted ? card.correctMap[part.blankId] : undefined);
+            const filledVal =
+              fills[part.blankId] ??
+              (isCompleted ? card.correctMap[part.blankId] : undefined);
             const isSlotRight =
               graded && filledVal === card.correctMap[part.blankId];
             const grade = graded
@@ -285,44 +314,68 @@ export const FillBlankCard = React.memo(function FillBlankCard({
           ]}
         >
           <Text style={[styles.correctionLabel, { color: palette.emerald }]}>
-            Correct:
+            CORRECT
           </Text>
           <Text style={[styles.correctionValue, { color: palette.textPrimary }]}>
             {card.formulaParts
-              .map((p) => (typeof p === 'string' ? p : card.correctMap[p.blankId]))
+              .map((p) =>
+                typeof p === 'string' ? p : card.correctMap[p.blankId]
+              )
               .join('')}
           </Text>
         </View>
       ) : null}
 
-      {/* Chip Bank in Thumb Zone */}
-      <View style={styles.bankWrap}>
-        {card.bank.map((chip) => {
-          const isUsed = usedChips.has(chip);
-          const isDisabled = graded || isUsed;
+      {/* Symmetric Equal-Width Option Bank */}
+      <View style={styles.bankSection}>
+        <Text style={[styles.bankEyebrow, { color: palette.textMuted }]}>
+          OPTIONS
+        </Text>
 
-          return (
-            <Pressable
-              key={chip}
-              disabled={isDisabled}
-              onPress={() => handleTapChip(chip)}
-              style={({ pressed }) => [
-                styles.chip,
-                {
-                  backgroundColor: isUsed ? 'transparent' : palette.cardBg,
-                  borderColor: isUsed ? palette.divider : palette.cardBorder,
-                  opacity: isUsed ? 0.35 : pressed ? 0.7 : 1,
-                },
-              ]}
-              accessibilityRole="button"
-              accessibilityState={{ disabled: isDisabled }}
-            >
-              <Text style={[styles.chipText, { color: palette.textPrimary }]}>
-                {chip}
-              </Text>
-            </Pressable>
-          );
-        })}
+        <View style={styles.bankGrid}>
+          {chipRows.map((row, rIdx) => (
+            <View key={`row-${rIdx}`} style={styles.bankRow}>
+              {row.map((chip) => {
+                const isUsed = usedChips.has(chip);
+                const isDisabled = graded || isUsed;
+
+                return (
+                  <Pressable
+                    key={chip}
+                    disabled={isDisabled}
+                    onPress={() => handleTapChip(chip)}
+                    style={({ pressed }) => [
+                      styles.chip,
+                      {
+                        backgroundColor: isUsed
+                          ? 'transparent'
+                          : palette.cardBg,
+                        borderColor: isUsed
+                          ? palette.divider
+                          : palette.cardBorder,
+                        borderStyle: isUsed ? 'dashed' : 'solid',
+                        opacity: isUsed ? 0.35 : pressed ? 0.72 : 1,
+                        transform: [{ scale: pressed && !isDisabled ? 0.97 : 1 }],
+                      },
+                    ]}
+                    accessibilityRole="button"
+                    accessibilityState={{ disabled: isDisabled }}
+                  >
+                    <Text
+                      style={[
+                        styles.chipText,
+                        { color: palette.textPrimary },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {chip}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          ))}
+        </View>
       </View>
 
       <Text
@@ -341,50 +394,8 @@ export const FillBlankCard = React.memo(function FillBlankCard({
           ? hasWrongSlot
             ? 'Review the formula above'
             : 'Formula locked in'
-          : 'Tap a chip to fill · tap a filled blank to return it'}
+          : 'Tap an option to fill · tap a filled slot to clear'}
       </Text>
-    </>
-  );
-
-  if (pinHeaderTop && !isSplit) {
-    return (
-      <View style={styles.rootPinned}>
-        {renderMeta()}
-        <View style={styles.pinnedBody}>
-          {card.prompt ? (
-            <Text style={[styles.prompt, { color: palette.textPrimary }]}>
-              {card.prompt}
-            </Text>
-          ) : null}
-          {renderInteractive()}
-        </View>
-      </View>
-    );
-  }
-
-  return (
-    <View style={[styles.root, isSplit && styles.rootSplit]}>
-      <View style={isSplit ? styles.promptStage : styles.inlineStage}>
-        {renderMeta()}
-
-        {card.prompt ? (
-          <Text style={[styles.prompt, { color: palette.textPrimary }]}>
-            {card.prompt}
-          </Text>
-        ) : null}
-      </View>
-
-      {toolbarSlot}
-
-      <View
-        style={
-          isSplit
-            ? [styles.interactionZone, { height: interactionHeight }]
-            : styles.inlineBody
-        }
-      >
-        {renderInteractive()}
-      </View>
     </View>
   );
 });
@@ -393,37 +404,6 @@ const styles = StyleSheet.create({
   root: {
     width: '100%',
     gap: 16,
-  },
-  rootSplit: {
-    flex: 1,
-    gap: 0,
-    justifyContent: 'space-between',
-  },
-  rootPinned: {
-    flex: 1,
-    width: '100%',
-  },
-  pinnedBody: {
-    flex: 1,
-    justifyContent: 'center',
-    gap: 14,
-  },
-  inlineStage: {
-    gap: 12,
-  },
-  promptStage: {
-    flex: 1,
-    justifyContent: 'center',
-    gap: 12,
-    paddingBottom: 10,
-  },
-  inlineBody: {
-    gap: 14,
-  },
-  interactionZone: {
-    width: '100%',
-    justifyContent: 'center',
-    gap: 14,
   },
   metaRow: {
     flexDirection: 'row',
@@ -455,7 +435,7 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     borderWidth: 1,
     paddingHorizontal: 18,
-    paddingVertical: 24,
+    paddingVertical: 26,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -469,13 +449,13 @@ const styles = StyleSheet.create({
   formulaText: {
     fontFamily: 'PlusJakartaSans_700Bold',
     fontSize: 21,
-    lineHeight: 30,
+    lineHeight: 32,
     fontVariant: ['tabular-nums'],
   },
   slot: {
-    minWidth: 56,
-    height: 38,
-    borderRadius: 10,
+    minWidth: 58,
+    height: 40,
+    borderRadius: 11,
     borderWidth: 1.5,
     paddingHorizontal: 12,
     alignItems: 'center',
@@ -493,11 +473,12 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 1,
     paddingHorizontal: 12,
-    paddingVertical: 9,
+    paddingVertical: 10,
   },
   correctionLabel: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 12,
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontSize: 10,
+    letterSpacing: 1,
   },
   correctionValue: {
     fontFamily: 'PlusJakartaSans_700Bold',
@@ -505,24 +486,34 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
     flexShrink: 1,
   },
-  bankWrap: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+  bankSection: {
+    gap: 8,
+  },
+  bankEyebrow: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 10,
+    letterSpacing: 1.3,
+    paddingHorizontal: 2,
+  },
+  bankGrid: {
     gap: 10,
-    marginTop: 4,
+  },
+  bankRow: {
+    flexDirection: 'row',
+    gap: 10,
   },
   chip: {
-    minWidth: 74,
-    height: 48,
-    borderRadius: 14,
+    flex: 1,
+    height: 54,
+    borderRadius: 15,
     borderWidth: 1,
-    paddingHorizontal: 18,
+    paddingHorizontal: 14,
     alignItems: 'center',
     justifyContent: 'center',
   },
   chipText: {
     fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 17,
+    fontSize: 18,
     fontVariant: ['tabular-nums'],
   },
   hintText: {

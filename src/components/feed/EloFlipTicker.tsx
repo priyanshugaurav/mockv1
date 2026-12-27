@@ -8,21 +8,20 @@ import Animated, {
   withSequence,
   withTiming,
 } from 'react-native-reanimated';
-import { Flame } from 'lucide-react-native';
+import { Check, Flame, X } from 'lucide-react-native';
 import { ThemePalette } from '../../theme/colors';
 import { getGamePalette } from './feedGameShared';
 
-export interface EloFlipEvent {
+export interface PracticeFlipEvent {
   id: number;
-  fromElo: number;
-  toElo: number;
-  delta: number;
+  prevDone: number;
+  nextDone: number;
   correct: boolean;
   streak: number;
 }
 
 interface EloFlipTickerProps {
-  event: EloFlipEvent | null;
+  event: PracticeFlipEvent | null;
   theme: ThemePalette;
   topInset: number;
   onFinished: () => void;
@@ -31,10 +30,9 @@ interface EloFlipTickerProps {
 const SLOT_H = 22;
 
 /**
- * Chess.com / split-flap style top micro-ticker:
- * - Invisible when idle (0 layout space, zero screen dimming, zero Knight clutter)
- * - Drops cleanly from top, flips `1,480 → 1,485` (rolls up on gain, down on loss)
- * - 100% UI-thread Reanimated (zero SVGs, zero elevation shadows, zero intervals)
+ * Minimal top split-flap ticker for Practice Feed (ZERO ELO rating):
+ * - Rolls solved count upward (`3 → 4 done`) with Check/X + optional flame streak
+ * - 100% UI-thread Reanimated, invisible when idle, never dims or blocks input
  */
 export const EloFlipTicker = React.memo(function EloFlipTicker({
   event,
@@ -49,7 +47,7 @@ export const EloFlipTicker = React.memo(function EloFlipTicker({
   const pillY = useSharedValue(-46);
   const pillOpacity = useSharedValue(0);
   const flipProgress = useSharedValue(0);
-  const deltaScale = useSharedValue(0.8);
+  const badgeScale = useSharedValue(0.75);
 
   useEffect(() => {
     if (!event || eventId <= 0) {
@@ -66,27 +64,24 @@ export const EloFlipTicker = React.memo(function EloFlipTicker({
     pillY.value = -44;
     pillOpacity.value = 0;
     flipProgress.value = 0;
-    deltaScale.value = 0.78;
+    badgeScale.value = 0.72;
 
-    // 1. Drop down cleanly from top edge
     pillOpacity.value = withTiming(1, { duration: 130, easing: snappyOut });
     pillY.value = withTiming(0, { duration: 165, easing: snappyOut });
 
-    // 2. Flip old rating out & new rating in (after brief settle so eye reads change)
     flipProgress.value = withDelay(
-      140,
+      120,
       withTiming(1, { duration: 220, easing: snappyOut })
     );
-    deltaScale.value = withDelay(
-      120,
+    badgeScale.value = withDelay(
+      90,
       withSequence(
-        withTiming(1.14, { duration: 100, easing: snappyOut }),
+        withTiming(1.12, { duration: 100, easing: snappyOut }),
         withTiming(1, { duration: 110, easing: Easing.out(Easing.cubic) })
       )
     );
 
-    // 3. Hold calmly, then slide back out of sight
-    const holdMs = 960;
+    const holdMs = 920;
     const exitMs = 175;
     const exitTimer = setTimeout(() => {
       if (!active) return;
@@ -103,28 +98,25 @@ export const EloFlipTicker = React.memo(function EloFlipTicker({
       clearTimeout(exitTimer);
       clearTimeout(doneTimer);
     };
-  }, [deltaScale, event, eventId, flipProgress, onFinished, pillOpacity, pillY]);
+  }, [badgeScale, event, eventId, flipProgress, onFinished, pillOpacity, pillY]);
 
   const pillStyle = useAnimatedStyle(() => ({
     opacity: pillOpacity.value,
     transform: [{ translateY: pillY.value }],
   }));
 
-  // Direction: gains roll upward like a rising odometer; losses roll downward
-  const dir = isWin ? -1 : 1;
-
   const oldDigitStyle = useAnimatedStyle(() => ({
     opacity: Math.max(0, 1 - flipProgress.value * 1.4),
-    transform: [{ translateY: dir * flipProgress.value * SLOT_H }],
+    transform: [{ translateY: -flipProgress.value * SLOT_H }],
   }));
 
   const newDigitStyle = useAnimatedStyle(() => ({
     opacity: Math.min(1, flipProgress.value * 1.35),
-    transform: [{ translateY: -dir * (1 - flipProgress.value) * SLOT_H }],
+    transform: [{ translateY: (1 - flipProgress.value) * SLOT_H }],
   }));
 
-  const deltaStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: deltaScale.value }],
+  const iconStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: badgeScale.value }],
   }));
 
   const accent = isWin ? palette.emerald : palette.error;
@@ -132,11 +124,11 @@ export const EloFlipTicker = React.memo(function EloFlipTicker({
   const pillBg = theme.isDark ? '#18181D' : '#FAF8F4';
   const borderCol = isWin
     ? theme.isDark
-      ? 'rgba(60, 163, 104, 0.42)'
-      : 'rgba(46, 125, 79, 0.36)'
+      ? 'rgba(60, 163, 104, 0.40)'
+      : 'rgba(46, 125, 79, 0.34)'
     : theme.isDark
-      ? 'rgba(201, 90, 82, 0.42)'
-      : 'rgba(169, 63, 57, 0.34)';
+      ? 'rgba(201, 90, 82, 0.40)'
+      : 'rgba(169, 63, 57, 0.32)';
 
   return (
     <View
@@ -154,45 +146,53 @@ export const EloFlipTicker = React.memo(function EloFlipTicker({
           pillStyle,
         ]}
       >
-        {/* Split-flap rating slot */}
-        <View style={styles.flipWindow}>
-          <Animated.Text
-            style={[
-              styles.eloDigits,
-              styles.absDigit,
-              { color: theme.textSecondary },
-              oldDigitStyle,
-            ]}
-          >
-            {event ? event.fromElo.toLocaleString('en-US') : ''}
-          </Animated.Text>
-          <Animated.Text
-            style={[
-              styles.eloDigits,
-              { color: theme.textPrimary },
-              newDigitStyle,
-            ]}
-          >
-            {event ? event.toElo.toLocaleString('en-US') : ''}
-          </Animated.Text>
+        <Animated.View
+          style={[styles.statusDot, { backgroundColor: accent }, iconStyle]}
+        >
+          {isWin ? (
+            <Check size={11.5} color="#FAF8F4" strokeWidth={3.2} />
+          ) : (
+            <X size={11} color="#FAF8F4" strokeWidth={3.2} />
+          )}
+        </Animated.View>
+
+        <View style={styles.flipWrap}>
+          <View style={styles.flipWindow}>
+            <Animated.Text
+              style={[
+                styles.countDigits,
+                styles.absDigit,
+                { color: theme.textSecondary },
+                oldDigitStyle,
+              ]}
+            >
+              {event ? `${event.prevDone}` : ''}
+            </Animated.Text>
+            <Animated.Text
+              style={[
+                styles.countDigits,
+                { color: theme.textPrimary },
+                newDigitStyle,
+              ]}
+            >
+              {event ? `${event.nextDone}` : ''}
+            </Animated.Text>
+          </View>
+          <Text style={[styles.doneLabel, { color: theme.textSecondary }]}>
+            done
+          </Text>
         </View>
 
-        <Text style={[styles.sep, { color: theme.textMuted }]}>·</Text>
-
-        {/* Delta readout */}
-        <Animated.Text
-          style={[styles.deltaText, { color: accent }, deltaStyle]}
-        >
-          {event ? (isWin ? `+${event.delta}` : `${event.delta}`) : ''}
-        </Animated.Text>
-
         {event && isWin && event.streak >= 2 ? (
-          <View style={styles.streakWrap}>
-            <Flame size={11.5} color={goldColor} fill={goldColor} />
-            <Text style={[styles.streakNum, { color: goldColor }]}>
-              {event.streak}
-            </Text>
-          </View>
+          <>
+            <Text style={[styles.sep, { color: theme.textMuted }]}>·</Text>
+            <View style={styles.streakWrap}>
+              <Flame size={12} color={goldColor} fill={goldColor} />
+              <Text style={[styles.streakNum, { color: goldColor }]}>
+                {event.streak}
+              </Text>
+            </View>
+          </>
         ) : null}
       </Animated.View>
     </View>
@@ -211,14 +211,27 @@ const styles = StyleSheet.create({
     height: 36,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 14,
+    paddingLeft: 9,
+    paddingRight: 13,
     borderRadius: 12,
     borderWidth: 1,
-    gap: 7,
+    gap: 8,
+  },
+  statusDot: {
+    width: 19,
+    height: 19,
+    borderRadius: 9.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  flipWrap: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 4,
   },
   flipWindow: {
     height: SLOT_H,
-    minWidth: 48,
+    minWidth: 16,
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
@@ -226,32 +239,28 @@ const styles = StyleSheet.create({
   absDigit: {
     position: 'absolute',
   },
-  eloDigits: {
+  countDigits: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
     fontSize: 14,
     lineHeight: SLOT_H,
-    letterSpacing: -0.3,
     fontVariant: ['tabular-nums'],
+  },
+  doneLabel: {
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontSize: 12.5,
   },
   sep: {
     fontFamily: 'PlusJakartaSans_700Bold',
     fontSize: 12,
   },
-  deltaText: {
-    fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 13.5,
-    letterSpacing: 0.1,
-    fontVariant: ['tabular-nums'],
-  },
   streakWrap: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 2,
-    marginLeft: 1,
+    gap: 2.5,
   },
   streakNum: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 11.5,
+    fontSize: 12.5,
     fontVariant: ['tabular-nums'],
   },
 });

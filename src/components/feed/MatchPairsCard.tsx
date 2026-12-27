@@ -1,11 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { LayoutChangeEvent, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, {
+  Easing,
   useAnimatedStyle,
   useSharedValue,
+  withSequence,
   withTiming,
 } from 'react-native-reanimated';
-import { Check } from 'lucide-react-native';
+import { Link2 } from 'lucide-react-native';
 import {
   FeedCardCompletion,
   MatchPairsCardData,
@@ -21,12 +23,12 @@ import {
   getGamePalette,
   SNAP_EASE,
   SNAP_MS,
-  triggerShakeSequence,
-  triggerSnapSequence,
 } from './feedGameShared';
 
 interface MatchTileProps {
+  side: 'left' | 'right';
   label: string;
+  pairNumber: number | null;
   isSelected: boolean;
   isMatched: boolean;
   isWrongFlash: boolean;
@@ -37,7 +39,9 @@ interface MatchTileProps {
 }
 
 const MatchTile = React.memo(function MatchTile({
+  side,
   label,
+  pairNumber,
   isSelected,
   isMatched,
   isWrongFlash,
@@ -51,13 +55,21 @@ const MatchTile = React.memo(function MatchTile({
 
   useEffect(() => {
     if (shakeKey > 0) {
-      translateX.value = triggerShakeSequence();
+      translateX.value = withSequence(
+        withTiming(-5, { duration: 48, easing: Easing.inOut(Easing.sin) }),
+        withTiming(5, { duration: 58, easing: Easing.inOut(Easing.sin) }),
+        withTiming(-2, { duration: 48, easing: Easing.inOut(Easing.sin) }),
+        withTiming(0, { duration: 44, easing: Easing.out(Easing.cubic) })
+      );
     }
   }, [shakeKey, translateX]);
 
   useEffect(() => {
     if (matchKey > 0) {
-      scale.value = triggerSnapSequence();
+      scale.value = withSequence(
+        withTiming(0.96, { duration: 50, easing: SNAP_EASE }),
+        withTiming(1, { duration: 95, easing: SNAP_EASE })
+      );
     }
   }, [matchKey, scale]);
 
@@ -81,6 +93,30 @@ const MatchTile = React.memo(function MatchTile({
         ? palette.activeBorder
         : palette.cardBorder;
 
+  const dotColor = isMatched
+    ? palette.emerald
+    : isWrongFlash
+      ? palette.error
+      : isSelected
+        ? palette.activeBorder
+        : palette.divider;
+
+  const pinBadge = isMatched && pairNumber !== null ? (
+    <View style={[styles.pairIndexBadge, { backgroundColor: palette.emerald }]}>
+      <Text style={styles.pairIndexText}>{pairNumber}</Text>
+    </View>
+  ) : (
+    <View
+      style={[
+        styles.connectorDot,
+        {
+          backgroundColor: isSelected || isWrongFlash ? dotColor : 'transparent',
+          borderColor: dotColor,
+        },
+      ]}
+    />
+  );
+
   return (
     <Animated.View style={[animStyle, isMatched && styles.matchedOpacity]}>
       <Pressable
@@ -88,28 +124,33 @@ const MatchTile = React.memo(function MatchTile({
         onPress={onPress}
         style={({ pressed }) => [
           styles.tile,
+          side === 'right' && styles.tileRight,
           {
             backgroundColor: bg,
             borderColor: border,
             borderWidth: isMatched || isSelected || isWrongFlash ? 1.5 : 1,
-            opacity: pressed && !isMatched ? 0.72 : 1,
+            transform: [{ scale: pressed && !isMatched ? 0.97 : 1 }],
+            opacity: pressed && !isMatched ? 0.8 : 1,
           },
         ]}
         accessibilityRole="button"
         accessibilityState={{ selected: isSelected, disabled: isMatched }}
       >
+        {side === 'right' ? pinBadge : null}
+
         <Text
           style={[
             styles.tileText,
             { color: isMatched ? palette.emerald : palette.textPrimary },
           ]}
-          numberOfLines={2}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.82}
         >
           {label}
         </Text>
-        {isMatched ? (
-          <Check size={14} color={palette.emerald} strokeWidth={3} />
-        ) : null}
+
+        {side === 'left' ? pinBadge : null}
       </Pressable>
     </Animated.View>
   );
@@ -121,14 +162,11 @@ interface MatchPairsCardProps {
   isCompleted: boolean;
   onComplete: (result: FeedCardCompletion) => void;
   metaTrailing?: React.ReactNode;
-  toolbarSlot?: React.ReactNode;
-  interactionHeight?: number;
-  pinHeaderTop?: boolean;
 }
 
 /**
- * Two-column tap-to-match card (4 pairs max, deterministically shuffled right column).
- * Matches lock with emerald border + haptic success; mismatches briefly shake red.
+ * Symmetric two-column tap-to-match drill card with column labels, center
+ * connector dots, and numbered emerald pair badges so matched links read at a glance.
  */
 export const MatchPairsCard = React.memo(function MatchPairsCard({
   card,
@@ -136,9 +174,6 @@ export const MatchPairsCard = React.memo(function MatchPairsCard({
   isCompleted,
   onComplete,
   metaTrailing,
-  toolbarSlot,
-  interactionHeight,
-  pinHeaderTop = false,
 }: MatchPairsCardProps) {
   const palette = useMemo(() => getGamePalette(theme), [theme]);
   const pairs = useMemo(() => card.pairs.slice(0, 4), [card.pairs]);
@@ -156,6 +191,7 @@ export const MatchPairsCard = React.memo(function MatchPairsCard({
   } | null>(null);
   const [shakeTicks, setShakeTicks] = useState<Record<string, number>>({});
   const [matchTicks, setMatchTicks] = useState<Record<string, number>>({});
+  const [trackWidth, setTrackWidth] = useState(0);
 
   const mistakesRef = useRef(0);
   const startMsRef = useRef(0);
@@ -174,10 +210,22 @@ export const MatchPairsCard = React.memo(function MatchPairsCard({
     completedRef.current = isCompleted;
   }, [isCompleted]);
 
+  const handleTrackLayout = useCallback((e: LayoutChangeEvent) => {
+    const w = e.nativeEvent.layout.width;
+    if (w > 0) setTrackWidth(w);
+  }, []);
+
   const progressStyle = useAnimatedStyle(() => ({
-    transform: [{ scaleX: progress.value }],
-    transformOrigin: 'left',
+    width: trackWidth > 0 ? trackWidth * progress.value : '0%',
   }));
+
+  const pairIndexById = useMemo(() => {
+    const map: Record<string, number> = {};
+    pairs.forEach((p, idx) => {
+      map[p.id] = idx + 1;
+    });
+    return map;
+  }, [pairs]);
 
   const evaluatePair = useCallback(
     (leftId: string, rightId: string) => {
@@ -196,7 +244,7 @@ export const MatchPairsCard = React.memo(function MatchPairsCard({
           [`R-${rightId}`]: (prev[`R-${rightId}`] ?? 0) + 1,
         }));
         progress.value = withTiming(nextMatched.size / pairs.length, {
-          duration: SNAP_MS,
+          duration: SNAP_MS + 60,
           easing: SNAP_EASE,
         });
         hapticSuccess();
@@ -224,7 +272,7 @@ export const MatchPairsCard = React.memo(function MatchPairsCard({
           setWrongPair(null);
           setSelectedLeft(null);
           setSelectedRight(null);
-        }, 220);
+        }, 250);
       }
     },
     [card.id, matchedIds, onComplete, pairs.length, progress]
@@ -262,174 +310,119 @@ export const MatchPairsCard = React.memo(function MatchPairsCard({
     [evaluatePair, matchedIds, selectedLeft, selectedRight, wrongPair]
   );
 
-  const isSplit = toolbarSlot !== undefined && interactionHeight !== undefined;
-
-  if (pinHeaderTop && !isSplit) {
-    return (
-      <View style={styles.rootPinned}>
-        <View style={styles.metaRow}>
-          <Text style={[styles.typeBadge, { color: palette.terracotta }]}>
-            MATCH PAIRS
-          </Text>
-          <Text style={[styles.metaDot, { color: palette.textMuted }]}>·</Text>
-          <Text
-            style={[styles.tagText, { color: palette.textSecondary }]}
-            numberOfLines={1}
-          >
-            {card.tag}
-          </Text>
-          {metaTrailing}
-        </View>
-
-        <View style={styles.pinnedBody}>
-          <Text style={[styles.prompt, { color: palette.textPrimary }]}>
-            {card.prompt}
-          </Text>
-
-          <View style={[styles.progressTrack, { backgroundColor: palette.divider }]}>
-            <Animated.View
-              style={[
-                styles.progressFill,
-                { backgroundColor: palette.emerald },
-                progressStyle,
-              ]}
-            />
-          </View>
-
-          <View style={styles.columnsWrap}>
-            <View style={styles.col}>
-              {pairs.map((p) => (
-                <MatchTile
-                  key={`L-${p.id}`}
-                  label={p.left}
-                  isSelected={selectedLeft === p.id}
-                  isMatched={isCompleted || matchedIds.has(p.id)}
-                  isWrongFlash={wrongPair?.leftId === p.id}
-                  shakeKey={shakeTicks[`L-${p.id}`] ?? 0}
-                  matchKey={matchTicks[`L-${p.id}`] ?? 0}
-                  palette={palette}
-                  onPress={() => handleTapLeft(p.id)}
-                />
-              ))}
-            </View>
-
-            <View style={styles.col}>
-              {shuffledRight.map((p) => (
-                <MatchTile
-                  key={`R-${p.id}`}
-                  label={p.right}
-                  isSelected={selectedRight === p.id}
-                  isMatched={isCompleted || matchedIds.has(p.id)}
-                  isWrongFlash={wrongPair?.rightId === p.id}
-                  shakeKey={shakeTicks[`R-${p.id}`] ?? 0}
-                  matchKey={matchTicks[`R-${p.id}`] ?? 0}
-                  palette={palette}
-                  onPress={() => handleTapRight(p.id)}
-                />
-              ))}
-            </View>
-          </View>
-
-          <Text style={[styles.hintText, { color: palette.textMuted }]}>
-            {isCompleted
-              ? 'All pairs matched'
-              : selectedLeft || selectedRight
-                ? `Tap the matching tile across · ${matchedIds.size}/${pairs.length}`
-                : `Tap left, then tap its match · ${matchedIds.size}/${pairs.length}`}
-          </Text>
-        </View>
-      </View>
-    );
-  }
+  const matchedCount = isCompleted ? pairs.length : matchedIds.size;
 
   return (
-    <View style={[styles.root, isSplit && styles.rootSplit]}>
-      <View style={isSplit ? styles.promptStage : styles.inlineStage}>
-        {/* Compact Header Metadata */}
-        <View style={styles.metaRow}>
-          <Text style={[styles.typeBadge, { color: palette.terracotta }]}>
-            MATCH PAIRS
-          </Text>
-          <Text style={[styles.metaDot, { color: palette.textMuted }]}>·</Text>
-          <Text
-            style={[styles.tagText, { color: palette.textSecondary }]}
-            numberOfLines={1}
-          >
-            {card.tag}
-          </Text>
-          {metaTrailing ?? (
-            <Text style={[styles.counterText, { color: palette.textSecondary }]}>
-              {isCompleted ? pairs.length : matchedIds.size}/{pairs.length}
-            </Text>
-          )}
-        </View>
-
-        <Text style={[styles.prompt, { color: palette.textPrimary }]}>
-          {card.prompt}
+    <View style={styles.root}>
+      {/* Clean Header Row */}
+      <View style={styles.metaRow}>
+        <Text style={[styles.typeBadge, { color: palette.terracotta }]}>
+          MATCH PAIRS
         </Text>
-
-        {/* Thin Hairline Progress Rail */}
-        <View style={[styles.progressTrack, { backgroundColor: palette.divider }]}>
-          <Animated.View
-            style={[
-              styles.progressFill,
-              { backgroundColor: palette.emerald },
-              progressStyle,
-            ]}
-          />
-        </View>
+        <Text style={[styles.metaDot, { color: palette.textMuted }]}>·</Text>
+        <Text
+          style={[styles.tagText, { color: palette.textSecondary }]}
+          numberOfLines={1}
+        >
+          {card.tag}
+        </Text>
+        {metaTrailing ?? (
+          <Text style={[styles.counterText, { color: palette.textSecondary }]}>
+            {matchedCount}/{pairs.length}
+          </Text>
+        )}
       </View>
 
-      {toolbarSlot}
+      <Text style={[styles.prompt, { color: palette.textPrimary }]}>
+        {card.prompt}
+      </Text>
 
+      {/* Thin Hairline Progress Rail */}
       <View
-        style={
-          isSplit
-            ? [styles.interactionZone, { height: interactionHeight }]
-            : styles.inlineBody
-        }
+        style={[styles.progressTrack, { backgroundColor: palette.divider }]}
+        onLayout={handleTrackLayout}
       >
-        {/* Two-Column Tap Grid */}
-        <View style={styles.columnsWrap}>
-          <View style={styles.col}>
-            {pairs.map((p) => (
+        <Animated.View
+          style={[
+            styles.progressFill,
+            { backgroundColor: palette.emerald },
+            progressStyle,
+          ]}
+        />
+      </View>
+
+      {/* Subtle Column Role Header */}
+      <View style={styles.colHeaderRow}>
+        <Text style={[styles.colHeaderText, { color: palette.textMuted }]}>
+          TERM
+        </Text>
+        <Link2 size={12} color={palette.textMuted} strokeWidth={2.2} />
+        <Text
+          style={[
+            styles.colHeaderText,
+            styles.colHeaderRight,
+            { color: palette.textMuted },
+          ]}
+        >
+          VALUE
+        </Text>
+      </View>
+
+      {/* Symmetric Two-Column Tap Grid */}
+      <View style={styles.columnsWrap}>
+        <View style={styles.col}>
+          {pairs.map((p) => {
+            const matched = isCompleted || matchedIds.has(p.id);
+            return (
               <MatchTile
                 key={`L-${p.id}`}
+                side="left"
                 label={p.left}
+                pairNumber={matched ? pairIndexById[p.id] : null}
                 isSelected={selectedLeft === p.id}
-                isMatched={isCompleted || matchedIds.has(p.id)}
+                isMatched={matched}
                 isWrongFlash={wrongPair?.leftId === p.id}
                 shakeKey={shakeTicks[`L-${p.id}`] ?? 0}
                 matchKey={matchTicks[`L-${p.id}`] ?? 0}
                 palette={palette}
                 onPress={() => handleTapLeft(p.id)}
               />
-            ))}
-          </View>
+            );
+          })}
+        </View>
 
-          <View style={styles.col}>
-            {shuffledRight.map((p) => (
+        <View style={styles.col}>
+          {shuffledRight.map((p) => {
+            const matched = isCompleted || matchedIds.has(p.id);
+            return (
               <MatchTile
                 key={`R-${p.id}`}
+                side="right"
                 label={p.right}
+                pairNumber={matched ? pairIndexById[p.id] : null}
                 isSelected={selectedRight === p.id}
-                isMatched={isCompleted || matchedIds.has(p.id)}
+                isMatched={matched}
                 isWrongFlash={wrongPair?.rightId === p.id}
                 shakeKey={shakeTicks[`R-${p.id}`] ?? 0}
                 matchKey={matchTicks[`R-${p.id}`] ?? 0}
                 palette={palette}
                 onPress={() => handleTapRight(p.id)}
               />
-            ))}
-          </View>
+            );
+          })}
         </View>
+      </View>
 
+      <View style={styles.footerRow}>
         <Text style={[styles.hintText, { color: palette.textMuted }]}>
           {isCompleted
-            ? 'All pairs matched'
+            ? 'All pairs linked'
             : selectedLeft || selectedRight
-              ? `Tap the matching tile across · ${matchedIds.size}/${pairs.length}`
-              : `Tap left, then tap its match · ${matchedIds.size}/${pairs.length}`}
+              ? 'Tap its match across'
+              : 'Tap one from each column'}
+        </Text>
+        <Text style={[styles.counterText, { color: palette.textSecondary }]}>
+          {matchedCount}/{pairs.length}
         </Text>
       </View>
     </View>
@@ -440,37 +433,6 @@ const styles = StyleSheet.create({
   root: {
     width: '100%',
     gap: 14,
-  },
-  rootSplit: {
-    flex: 1,
-    gap: 0,
-    justifyContent: 'space-between',
-  },
-  rootPinned: {
-    flex: 1,
-    width: '100%',
-  },
-  pinnedBody: {
-    flex: 1,
-    justifyContent: 'center',
-    gap: 14,
-  },
-  inlineStage: {
-    gap: 12,
-  },
-  promptStage: {
-    flex: 1,
-    justifyContent: 'center',
-    gap: 12,
-    paddingBottom: 10,
-  },
-  inlineBody: {
-    gap: 12,
-  },
-  interactionZone: {
-    width: '100%',
-    justifyContent: 'center',
-    gap: 10,
   },
   metaRow: {
     flexDirection: 'row',
@@ -505,42 +467,85 @@ const styles = StyleSheet.create({
   },
   progressTrack: {
     width: '100%',
-    height: 2,
-    borderRadius: 1,
+    height: 2.5,
+    borderRadius: 1.5,
     overflow: 'hidden',
   },
   progressFill: {
-    width: '100%',
     height: '100%',
-    borderRadius: 1,
+    borderRadius: 1.5,
+  },
+  colHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 4,
+    marginTop: 2,
+    marginBottom: -4,
+  },
+  colHeaderText: {
+    flex: 1,
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 10,
+    letterSpacing: 1.3,
+  },
+  colHeaderRight: {
+    textAlign: 'right',
   },
   columnsWrap: {
     flexDirection: 'row',
-    gap: 10,
-    marginTop: 4,
+    gap: 14,
   },
   col: {
     flex: 1,
     gap: 10,
   },
   matchedOpacity: {
-    opacity: 0.56,
+    opacity: 0.72,
   },
   tile: {
-    minHeight: 58,
-    borderRadius: 15,
+    height: 60,
+    borderRadius: 16,
     paddingHorizontal: 14,
-    paddingVertical: 12,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
   },
+  tileRight: {
+    justifyContent: 'space-between',
+  },
   tileText: {
+    flex: 1,
     fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 16,
+    fontSize: 16.5,
     fontVariant: ['tabular-nums'],
-    flexShrink: 1,
+    textAlign: 'center',
+  },
+  connectorDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    borderWidth: 1.5,
+  },
+  pairIndexBadge: {
+    width: 19,
+    height: 19,
+    borderRadius: 9.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pairIndexText: {
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontSize: 10.5,
+    color: '#FAF8F4',
+    fontVariant: ['tabular-nums'],
+  },
+  footerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 2,
   },
   hintText: {
     fontFamily: 'PlusJakartaSans_500Medium',

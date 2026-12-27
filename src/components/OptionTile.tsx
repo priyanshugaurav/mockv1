@@ -90,25 +90,52 @@ export const OptionTile = React.memo(function OptionTile({
         }),
       ]).start();
     } else if (effectiveChosen && !isCorrect) {
-      Animated.sequence([
-        Animated.timing(shakeAnim, {
-          toValue: -5,
-          duration: 32,
-          useNativeDriver: true,
-        }),
-        Animated.timing(shakeAnim, {
-          toValue: 5,
-          duration: 36,
-          useNativeDriver: true,
-        }),
-        Animated.timing(shakeAnim, {
-          toValue: -2,
-          duration: 30,
-          useNativeDriver: true,
-        }),
-        Animated.timing(shakeAnim, {
-          toValue: 0,
-          duration: 30,
+      shimmerAnim.setValue(0);
+      Animated.parallel([
+        Animated.sequence([
+          Animated.timing(popAnim, {
+            toValue: 0.975,
+            duration: 60,
+            easing: Easing.out(Easing.cubic),
+            useNativeDriver: true,
+          }),
+          Animated.timing(popAnim, {
+            toValue: 1,
+            duration: 120,
+            easing: Easing.out(Easing.cubic),
+            useNativeDriver: true,
+          }),
+        ]),
+        Animated.sequence([
+          Animated.timing(shakeAnim, {
+            toValue: -5.5,
+            duration: 50,
+            easing: Easing.inOut(Easing.sin),
+            useNativeDriver: true,
+          }),
+          Animated.timing(shakeAnim, {
+            toValue: 5,
+            duration: 62,
+            easing: Easing.inOut(Easing.sin),
+            useNativeDriver: true,
+          }),
+          Animated.timing(shakeAnim, {
+            toValue: -2,
+            duration: 52,
+            easing: Easing.inOut(Easing.sin),
+            useNativeDriver: true,
+          }),
+          Animated.timing(shakeAnim, {
+            toValue: 0,
+            duration: 48,
+            easing: Easing.out(Easing.cubic),
+            useNativeDriver: true,
+          }),
+        ]),
+        Animated.timing(shimmerAnim, {
+          toValue: 1,
+          duration: 300,
+          easing: Easing.out(Easing.cubic),
           useNativeDriver: true,
         }),
       ]).start();
@@ -137,7 +164,7 @@ export const OptionTile = React.memo(function OptionTile({
       badgeBg = isDark ? '#3CA368' : '#2E7D4F';
       badgeColor = '#FAF8F4';
       subColor = isDark ? '#6AD095' : '#1F633C';
-      tagLabel = practiceMode ? '+5' : '+5 ELO';
+      tagLabel = practiceMode ? 'RIGHT' : '+5 ELO';
     } else if (isCorrect) {
       tileBg = isDark ? 'rgba(60, 163, 104, 0.10)' : '#EEF6F1';
       tileBorder = isDark ? '#3CA368' : '#2E7D4F';
@@ -151,7 +178,7 @@ export const OptionTile = React.memo(function OptionTile({
       badgeBg = isDark ? '#C95A52' : '#A93F39';
       badgeColor = '#FAF8F4';
       subColor = isDark ? '#E1847D' : '#8E322D';
-      tagLabel = practiceMode ? '−2' : '−2 ELO';
+      tagLabel = practiceMode ? 'WRONG' : '−2 ELO';
     } else {
       tileOpacity = 0.36;
     }
@@ -194,8 +221,8 @@ export const OptionTile = React.memo(function OptionTile({
         accessibilityRole="button"
         accessibilityLabel={`Option ${letter}: ${value}`}
       >
-        {/* Clipped diagonal gleam sweeping across winning tile */}
-        {effectiveAnswered && isCorrect && effectiveChosen ? (
+        {/* Clipped diagonal sheen sweeping smoothly across chosen tile */}
+        {effectiveAnswered && effectiveChosen ? (
           <View
             pointerEvents="none"
             style={[StyleSheet.absoluteFill, styles.shimmerClip]}
@@ -204,9 +231,13 @@ export const OptionTile = React.memo(function OptionTile({
               style={[
                 styles.shimmerBeam,
                 {
-                  backgroundColor: isDark
-                    ? 'rgba(124, 232, 170, 0.22)'
-                    : 'rgba(255, 255, 255, 0.65)',
+                  backgroundColor: isCorrect
+                    ? isDark
+                      ? 'rgba(124, 232, 170, 0.22)'
+                      : 'rgba(255, 255, 255, 0.65)'
+                    : isDark
+                      ? 'rgba(225, 110, 102, 0.18)'
+                      : 'rgba(180, 68, 60, 0.14)',
                   opacity: shimmerOpacity,
                   transform: [{ translateX: shimmerX }, { rotate: '22deg' }],
                 },

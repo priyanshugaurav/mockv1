@@ -77,9 +77,13 @@ export const QuestionStatsPanel = React.memo(function QuestionStatsPanel({
 
   // Hero verdict metrics
   const verdictEyebrow = record
-    ? record.correct
-      ? `SOLVED · +${record.eloDelta} ELO`
-      : `MISSED · ${record.eloDelta} ELO`
+    ? record.eloDelta === 0
+      ? record.correct
+        ? 'SOLVED · PRACTICE'
+        : 'MISSED · PRACTICE'
+      : record.correct
+        ? `SOLVED · +${record.eloDelta} ELO`
+        : `MISSED · ${record.eloDelta} ELO`
     : 'TARGET BENCHMARK';
 
   let verdictCallout = `${question.crowdAccuracy}% accuracy cohort`;

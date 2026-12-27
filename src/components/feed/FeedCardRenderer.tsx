@@ -21,7 +21,6 @@ interface FeedCardRendererProps {
   metaTrailing?: React.ReactNode;
   toolbarSlot?: React.ReactNode;
   interactionHeight?: number;
-  pinHeaderTop?: boolean;
   renderMcq?: (card: PyqMcqCard) => React.ReactNode;
 }
 
@@ -37,7 +36,6 @@ export const FeedCardRenderer = React.memo(function FeedCardRenderer({
   metaTrailing,
   toolbarSlot,
   interactionHeight,
-  pinHeaderTop = false,
   renderMcq,
 }: FeedCardRendererProps) {
   switch (card.type) {
@@ -49,9 +47,6 @@ export const FeedCardRenderer = React.memo(function FeedCardRenderer({
           isCompleted={isCompleted}
           onComplete={onComplete}
           metaTrailing={metaTrailing}
-          toolbarSlot={toolbarSlot}
-          interactionHeight={interactionHeight}
-          pinHeaderTop={pinHeaderTop}
         />
       );
     case 'FILL_BLANK':
@@ -62,9 +57,6 @@ export const FeedCardRenderer = React.memo(function FeedCardRenderer({
           isCompleted={isCompleted}
           onComplete={onComplete}
           metaTrailing={metaTrailing}
-          toolbarSlot={toolbarSlot}
-          interactionHeight={interactionHeight}
-          pinHeaderTop={pinHeaderTop}
         />
       );
     case 'SPOT_MISTAKE':
@@ -77,7 +69,6 @@ export const FeedCardRenderer = React.memo(function FeedCardRenderer({
           metaTrailing={metaTrailing}
           toolbarSlot={toolbarSlot}
           interactionHeight={interactionHeight}
-          pinHeaderTop={pinHeaderTop}
         />
       );
     case 'COMPARE':
@@ -90,7 +81,6 @@ export const FeedCardRenderer = React.memo(function FeedCardRenderer({
           metaTrailing={metaTrailing}
           toolbarSlot={toolbarSlot}
           interactionHeight={interactionHeight}
-          pinHeaderTop={pinHeaderTop}
         />
       );
     case 'ORDER_ASC':
@@ -103,7 +93,6 @@ export const FeedCardRenderer = React.memo(function FeedCardRenderer({
           metaTrailing={metaTrailing}
           toolbarSlot={toolbarSlot}
           interactionHeight={interactionHeight}
-          pinHeaderTop={pinHeaderTop}
         />
       );
     case 'PYQ_MCQ':

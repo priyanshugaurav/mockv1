@@ -31,8 +31,8 @@ import { CharacterMascot } from '../components/CharacterMascot';
 import { FeedCardRenderer } from '../components/feed/FeedCardRenderer';
 import { getGamePalette } from '../components/feed/feedGameShared';
 import {
-  EloFlipEvent,
   EloFlipTicker,
+  PracticeFlipEvent,
 } from '../components/feed/EloFlipTicker';
 import { GameSolutionSheet } from '../components/feed/GameSolutionSheet';
 import {
@@ -713,7 +713,7 @@ export function PracticeScreen({
   const [activeReelIndex, setActiveReelIndex] = useState(0);
   const [rotationMode, setRotationMode] = useState<FeedRotationMode>('mix');
   const [streakCount, setStreakCount] = useState(0);
-  const [eloFlipEvent, setEloFlipEvent] = useState<EloFlipEvent | null>(null);
+  const [eloFlipEvent, setEloFlipEvent] = useState<PracticeFlipEvent | null>(null);
   const flipSeqRef = useRef(0);
 
   const [answers, setAnswers] = useState<Record<string, number>>({});
@@ -934,7 +934,7 @@ export function PracticeScreen({
       chosenIdx: number,
       triggerHaptic: boolean
     ) => {
-      const eloDelta = isRight ? 5 : -2;
+      const eloDelta = isFeed ? 0 : isRight ? 5 : -2;
       const percentileBeaten = computeSpeedPercentile(
         elapsedSec,
         item.statsQuestion.avgSeconds
@@ -963,21 +963,19 @@ export function PracticeScreen({
         // Keep heavy offscreen Stats/Solution SVGs unmounted during the flip
         setDeferPanelsKey(item.instanceKey);
 
-        // Fire flip-board ticker right after OptionTile paints emerald/crimson on frame 0
+        // Practice Feed tracks solved count & streak only (NO ELO rating!)
         if (feedRevealTimerRef.current) clearTimeout(feedRevealTimerRef.current);
         flipSeqRef.current += 1;
         const nextId = flipSeqRef.current;
-        const fromElo = liveElo;
-        const toElo = liveElo + eloDelta;
+        const prevDone = solvedHistory.length;
+        const nextDone = prevDone + 1;
         feedRevealTimerRef.current = setTimeout(() => {
           feedRevealTimerRef.current = null;
           setSolvedHistory((prev) => [record, ...prev]);
-          onDeltaElo(eloDelta);
           setEloFlipEvent({
             id: nextId,
-            fromElo,
-            toElo,
-            delta: eloDelta,
+            prevDone,
+            nextDone,
             correct: isRight,
             streak: nextStreak,
           });
@@ -1013,7 +1011,7 @@ export function PracticeScreen({
         });
       }
     },
-    [bounceTopElo, focusScrimAnim, isFeed, liveElo, onDeltaElo, streakCount]
+    [bounceTopElo, focusScrimAnim, isFeed, onDeltaElo, solvedHistory.length, streakCount]
   );
 
   const handlePickOption = useCallback(
