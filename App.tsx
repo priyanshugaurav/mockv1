@@ -483,10 +483,10 @@ function HomeScreen() {
     ],
   };
 
-  const feedNavBg = isDark ? '#1A1D21' : '#FAF7F2';
+  const feedNavBg = isDark ? '#0A110E' : '#D2DDD3';
   const feedEdgeBorder = isDark
-    ? 'rgba(255, 255, 255, 0.08)'
-    : 'rgba(30, 27, 24, 0.08)';
+    ? 'rgba(82, 190, 128, 0.18)'
+    : 'rgba(28, 110, 69, 0.16)';
 
   return (
     <View
@@ -731,7 +731,7 @@ function HomeScreen() {
                 style={[
                   StyleSheet.absoluteFill,
                   styles.rugTexture,
-                  { opacity: isDark ? 0.1 : 0.2 },
+                  { opacity: isDark ? 0.13 : 0.22 },
                 ]}
                 resizeMode="cover"
               />

@@ -7,6 +7,7 @@ import {
   LayoutChangeEvent,
   NativeScrollEvent,
   NativeSyntheticEvent,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -22,10 +23,16 @@ import {
   ChevronLeft,
   ChevronRight,
   Flag,
+  Hash,
+  MessageCircle,
   ShieldCheck,
 } from 'lucide-react-native';
 import { CelebrationData, DopamineBadge } from '../components/DopamineBadge';
 import { CharacterMascot } from '../components/CharacterMascot';
+import {
+  PeerAvatarStack,
+  PeerChatSheet,
+} from '../components/PeerChatSheet';
 import {
   ArrowLeftIcon,
   ChevronDownIcon,
@@ -83,55 +90,46 @@ const FeedAmbientGlow = React.memo(function FeedAmbientGlow({
 }: {
   isDark: boolean;
 }) {
-  const mistTop = isDark ? '#52BE80' : '#2E7D4F';
+  const bgCenter = isDark ? '#1D3128' : '#F5F9F4';
+  const bgMid = isDark ? '#111D18' : '#E1EAE1';
+  const bgEdge = isDark ? '#0A110E' : '#D2DDD3';
+  const mistTop = isDark ? '#3FBD79' : '#1F6F4A';
+  const glowId = isDark ? 'feedGlowDark' : 'feedGlowLight';
   const washId = isDark ? 'feedWashDark' : 'feedWashLight';
-  const mistId = isDark ? 'feedMistDark' : 'feedMistLight';
 
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
       <Svg width="100%" height="100%" preserveAspectRatio="none">
         <Defs>
-          <LinearGradient id={washId} x1="0%" y1="0%" x2="0%" y2="58%">
+          <RadialGradient
+            id={glowId}
+            cx="50%"
+            cy="36%"
+            rx="80%"
+            ry="58%"
+            fx="50%"
+            fy="36%"
+          >
+            <Stop offset="0%" stopColor={bgCenter} stopOpacity="1" />
+            <Stop offset="56%" stopColor={bgMid} stopOpacity="1" />
+            <Stop offset="100%" stopColor={bgEdge} stopOpacity="1" />
+          </RadialGradient>
+          <LinearGradient id={washId} x1="0%" y1="0%" x2="0%" y2="52%">
             <Stop
               offset="0%"
               stopColor={mistTop}
-              stopOpacity={isDark ? '0.095' : '0.065'}
+              stopOpacity={isDark ? '0.14' : '0.11'}
             />
             <Stop
               offset="45%"
               stopColor={mistTop}
-              stopOpacity={isDark ? '0.03' : '0.02'}
+              stopOpacity={isDark ? '0.045' : '0.035'}
             />
             <Stop offset="100%" stopColor={mistTop} stopOpacity="0" />
           </LinearGradient>
-          <RadialGradient
-            id={mistId}
-            cx="50%"
-            cy="22%"
-            rx="82%"
-            ry="46%"
-            fx="50%"
-            fy="22%"
-          >
-            <Stop
-              offset="0%"
-              stopColor={isDark ? '#8AE0B0' : '#FFFFFF'}
-              stopOpacity={isDark ? '0.08' : '0.55'}
-            />
-            <Stop
-              offset="55%"
-              stopColor={isDark ? '#52BE80' : '#EAF2EC'}
-              stopOpacity={isDark ? '0.025' : '0.2'}
-            />
-            <Stop
-              offset="100%"
-              stopColor={isDark ? '#1A1D21' : '#FAF7F2'}
-              stopOpacity="0"
-            />
-          </RadialGradient>
         </Defs>
+        <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${glowId})`} />
         <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${washId})`} />
-        <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${mistId})`} />
       </Svg>
 
       <Image
@@ -139,7 +137,7 @@ const FeedAmbientGlow = React.memo(function FeedAmbientGlow({
         style={[
           StyleSheet.absoluteFill,
           styles.rugTexture,
-          { opacity: isDark ? 0.1 : 0.2 },
+          { opacity: isDark ? 0.13 : 0.22 },
         ]}
         resizeMode="cover"
       />
@@ -151,6 +149,7 @@ interface ReelSlideProps {
   item: ReelQuestionInstance;
   theme: ThemePalette;
   isFeed: boolean;
+  isPeerRoom: boolean;
   language: LangCode;
   viewportHeight: number;
   bottomPad: number;
@@ -175,6 +174,7 @@ interface ReelSlideProps {
   onReport: (question: PracticeQuestion) => void;
   onOpenStats: () => void;
   onOpenSolution: () => void;
+  onShareQuestionId?: (questionId: string) => void;
   onCollapseStart: () => void;
   onBadgeLanded: () => void;
 }
@@ -186,6 +186,7 @@ const ReelSlide = React.memo(function ReelSlide({
   item,
   theme,
   isFeed,
+  isPeerRoom,
   language,
   viewportHeight,
   bottomPad,
@@ -210,6 +211,7 @@ const ReelSlide = React.memo(function ReelSlide({
   onReport,
   onOpenStats,
   onOpenSolution,
+  onShareQuestionId,
   onCollapseStart,
   onBadgeLanded,
 }: ReelSlideProps) {
@@ -219,23 +221,23 @@ const ReelSlide = React.memo(function ReelSlide({
 
   const surfaceTint = isFeed
     ? theme.isDark
-      ? 'rgba(255, 255, 255, 0.06)'
-      : '#FFFFFF'
+      ? '#16221C'
+      : '#F8FBF7'
     : theme.isDark
       ? 'rgba(255, 255, 255, 0.045)'
       : 'rgba(30, 27, 24, 0.04)';
 
   const mascotSize = isFeed
     ? viewportHeight < 580
-      ? 72
-      : 88
+      ? 68
+      : 82
     : viewportHeight < 640
       ? 86
       : 104;
   const stageBottomShift = isFeed
     ? viewportHeight < 580
-      ? 12
-      : Math.round(viewportHeight * 0.045)
+      ? 10
+      : Math.round(viewportHeight * 0.038)
     : viewportHeight < 640
       ? 22
       : Math.round(viewportHeight * 0.085);
@@ -243,17 +245,17 @@ const ReelSlide = React.memo(function ReelSlide({
   const statsAccent = record
     ? record.correct
       ? theme.isDark
-        ? '#52BE80'
-        : '#2E7D4F'
+        ? '#4ADE80'
+        : '#1C6E45'
       : theme.isDark
-        ? '#D47B70'
+        ? '#E08475'
         : theme.accentCrimson
     : theme.textMuted;
 
   const pillBorder = isFeed
     ? theme.isDark
-      ? 'rgba(255, 255, 255, 0.10)'
-      : '#E6DFD5'
+      ? 'rgba(82, 190, 128, 0.22)'
+      : '#C2D2C3'
     : theme.border;
 
   return (
@@ -294,8 +296,8 @@ const ReelSlide = React.memo(function ReelSlide({
                   color={
                     isFeed
                       ? theme.isDark
-                        ? '#52BE80'
-                        : '#2E7D4F'
+                        ? '#4ADE80'
+                        : '#1C6E45'
                       : theme.accentWarm
                   }
                 />
@@ -307,6 +309,40 @@ const ReelSlide = React.memo(function ReelSlide({
                 </Text>
               </View>
 
+              {isPeerRoom && onShareQuestionId ? (
+                <Pressable
+                  onPress={() => onShareQuestionId(question.id)}
+                  style={({ pressed }) => [
+                    styles.shareIdPill,
+                    {
+                      backgroundColor: theme.isDark
+                        ? 'rgba(74, 222, 128, 0.14)'
+                        : 'rgba(28, 110, 69, 0.11)',
+                      borderColor: theme.isDark
+                        ? 'rgba(74, 222, 128, 0.30)'
+                        : 'rgba(28, 110, 69, 0.25)',
+                      opacity: pressed ? 0.68 : 1,
+                    },
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Share ${question.id} in room chat`}
+                >
+                  <Hash
+                    size={11}
+                    color={theme.isDark ? '#4ADE80' : '#1C6E45'}
+                    strokeWidth={2.5}
+                  />
+                  <Text
+                    style={[
+                      styles.shareIdText,
+                      { color: theme.isDark ? '#4ADE80' : '#1C6E45' },
+                    ]}
+                  >
+                    {question.id}
+                  </Text>
+                </Pressable>
+              ) : null}
+
               <View style={styles.topicPillInline}>
                 <View
                   style={[
@@ -314,8 +350,8 @@ const ReelSlide = React.memo(function ReelSlide({
                     {
                       backgroundColor: isFeed
                         ? theme.isDark
-                          ? '#52BE80'
-                          : '#2E7D4F'
+                          ? '#4ADE80'
+                          : '#1C6E45'
                         : theme.accentCrimson,
                     },
                   ]}
@@ -326,8 +362,8 @@ const ReelSlide = React.memo(function ReelSlide({
                     {
                       color: isFeed
                         ? theme.isDark
-                          ? '#A7D7B9'
-                          : '#2E7D4F'
+                          ? '#8CE5AC'
+                          : '#1C6E45'
                         : theme.accentCrimson,
                     },
                   ]}
@@ -598,12 +634,25 @@ export function PracticeScreen({
   const [landedKey, setLandedKey] = useState<string | null>(null);
   const [deferPanelsKey, setDeferPanelsKey] = useState<string | null>(null);
 
+  // Feed Solo vs Peer Room state
+  const [feedSubMode, setFeedSubMode] = useState<'solo' | 'peers'>('solo');
+  const [chatOpen, setChatOpen] = useState(false);
+  const [hasUnreadChat, setHasUnreadChat] = useState(true);
+  const [pendingPasteId, setPendingPasteId] = useState<string | null>(null);
+  const [pinnedFromChat, setPinnedFromChat] = useState<ReelQuestionInstance[]>(
+    []
+  );
+  const [jumpToast, setJumpToast] = useState<string | null>(null);
+  const [peerModeAnim] = useState(() => new Animated.Value(0));
+
   const [eloBounceAnim] = useState(() => new Animated.Value(1));
   const [statsBtnBounce] = useState(() => new Animated.Value(1));
   const [focusScrimAnim] = useState(() => new Animated.Value(0));
   const [langPopoverAnim] = useState(() => new Animated.Value(0));
 
   const pagerRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const flatListRef = useRef<FlatList<ReelQuestionInstance>>(null);
+  const jumpToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const activePageRef = useRef<PagerIndex>(1);
   const pagerDidInitRef = useRef<boolean>(false);
   const lastPagerWidthRef = useRef<number>(screenWidth);
@@ -613,6 +662,9 @@ export function PracticeScreen({
 
   useEffect(() => {
     questionStartMsRef.current = Date.now();
+    return () => {
+      if (jumpToastTimerRef.current) clearTimeout(jumpToastTimerRef.current);
+    };
   }, []);
 
   useEffect(() => {
@@ -642,13 +694,14 @@ export function PracticeScreen({
   const [batchCount, setBatchCount] = useState(2);
 
   const feedItems = useMemo(() => {
-    if (filteredPool.length === 0) return [];
-    const list: ReelQuestionInstance[] = [];
-    for (let b = 0; b < batchCount; b += 1) {
-      list.push(...buildBatch(filteredPool, b));
+    const list: ReelQuestionInstance[] = [...pinnedFromChat];
+    if (filteredPool.length > 0) {
+      for (let b = 0; b < batchCount; b += 1) {
+        list.push(...buildBatch(filteredPool, b));
+      }
     }
     return list;
-  }, [batchCount, filteredPool]);
+  }, [batchCount, filteredPool, pinnedFromChat]);
 
   const activeItem =
     feedItems[Math.min(activeReelIndex, Math.max(0, feedItems.length - 1))];
@@ -931,6 +984,87 @@ export function PracticeScreen({
     }
   }, [filteredPool.length]);
 
+  const handleSelectFeedSubMode = useCallback(
+    (next: 'solo' | 'peers') => {
+      setFeedSubMode(next);
+      Animated.timing(peerModeAnim, {
+        toValue: next === 'peers' ? 1 : 0,
+        duration: 130,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }).start();
+    },
+    [peerModeAnim]
+  );
+
+  const handleOpenRoomChat = useCallback(() => {
+    setLangPopoverOpen(false);
+    setHasUnreadChat(false);
+    setChatOpen(true);
+  }, []);
+
+  const handleShareQuestionId = useCallback((questionId: string) => {
+    setLangPopoverOpen(false);
+    setHasUnreadChat(false);
+    setPendingPasteId(questionId);
+    setChatOpen(true);
+  }, []);
+
+  const handleConsumePendingPaste = useCallback(() => {
+    setPendingPasteId(null);
+  }, []);
+
+  const showJumpToast = useCallback((text: string) => {
+    setJumpToast(text);
+    if (jumpToastTimerRef.current) clearTimeout(jumpToastTimerRef.current);
+    jumpToastTimerRef.current = setTimeout(() => {
+      setJumpToast(null);
+    }, 1800);
+  }, []);
+
+  const handleOpenQuestionById = useCallback(
+    (questionId: string) => {
+      const target = PRACTICE_QUESTIONS.find((q) => q.id === questionId);
+      if (!target) return;
+
+      if (activePageRef.current !== 1) {
+        snapToPage(1, false);
+      }
+
+      const existingIdx = feedItems.findIndex(
+        (it) => it.question.id === questionId
+      );
+      if (existingIdx >= 0) {
+        activeReelIndexRef.current = existingIdx;
+        questionStartMsRef.current = Date.now();
+        setActiveReelIndex(existingIdx);
+        flatListRef.current?.scrollToOffset({
+          offset: existingIdx * viewportHeight,
+          animated: true,
+        });
+        showJumpToast(`Opened ${questionId}`);
+        return;
+      }
+
+      const pinned: ReelQuestionInstance = {
+        instanceKey: `${target.id}-chat-${Date.now()}`,
+        question: target,
+      };
+      setPinnedFromChat((prev) => [
+        pinned,
+        ...prev.filter((p) => p.question.id !== target.id),
+      ]);
+      activeReelIndexRef.current = 0;
+      questionStartMsRef.current = Date.now();
+      setActiveReelIndex(0);
+      requestAnimationFrame(() => {
+        flatListRef.current?.scrollToOffset({ offset: 0, animated: false });
+      });
+      showJumpToast(`Opened ${questionId}`);
+    },
+    [feedItems, showJumpToast, snapToPage, viewportHeight]
+  );
+
   const getItemLayout = useCallback(
     (_: ArrayLike<ReelQuestionInstance> | null | undefined, index: number) => ({
       length: viewportHeight,
@@ -988,12 +1122,18 @@ export function PracticeScreen({
   );
   const feedAccuracy =
     feedDoneCount > 0 ? Math.round((feedCorrectCount / feedDoneCount) * 100) : 0;
-  const feedBgColor = theme.isDark ? '#1A1D21' : '#FAF7F2';
-  const feedDotColor = theme.isDark ? '#52BE80' : '#2E7D4F';
-  const feedPillBg = theme.isDark ? 'rgba(255, 255, 255, 0.06)' : '#FFFFFF';
+  const feedBgColor = theme.isDark ? '#0A110E' : '#D2DDD3';
+  const feedDotColor = theme.isDark ? '#4ADE80' : '#1C6E45';
+  const feedPillBg = theme.isDark ? '#16221C' : '#F8FBF7';
   const feedPillBorder = theme.isDark
-    ? 'rgba(255, 255, 255, 0.10)'
-    : '#E6DFD5';
+    ? 'rgba(82, 190, 128, 0.22)'
+    : '#B9CBBB';
+  const peerSwitchThumbX = peerModeAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, 56],
+  });
+  const isPeerRoom = isFeed && feedSubMode === 'peers';
+  const activePeerCount = 24;
 
   const renderReel = useCallback(
     ({ item }: { item: ReelQuestionInstance }) => (
@@ -1001,6 +1141,7 @@ export function PracticeScreen({
         item={item}
         theme={theme}
         isFeed={isFeed}
+        isPeerRoom={isPeerRoom}
         language={language}
         viewportHeight={viewportHeight}
         bottomPad={bottomPad}
@@ -1025,6 +1166,7 @@ export function PracticeScreen({
         onReport={setReportTarget}
         onOpenStats={handleOpenStats}
         onOpenSolution={handleOpenSolution}
+        onShareQuestionId={isPeerRoom ? handleShareQuestionId : undefined}
         onCollapseStart={handleCollapseStart}
         onBadgeLanded={handleBadgeLanded}
       />
@@ -1043,8 +1185,10 @@ export function PracticeScreen({
       handleOpenSolution,
       handleOpenStats,
       handlePickOption,
+      handleShareQuestionId,
       handleToggleSave,
       isFeed,
+      isPeerRoom,
       landedKey,
       language,
       recordsByKey,
@@ -1122,50 +1266,69 @@ export function PracticeScreen({
           <View style={[styles.topHeader, isFeed && styles.feedTopHeader]}>
             <View style={styles.topUtilityRow}>
               {isFeed ? (
-                <View style={styles.feedHeaderLeft}>
-                  <View style={styles.feedTitleRow}>
-                    <View
-                      style={[
-                        styles.feedDot,
-                        { backgroundColor: feedDotColor },
-                      ]}
-                    />
+                <View
+                  style={[
+                    styles.modeSwitchTrack,
+                    {
+                      backgroundColor: feedPillBg,
+                      borderColor: feedPillBorder,
+                    },
+                  ]}
+                >
+                  <Animated.View
+                    pointerEvents="none"
+                    style={[
+                      styles.modeSwitchThumb,
+                      {
+                        backgroundColor: feedDotColor,
+                        transform: [{ translateX: peerSwitchThumbX }],
+                      },
+                    ]}
+                  />
+                  <Pressable
+                    style={styles.modeSwitchBtn}
+                    onPress={() => handleSelectFeedSubMode('solo')}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: feedSubMode === 'solo' }}
+                  >
                     <Text
                       style={[
-                        styles.feedTitleText,
-                        { color: theme.textPrimary },
-                      ]}
-                    >
-                      Practice
-                    </Text>
-                  </View>
-
-                  <Animated.View
-                    style={{ transform: [{ scale: eloBounceAnim }] }}
-                  >
-                    <ScaleButton
-                      style={[
-                        styles.feedSessionPill,
+                        styles.modeSwitchText,
                         {
-                          backgroundColor: feedPillBg,
-                          borderColor: feedPillBorder,
+                          color:
+                            feedSubMode === 'solo'
+                              ? theme.isDark
+                                ? '#0A140E'
+                                : '#FFFFFF'
+                              : theme.textSecondary,
                         },
                       ]}
-                      onPress={() => setOverallStatsOpen(true)}
-                      accessibilityLabel="View practice session summary"
                     >
-                      <Text
-                        style={[
-                          styles.feedSessionText,
-                          { color: theme.textSecondary },
-                        ]}
-                      >
-                        {feedDoneCount === 0
-                          ? '0 done'
-                          : `${feedDoneCount} done · ${feedAccuracy}%`}
-                      </Text>
-                    </ScaleButton>
-                  </Animated.View>
+                      Solo
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    style={styles.modeSwitchBtn}
+                    onPress={() => handleSelectFeedSubMode('peers')}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: feedSubMode === 'peers' }}
+                  >
+                    <Text
+                      style={[
+                        styles.modeSwitchText,
+                        {
+                          color:
+                            feedSubMode === 'peers'
+                              ? theme.isDark
+                                ? '#0A140E'
+                                : '#FFFFFF'
+                              : theme.textSecondary,
+                        },
+                      ]}
+                    >
+                      Peers
+                    </Text>
+                  </Pressable>
                 </View>
               ) : (
                 <View style={styles.topLeftGroup}>
@@ -1316,6 +1479,133 @@ export function PracticeScreen({
                 compact
               />
             </Animated.View>
+
+            {/* Row 2: Calm Solo Progress Line OR Live Peer Room Strip */}
+            {isFeed ? (
+              feedSubMode === 'peers' ? (
+                <Pressable
+                  onPress={handleOpenRoomChat}
+                  style={({ pressed }) => [
+                    styles.peerRoomStrip,
+                    {
+                      backgroundColor: feedPillBg,
+                      borderColor: feedPillBorder,
+                      opacity: pressed ? 0.82 : 1,
+                    },
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Open SSC CGL room chat"
+                >
+                  <View style={styles.peerRoomLeft}>
+                    <PeerAvatarStack
+                      theme={theme}
+                      ringColor={feedPillBg}
+                      size={24}
+                    />
+                    <View style={styles.peerCountCol}>
+                      <View style={styles.peerLiveLine}>
+                        <View
+                          style={[
+                            styles.feedDot,
+                            { backgroundColor: feedDotColor },
+                          ]}
+                        />
+                        <Text
+                          style={[
+                            styles.peerActiveText,
+                            { color: theme.textPrimary },
+                          ]}
+                        >
+                          {activePeerCount}+ active
+                        </Text>
+                      </View>
+                    </View>
+                  </View>
+
+                  <View
+                    style={[
+                      styles.roomChatBtn,
+                      {
+                        backgroundColor: theme.isDark
+                          ? 'rgba(74, 222, 128, 0.14)'
+                          : 'rgba(28, 110, 69, 0.11)',
+                        borderColor: theme.isDark
+                          ? 'rgba(74, 222, 128, 0.30)'
+                          : 'rgba(28, 110, 69, 0.25)',
+                      },
+                    ]}
+                  >
+                    <MessageCircle
+                      size={13}
+                      color={feedDotColor}
+                      strokeWidth={2.3}
+                    />
+                    <Text
+                      style={[
+                        styles.roomChatBtnText,
+                        { color: feedDotColor },
+                      ]}
+                    >
+                      Chat
+                    </Text>
+                    {hasUnreadChat ? (
+                      <View
+                        style={[
+                          styles.chatUnreadDot,
+                          { backgroundColor: feedDotColor },
+                        ]}
+                      />
+                    ) : null}
+                  </View>
+                </Pressable>
+              ) : (
+                <View style={styles.soloSubStrip}>
+                  <View style={styles.feedTitleRow}>
+                    <View
+                      style={[
+                        styles.feedDot,
+                        { backgroundColor: feedDotColor },
+                      ]}
+                    />
+                    <Text
+                      style={[
+                        styles.soloModeLabel,
+                        { color: theme.textSecondary },
+                      ]}
+                    >
+                      Solo Practice
+                    </Text>
+                  </View>
+
+                  <Animated.View
+                    style={{ transform: [{ scale: eloBounceAnim }] }}
+                  >
+                    <ScaleButton
+                      style={[
+                        styles.feedSessionPill,
+                        {
+                          backgroundColor: feedPillBg,
+                          borderColor: feedPillBorder,
+                        },
+                      ]}
+                      onPress={() => setOverallStatsOpen(true)}
+                      accessibilityLabel="View practice session summary"
+                    >
+                      <Text
+                        style={[
+                          styles.feedSessionText,
+                          { color: feedDoneCount > 0 ? feedDotColor : theme.textSecondary },
+                        ]}
+                      >
+                        {feedDoneCount === 0
+                          ? '0 done'
+                          : `${feedDoneCount} done · ${feedAccuracy}%`}
+                      </Text>
+                    </ScaleButton>
+                  </Animated.View>
+                </View>
+              )
+            ) : null}
           </View>
 
           {/* Direct-Touch Unlimited Vertical Reels Feed */}
@@ -1350,6 +1640,7 @@ export function PracticeScreen({
               </View>
             ) : (
               <FlatList
+                ref={flatListRef}
                 data={feedItems}
                 keyExtractor={(item) => item.instanceKey}
                 renderItem={renderReel}
@@ -1406,6 +1697,48 @@ export function PracticeScreen({
         onClose={() => setReportTarget(null)}
         theme={theme}
       />
+
+      {isFeed ? (
+        <PeerChatSheet
+          visible={chatOpen}
+          theme={theme}
+          activeQuestionId={activeItem?.question.id ?? null}
+          pendingPasteId={pendingPasteId}
+          onConsumePendingPaste={handleConsumePendingPaste}
+          activePeerCount={activePeerCount}
+          onOpenQuestion={handleOpenQuestionById}
+          onClose={() => setChatOpen(false)}
+        />
+      ) : null}
+
+      {jumpToast ? (
+        <View
+          pointerEvents="none"
+          style={[
+            styles.jumpToast,
+            {
+              backgroundColor: theme.isDark ? '#16221C' : '#1C6E45',
+              borderColor: theme.isDark
+                ? 'rgba(74, 222, 128, 0.34)'
+                : '#165836',
+            },
+          ]}
+        >
+          <Hash
+            size={12}
+            color={theme.isDark ? '#4ADE80' : '#FFFFFF'}
+            strokeWidth={2.6}
+          />
+          <Text
+            style={[
+              styles.jumpToastText,
+              { color: theme.isDark ? '#E9F7EF' : '#FFFFFF' },
+            ]}
+          >
+            {jumpToast}
+          </Text>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -1434,13 +1767,125 @@ const styles = StyleSheet.create({
     zIndex: 20,
   },
   feedTopHeader: {
-    paddingHorizontal: 18,
+    paddingHorizontal: 16,
     paddingBottom: 8,
+    gap: 8,
   },
-  feedHeaderLeft: {
+  modeSwitchTrack: {
+    width: 118,
+    height: 34,
+    borderRadius: 999,
+    borderWidth: 1,
+    padding: 2,
+    flexDirection: 'row',
+    alignItems: 'center',
+    position: 'relative',
+  },
+  modeSwitchThumb: {
+    position: 'absolute',
+    left: 2,
+    width: 56,
+    height: 28,
+    borderRadius: 999,
+  },
+  modeSwitchBtn: {
+    flex: 1,
+    height: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 2,
+  },
+  modeSwitchText: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 12,
+  },
+  soloSubStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 2,
+    minHeight: 32,
+  },
+  soloModeLabel: {
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontSize: 12.5,
+  },
+  peerRoomStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  peerRoomLeft: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+  },
+  peerCountCol: {
+    justifyContent: 'center',
+  },
+  peerLiveLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  peerActiveText: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 12.5,
+    fontVariant: ['tabular-nums'],
+  },
+  roomChatBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  roomChatBtnText: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 12,
+  },
+  chatUnreadDot: {
+    width: 5.5,
+    height: 5.5,
+    borderRadius: 3,
+  },
+  shareIdPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingHorizontal: 8.5,
+    paddingVertical: 4.5,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  shareIdText: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 11,
+    fontVariant: ['tabular-nums'],
+  },
+  jumpToast: {
+    position: 'absolute',
+    bottom: 18,
+    alignSelf: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    borderRadius: 999,
+    borderWidth: 1,
+    paddingHorizontal: 13,
+    paddingVertical: 7,
+    zIndex: 800,
+  },
+  jumpToastText: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 12,
+    fontVariant: ['tabular-nums'],
   },
   feedTitleRow: {
     flexDirection: 'row',
@@ -1452,19 +1897,14 @@ const styles = StyleSheet.create({
     height: 7,
     borderRadius: 3.5,
   },
-  feedTitleText: {
-    fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 19,
-    letterSpacing: -0.4,
-  },
   feedSessionPill: {
     paddingHorizontal: 9.5,
-    paddingVertical: 5,
+    paddingVertical: 4.5,
     borderRadius: 999,
     borderWidth: 1,
   },
   feedSessionText: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontFamily: 'PlusJakartaSans_700Bold',
     fontSize: 11.5,
     fontVariant: ['tabular-nums'],
   },
