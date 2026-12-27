@@ -233,23 +233,24 @@ const ReelSlide = React.memo(function ReelSlide({
               {isPeerRoom && onShareQuestionId ? (
                 <Pressable
                   onPress={() => onShareQuestionId(question.id)}
+                  hitSlop={10}
                   style={({ pressed }) => [
-                    styles.shareIdPill,
-                    {
+                    isFeed ? styles.bareShareLink : styles.shareIdPill,
+                    !isFeed && {
                       backgroundColor: theme.isDark
                         ? 'rgba(255, 255, 255, 0.045)'
                         : 'rgba(30, 27, 24, 0.045)',
                       borderColor: getFeedBorderColor(theme.isDark),
-                      opacity: pressed ? 0.68 : 1,
                     },
+                    pressed && { opacity: 0.6 },
                   ]}
                   accessibilityRole="button"
                   accessibilityLabel={`Share ${question.id} in room chat`}
                 >
                   <Hash
-                    size={10.5}
+                    size={11}
                     color={getFeedAccentColor(theme.isDark)}
-                    strokeWidth={2.5}
+                    strokeWidth={2.3}
                   />
                   <Text
                     style={[
@@ -266,12 +267,15 @@ const ReelSlide = React.memo(function ReelSlide({
             <View style={styles.leftMetaRow}>
               <View
                 style={[
-                  styles.credibilityPill,
-                  { backgroundColor: surfaceTint, borderColor: pillBorder },
+                  isFeed ? styles.bareMetaItem : styles.credibilityPill,
+                  !isFeed && {
+                    backgroundColor: surfaceTint,
+                    borderColor: pillBorder,
+                  },
                 ]}
               >
                 <ShieldCheck
-                  size={14}
+                  size={13.5}
                   color={
                     isFeed
                       ? getFeedAccentColor(theme.isDark)
@@ -279,24 +283,31 @@ const ReelSlide = React.memo(function ReelSlide({
                   }
                 />
                 <Text
-                  style={[styles.credibilityText, { color: theme.textPrimary }]}
+                  style={[
+                    styles.credibilityText,
+                    { color: isFeed ? theme.textSecondary : theme.textPrimary },
+                  ]}
                   numberOfLines={1}
                 >
                   {question.pyqTag}
                 </Text>
               </View>
 
+              {isFeed ? (
+                <Text style={[styles.metaSepDot, { color: theme.textMuted }]}>
+                  ·
+                </Text>
+              ) : null}
+
               <View style={styles.topicPillInline}>
-                <View
-                  style={[
-                    styles.topicDot,
-                    {
-                      backgroundColor: isFeed
-                        ? getFeedAccentColor(theme.isDark)
-                        : theme.accentCrimson,
-                    },
-                  ]}
-                />
+                {!isFeed ? (
+                  <View
+                    style={[
+                      styles.topicDot,
+                      { backgroundColor: theme.accentCrimson },
+                    ]}
+                  />
+                ) : null}
                 <Text
                   style={[
                     styles.topicLabel,
@@ -330,8 +341,13 @@ const ReelSlide = React.memo(function ReelSlide({
           style={styles.bottomOptionsZone}
           onLayout={onBottomZoneLayout}
         >
-          <View style={styles.utilityBar}>
-            <View style={styles.utilityLeftGroup}>
+          <View style={[styles.utilityBar, isFeed && styles.bareUtilityBar]}>
+            <View
+              style={[
+                styles.utilityLeftGroup,
+                isFeed && styles.bareUtilityLeftGroup,
+              ]}
+            >
               <Animated.View
                 style={{
                   transform: [{ scale: justLanded ? statsBtnBounce : 1 }],
@@ -340,8 +356,8 @@ const ReelSlide = React.memo(function ReelSlide({
                 <ScaleButton
                   disabled={!isAnswered}
                   style={[
-                    styles.utilityPill,
-                    {
+                    isFeed ? styles.bareActionBtn : styles.utilityPill,
+                    !isFeed && {
                       backgroundColor: isAnswered
                         ? record?.correct
                           ? theme.isDark
@@ -352,8 +368,8 @@ const ReelSlide = React.memo(function ReelSlide({
                             : 'rgba(148, 76, 68, 0.12)'
                         : surfaceTint,
                       borderColor: isAnswered ? statsAccent : theme.border,
-                      opacity: isAnswered ? 1 : 0.42,
                     },
+                    { opacity: isAnswered ? 1 : 0.38 },
                   ]}
                   onPress={onOpenStats}
                   accessibilityLabel={
@@ -372,8 +388,8 @@ const ReelSlide = React.memo(function ReelSlide({
 
               <ScaleButton
                 style={[
-                  styles.iconUtilityBtn,
-                  {
+                  isFeed ? styles.bareIconAction : styles.iconUtilityBtn,
+                  !isFeed && {
                     backgroundColor: isSaved
                       ? theme.activePillBg
                       : surfaceTint,
@@ -384,16 +400,28 @@ const ReelSlide = React.memo(function ReelSlide({
                 accessibilityLabel={isSaved ? 'Saved question' : 'Save question'}
               >
                 <Bookmark
-                  size={15}
-                  color={isSaved ? theme.activePillText : theme.textSecondary}
-                  fill={isSaved ? theme.activePillText : 'none'}
+                  size={isFeed ? 16.5 : 15}
+                  color={
+                    isSaved
+                      ? isFeed
+                        ? getFeedAccentColor(theme.isDark)
+                        : theme.activePillText
+                      : theme.textSecondary
+                  }
+                  fill={
+                    isSaved
+                      ? isFeed
+                        ? getFeedAccentColor(theme.isDark)
+                        : theme.activePillText
+                      : 'none'
+                  }
                 />
               </ScaleButton>
 
               <ScaleButton
                 style={[
-                  styles.iconUtilityBtn,
-                  {
+                  isFeed ? styles.bareIconAction : styles.iconUtilityBtn,
+                  !isFeed && {
                     backgroundColor: isFlagged
                       ? theme.isDark
                         ? 'rgba(168, 88, 79, 0.18)'
@@ -406,7 +434,7 @@ const ReelSlide = React.memo(function ReelSlide({
                 accessibilityLabel={isFlagged ? 'Flagged question' : 'Report question'}
               >
                 <Flag
-                  size={15}
+                  size={isFeed ? 16 : 15}
                   color={isFlagged ? theme.accentCrimson : theme.textSecondary}
                   fill={isFlagged ? theme.accentCrimson : 'none'}
                 />
@@ -417,12 +445,12 @@ const ReelSlide = React.memo(function ReelSlide({
               <ScaleButton
                 disabled={!isAnswered}
                 style={[
-                  styles.utilityPill,
-                  {
+                  isFeed ? styles.bareActionBtn : styles.utilityPill,
+                  !isFeed && {
                     backgroundColor: surfaceTint,
                     borderColor: theme.border,
-                    opacity: isAnswered ? 1 : 0.42,
                   },
+                  { opacity: isAnswered ? 1 : 0.38 },
                 ]}
                 onPress={onOpenSolution}
                 accessibilityLabel={
@@ -433,7 +461,13 @@ const ReelSlide = React.memo(function ReelSlide({
               >
                 <BookOpen
                   size={14.5}
-                  color={isAnswered ? theme.accentCrimson : theme.textMuted}
+                  color={
+                    isAnswered
+                      ? isFeed
+                        ? getFeedAccentColor(theme.isDark)
+                        : theme.accentCrimson
+                      : theme.textMuted
+                  }
                 />
                 <Text
                   style={[
@@ -1058,8 +1092,6 @@ export function PracticeScreen({
     feedDoneCount > 0 ? Math.round((feedCorrectCount / feedDoneCount) * 100) : 0;
   const feedBgColor = getFeedEdgeColor(theme.isDark);
   const feedDotColor = getFeedAccentColor(theme.isDark);
-  const feedPillBg = getFeedSurfaceColor(theme.isDark);
-  const feedPillBorder = getFeedBorderColor(theme.isDark);
   const isPeerRoom = isFeed && feedSessionKind === 'group';
 
   const renderReel = useCallback(
@@ -1193,19 +1225,13 @@ export function PracticeScreen({
           <View style={[styles.topHeader, isFeed && styles.feedTopHeader]}>
             <View style={styles.topUtilityRow}>
               {isFeed ? (
-                <View style={styles.topLeftGroup}>
+                <View style={styles.topLeftBare}>
                   <ScaleButton
-                    style={[
-                      styles.iconCircle,
-                      {
-                        backgroundColor: feedPillBg,
-                        borderColor: feedPillBorder,
-                      },
-                    ]}
+                    style={styles.bareBackBtn}
                     onPress={() => onBackToFeedChooser?.()}
                     accessibilityLabel="Back to Solo and Group choices"
                   >
-                    <ArrowLeftIcon size={17.5} color={theme.textPrimary} />
+                    <ArrowLeftIcon size={19} color={theme.textPrimary} />
                   </ScaleButton>
 
                   <Text
@@ -1255,21 +1281,22 @@ export function PracticeScreen({
                 </View>
               )}
 
-              <View style={styles.topRightGroup}>
+              <View
+                style={[
+                  styles.topRightGroup,
+                  isFeed && styles.topRightBare,
+                ]}
+              >
                 <ScaleButton
                   style={[
-                    styles.compactPill,
-                    {
+                    isFeed ? styles.bareHeaderAction : styles.compactPill,
+                    !isFeed && {
                       backgroundColor: langPopoverOpen
                         ? theme.activePillBg
-                        : isFeed
-                          ? feedPillBg
-                          : theme.surface,
+                        : theme.surface,
                       borderColor: langPopoverOpen
                         ? theme.activePillBg
-                        : isFeed
-                          ? feedPillBorder
-                          : theme.border,
+                        : theme.border,
                     },
                   ]}
                   onPress={() => setLangPopoverOpen((v) => !v)}
@@ -1279,9 +1306,12 @@ export function PracticeScreen({
                     style={[
                       styles.compactPillText,
                       {
-                        color: langPopoverOpen
-                          ? theme.activePillText
-                          : theme.textPrimary,
+                        color:
+                          langPopoverOpen && !isFeed
+                            ? theme.activePillText
+                            : langPopoverOpen && isFeed
+                              ? feedDotColor
+                              : theme.textSecondary,
                       },
                     ]}
                   >
@@ -1293,9 +1323,11 @@ export function PracticeScreen({
                     <ChevronDownIcon
                       size={11.5}
                       color={
-                        langPopoverOpen
+                        langPopoverOpen && !isFeed
                           ? theme.activePillText
-                          : theme.textSecondary
+                          : langPopoverOpen && isFeed
+                            ? feedDotColor
+                            : theme.textSecondary
                       }
                       strokeWidth={2.2}
                     />
@@ -1304,10 +1336,10 @@ export function PracticeScreen({
 
                 <ScaleButton
                   style={[
-                    styles.compactPill,
-                    {
-                      backgroundColor: isFeed ? feedPillBg : theme.surface,
-                      borderColor: isFeed ? feedPillBorder : theme.border,
+                    isFeed ? styles.bareHeaderAction : styles.compactPill,
+                    !isFeed && {
+                      backgroundColor: theme.surface,
+                      borderColor: theme.border,
                     },
                   ]}
                   onPress={() => {
@@ -1317,7 +1349,10 @@ export function PracticeScreen({
                   accessibilityLabel="Filter Maths Topics"
                 >
                   <Text
-                    style={[styles.compactPillText, { color: theme.textPrimary }]}
+                    style={[
+                      styles.compactPillText,
+                      { color: isFeed ? theme.textSecondary : theme.textPrimary },
+                    ]}
                   >
                     {topicCount} Topics
                   </Text>
@@ -1325,19 +1360,19 @@ export function PracticeScreen({
 
                 <ScaleButton
                   style={[
-                    styles.iconCircle,
-                    {
-                      backgroundColor: isFeed ? feedPillBg : theme.surface,
-                      borderColor: isFeed ? feedPillBorder : theme.border,
+                    isFeed ? styles.bareThemeBtn : styles.iconCircle,
+                    !isFeed && {
+                      backgroundColor: theme.surface,
+                      borderColor: theme.border,
                     },
                   ]}
                   onPress={onToggleTheme}
                   accessibilityLabel="Toggle dark and light mode"
                 >
                   {isDark ? (
-                    <SunIcon size={15.5} color={theme.accentWarm} />
+                    <SunIcon size={16.5} color={theme.accentWarm} />
                   ) : (
-                    <MoonIcon size={15.5} color={theme.textPrimary} />
+                    <MoonIcon size={16} color={theme.textPrimary} />
                   )}
                 </ScaleButton>
               </View>
@@ -1404,19 +1439,11 @@ export function PracticeScreen({
                     </View>
                   </View>
 
-                  <View
-                    style={[
-                      styles.roomChatBtn,
-                      {
-                        backgroundColor: feedPillBg,
-                        borderColor: feedPillBorder,
-                      },
-                    ]}
-                  >
+                  <View style={styles.bareChatAction}>
                     <MessageCircle
-                      size={13.5}
+                      size={14}
                       color={feedDotColor}
-                      strokeWidth={2.2}
+                      strokeWidth={2.1}
                     />
                     <Text
                       style={[
@@ -1451,7 +1478,7 @@ export function PracticeScreen({
                         { color: theme.textSecondary },
                       ]}
                     >
-                      Own pace · zero pressure
+                      Own pace
                     </Text>
                   </View>
 
@@ -1459,20 +1486,19 @@ export function PracticeScreen({
                     style={{ transform: [{ scale: eloBounceAnim }] }}
                   >
                     <ScaleButton
-                      style={[
-                        styles.feedSessionPill,
-                        {
-                          backgroundColor: feedPillBg,
-                          borderColor: feedPillBorder,
-                        },
-                      ]}
+                      style={styles.bareHeaderAction}
                       onPress={() => setOverallStatsOpen(true)}
                       accessibilityLabel="View practice session summary"
                     >
                       <Text
                         style={[
                           styles.feedSessionText,
-                          { color: feedDoneCount > 0 ? feedDotColor : theme.textSecondary },
+                          {
+                            color:
+                              feedDoneCount > 0
+                                ? feedDotColor
+                                : theme.textSecondary,
+                          },
                         ]}
                       >
                         {feedDoneCount === 0
@@ -1641,13 +1667,78 @@ const styles = StyleSheet.create({
   },
   feedTopHeader: {
     paddingHorizontal: 20,
-    paddingBottom: 6,
-    gap: 12,
+    paddingBottom: 4,
+    gap: 8,
+  },
+  topLeftBare: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  bareBackBtn: {
+    height: 36,
+    paddingRight: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  topRightBare: {
+    gap: 14,
+  },
+  bareHeaderAction: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    height: 36,
+  },
+  bareThemeBtn: {
+    height: 36,
+    paddingLeft: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  bareChatAction: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    height: 34,
+  },
+  bareShareLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 1.5,
+    paddingVertical: 4,
+  },
+  bareMetaItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  metaSepDot: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 13,
+  },
+  bareUtilityBar: {
+    marginBottom: 14,
+  },
+  bareUtilityLeftGroup: {
+    gap: 16,
+  },
+  bareActionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4.5,
+    paddingVertical: 6,
+  },
+  bareIconAction: {
+    paddingVertical: 6,
+    paddingHorizontal: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   feedModeTitle: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 17,
-    letterSpacing: -0.35,
+    fontSize: 18,
+    letterSpacing: -0.4,
     fontVariant: ['tabular-nums'],
   },
   soloSubStrip: {
