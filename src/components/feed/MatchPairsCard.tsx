@@ -123,6 +123,7 @@ interface MatchPairsCardProps {
   metaTrailing?: React.ReactNode;
   toolbarSlot?: React.ReactNode;
   interactionHeight?: number;
+  pinHeaderTop?: boolean;
 }
 
 /**
@@ -137,6 +138,7 @@ export const MatchPairsCard = React.memo(function MatchPairsCard({
   metaTrailing,
   toolbarSlot,
   interactionHeight,
+  pinHeaderTop = false,
 }: MatchPairsCardProps) {
   const palette = useMemo(() => getGamePalette(theme), [theme]);
   const pairs = useMemo(() => card.pairs.slice(0, 4), [card.pairs]);
@@ -262,6 +264,84 @@ export const MatchPairsCard = React.memo(function MatchPairsCard({
 
   const isSplit = toolbarSlot !== undefined && interactionHeight !== undefined;
 
+  if (pinHeaderTop && !isSplit) {
+    return (
+      <View style={styles.rootPinned}>
+        <View style={styles.metaRow}>
+          <Text style={[styles.typeBadge, { color: palette.terracotta }]}>
+            MATCH PAIRS
+          </Text>
+          <Text style={[styles.metaDot, { color: palette.textMuted }]}>·</Text>
+          <Text
+            style={[styles.tagText, { color: palette.textSecondary }]}
+            numberOfLines={1}
+          >
+            {card.tag}
+          </Text>
+          {metaTrailing}
+        </View>
+
+        <View style={styles.pinnedBody}>
+          <Text style={[styles.prompt, { color: palette.textPrimary }]}>
+            {card.prompt}
+          </Text>
+
+          <View style={[styles.progressTrack, { backgroundColor: palette.divider }]}>
+            <Animated.View
+              style={[
+                styles.progressFill,
+                { backgroundColor: palette.emerald },
+                progressStyle,
+              ]}
+            />
+          </View>
+
+          <View style={styles.columnsWrap}>
+            <View style={styles.col}>
+              {pairs.map((p) => (
+                <MatchTile
+                  key={`L-${p.id}`}
+                  label={p.left}
+                  isSelected={selectedLeft === p.id}
+                  isMatched={isCompleted || matchedIds.has(p.id)}
+                  isWrongFlash={wrongPair?.leftId === p.id}
+                  shakeKey={shakeTicks[`L-${p.id}`] ?? 0}
+                  matchKey={matchTicks[`L-${p.id}`] ?? 0}
+                  palette={palette}
+                  onPress={() => handleTapLeft(p.id)}
+                />
+              ))}
+            </View>
+
+            <View style={styles.col}>
+              {shuffledRight.map((p) => (
+                <MatchTile
+                  key={`R-${p.id}`}
+                  label={p.right}
+                  isSelected={selectedRight === p.id}
+                  isMatched={isCompleted || matchedIds.has(p.id)}
+                  isWrongFlash={wrongPair?.rightId === p.id}
+                  shakeKey={shakeTicks[`R-${p.id}`] ?? 0}
+                  matchKey={matchTicks[`R-${p.id}`] ?? 0}
+                  palette={palette}
+                  onPress={() => handleTapRight(p.id)}
+                />
+              ))}
+            </View>
+          </View>
+
+          <Text style={[styles.hintText, { color: palette.textMuted }]}>
+            {isCompleted
+              ? 'All pairs matched'
+              : selectedLeft || selectedRight
+                ? `Tap the matching tile across · ${matchedIds.size}/${pairs.length}`
+                : `Tap left, then tap its match · ${matchedIds.size}/${pairs.length}`}
+          </Text>
+        </View>
+      </View>
+    );
+  }
+
   return (
     <View style={[styles.root, isSplit && styles.rootSplit]}>
       <View style={isSplit ? styles.promptStage : styles.inlineStage}>
@@ -365,6 +445,15 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 0,
     justifyContent: 'space-between',
+  },
+  rootPinned: {
+    flex: 1,
+    width: '100%',
+  },
+  pinnedBody: {
+    flex: 1,
+    justifyContent: 'center',
+    gap: 14,
   },
   inlineStage: {
     gap: 12,

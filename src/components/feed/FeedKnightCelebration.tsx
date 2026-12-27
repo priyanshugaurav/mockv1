@@ -11,6 +11,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { CharacterMascot } from '../CharacterMascot';
 import { ThemePalette } from '../../theme/colors';
+import { hapticDopamineMiss, hapticDopamineWin } from '../../utils/haptics';
 import { getGamePalette } from './feedGameShared';
 
 export interface FeedCelebrationData {
@@ -19,6 +20,7 @@ export interface FeedCelebrationData {
   eloDelta: number;
   seconds: number;
   streak: number;
+  delayMs?: number;
 }
 
 interface FeedKnightCelebrationProps {
@@ -30,12 +32,14 @@ interface FeedKnightCelebrationProps {
   onLanded: () => void;
 }
 
-const CREST_SIZE = 188;
+const CREST_SIZE = 186;
 
 /**
- * Stutter-free, 100% UI-thread Reanimated Knight crest celebration:
- * - Zero SVGs, zero shadow elevation redraws, zero React setInterval loops
- * - Smooth matte focus scrim -> spring crest pop -> quick flight to `#id +5`
+ * Stutter-free, staggered 100% UI-thread celebration:
+ * 1. Waits `delayMs` so the option tile / drill reveal finishes landing cleanly first
+ * 2. Soft focus scrim dims + Knight crest springs in + delicate hardware haptic tick
+ * 3. Knight crest gently fades at center while a crisp `+5`/`−2` pill glides
+ *    directly onto the fixed-height `#id` ELO slot.
  */
 export const FeedKnightCelebration = React.memo(function FeedKnightCelebration({
   data,
@@ -47,76 +51,132 @@ export const FeedKnightCelebration = React.memo(function FeedKnightCelebration({
 }: FeedKnightCelebrationProps) {
   const palette = useMemo(() => getGamePalette(theme), [theme]);
   const isWin = data.correct;
+  const enterDelay = data.delayMs ?? 210;
 
   const scrimOpacity = useSharedValue(0);
   const crestOpacity = useSharedValue(0);
-  const crestScale = useSharedValue(0.62);
-  const crestY = useSharedValue(18);
-  const crestX = useSharedValue(0);
-  const haloScale = useSharedValue(0.85);
+  const crestScale = useSharedValue(0.76);
+  const crestY = useSharedValue(14);
+  const crestShakeX = useSharedValue(0);
+  const haloScale = useSharedValue(0.88);
   const haloOpacity = useSharedValue(0);
+
+  // Detached clean pill that glides straight to fixed `#id` slot
+  const pillOpacity = useSharedValue(0);
+  const pillScale = useSharedValue(0.9);
+  const pillX = useSharedValue(0);
+  const pillY = useSharedValue(0);
 
   useEffect(() => {
     let active = true;
     const smoothOut = Easing.out(Easing.cubic);
-    const flyCurve = Easing.bezier(0.32, 0, 0.2, 1);
+    const glideCurve = Easing.bezier(0.25, 0.85, 0.3, 1);
 
-    // 1. Focus dim scrim + Crest pop in simultaneously on UI thread
-    scrimOpacity.value = withTiming(1, { duration: 170, easing: smoothOut });
-    crestOpacity.value = withTiming(1, { duration: 140, easing: smoothOut });
-    crestScale.value = withSpring(1, { damping: 16, stiffness: 250, mass: 0.75 });
-    crestY.value = withSpring(0, { damping: 17, stiffness: 240, mass: 0.75 });
+    // Phase A: Let option tile reveal land first, then trigger Knight + light haptic
+    const hapticTimer = setTimeout(() => {
+      if (!active) return;
+      if (isWin) hapticDopamineWin();
+      else hapticDopamineMiss();
+    }, enterDelay + 30);
 
-    // Single lightweight outer halo pulse
-    haloOpacity.value = withSequence(
-      withTiming(0.55, { duration: 140, easing: smoothOut }),
-      withTiming(0, { duration: 480, easing: Easing.out(Easing.quad) })
+    scrimOpacity.value = withDelay(
+      enterDelay,
+      withTiming(1, { duration: 190, easing: smoothOut })
     );
-    haloScale.value = withTiming(1.36, { duration: 600, easing: smoothOut });
+    crestOpacity.value = withDelay(
+      enterDelay,
+      withTiming(1, { duration: 150, easing: smoothOut })
+    );
+    crestScale.value = withDelay(
+      enterDelay,
+      withSpring(1, { damping: 17, stiffness: 250, mass: 0.78 })
+    );
+    crestY.value = withDelay(
+      enterDelay,
+      withSpring(0, { damping: 18, stiffness: 240, mass: 0.78 })
+    );
+
+    haloOpacity.value = withDelay(
+      enterDelay,
+      withSequence(
+        withTiming(0.5, { duration: 140, easing: smoothOut }),
+        withTiming(0, { duration: 460, easing: Easing.out(Easing.quad) })
+      )
+    );
+    haloScale.value = withDelay(
+      enterDelay,
+      withTiming(1.34, { duration: 580, easing: smoothOut })
+    );
 
     if (!isWin) {
-      crestX.value = withSequence(
-        withTiming(-7, { duration: 42 }),
-        withTiming(7, { duration: 48 }),
-        withTiming(-3, { duration: 40 }),
-        withTiming(0, { duration: 40 })
+      crestShakeX.value = withDelay(
+        enterDelay + 40,
+        withSequence(
+          withTiming(-6, { duration: 42 }),
+          withTiming(6, { duration: 46 }),
+          withTiming(-3, { duration: 38 }),
+          withTiming(0, { duration: 38 })
+        )
       );
     }
 
-    // 2. Smoothly fade focus scrim + arc crest straight into `#id +5` slot
-    const holdMs = 920;
-    const flyMs = 340;
+    // Phase B: Hold calmly, then dissolve Knight gently while `+5` pill glides to `#id`
+    const releaseAt = enterDelay + 880;
+    const glideMs = 290;
 
-    const timer = setTimeout(() => {
+    const releaseTimer = setTimeout(() => {
       if (!active) return;
-      scrimOpacity.value = withTiming(0, { duration: 240, easing: smoothOut });
-      crestScale.value = withTiming(0.16, { duration: flyMs, easing: flyCurve });
-      crestX.value = withTiming(targetOffset.dx, { duration: flyMs, easing: flyCurve });
-      crestY.value = withTiming(targetOffset.dy, { duration: flyMs, easing: flyCurve });
-      crestOpacity.value = withDelay(
-        170,
-        withTiming(0, { duration: 170, easing: Easing.in(Easing.cubic) })
+
+      // Lift scrim smoothly
+      scrimOpacity.value = withTiming(0, { duration: 220, easing: smoothOut });
+
+      // Gentle in-place fade for the Knight crest (never shrinks into pixel mush)
+      crestScale.value = withTiming(0.84, { duration: 180, easing: smoothOut });
+      crestOpacity.value = withTiming(0, { duration: 170, easing: smoothOut });
+
+      // Crisp pill detaches and glides smoothly onto fixed `#id` slot
+      pillOpacity.value = withSequence(
+        withTiming(1, { duration: 50 }),
+        withDelay(glideMs - 90, withTiming(0, { duration: 90 }))
       );
-    }, holdMs);
+      pillScale.value = withSequence(
+        withTiming(1.12, { duration: 90, easing: smoothOut }),
+        withTiming(0.88, { duration: glideMs - 90, easing: glideCurve })
+      );
+      pillX.value = withTiming(targetOffset.dx, {
+        duration: glideMs,
+        easing: glideCurve,
+      });
+      pillY.value = withTiming(targetOffset.dy, {
+        duration: glideMs,
+        easing: glideCurve,
+      });
+    }, releaseAt);
 
     const doneTimer = setTimeout(() => {
       if (active) onLanded();
-    }, holdMs + flyMs + 20);
+    }, releaseAt + glideMs);
 
     return () => {
       active = false;
-      clearTimeout(timer);
+      clearTimeout(hapticTimer);
+      clearTimeout(releaseTimer);
       clearTimeout(doneTimer);
     };
   }, [
     crestOpacity,
     crestScale,
-    crestX,
+    crestShakeX,
     crestY,
+    enterDelay,
     haloOpacity,
     haloScale,
     isWin,
     onLanded,
+    pillOpacity,
+    pillScale,
+    pillX,
+    pillY,
     scrimOpacity,
     targetOffset.dx,
     targetOffset.dy,
@@ -129,7 +189,7 @@ export const FeedKnightCelebration = React.memo(function FeedKnightCelebration({
   const crestStyle = useAnimatedStyle(() => ({
     opacity: crestOpacity.value,
     transform: [
-      { translateX: crestX.value },
+      { translateX: crestShakeX.value },
       { translateY: crestY.value },
       { scale: crestScale.value },
     ],
@@ -140,7 +200,18 @@ export const FeedKnightCelebration = React.memo(function FeedKnightCelebration({
     transform: [{ scale: haloScale.value }],
   }));
 
+  const pillStyle = useAnimatedStyle(() => ({
+    opacity: pillOpacity.value,
+    transform: [
+      { translateX: pillX.value },
+      { translateY: pillY.value },
+      { scale: pillScale.value },
+    ],
+  }));
+
   const accent = isWin ? palette.emerald : palette.error;
+  const pillBg = isWin ? palette.emeraldBg : palette.errorBg;
+  const deltaStr = isWin ? `+${data.eloDelta}` : `${data.eloDelta}`;
 
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
@@ -154,43 +225,61 @@ export const FeedKnightCelebration = React.memo(function FeedKnightCelebration({
         ]}
       />
 
-      {/* Centered Knight Crest */}
+      {/* Centered Knight Crest + Gliding ELO Pill */}
       <View style={[styles.host, { top: badgeTop }]}>
-        <Animated.View style={[styles.crestWrap, crestStyle]}>
-          <Animated.View
-            style={[styles.haloRing, { borderColor: accent }, haloStyle]}
-          />
-
-          <View
-            style={[
-              styles.crest,
-              {
-                backgroundColor: theme.isDark ? '#141418' : '#FAF8F4',
-                borderColor: accent,
-              },
-            ]}
-          >
-            <CharacterMascot
-              size={78}
-              mood={isWin ? 'correct' : 'wrong'}
+        <View style={styles.crestWrap}>
+          <Animated.View style={[styles.crestInnerHost, crestStyle]}>
+            <Animated.View
+              style={[styles.haloRing, { borderColor: accent }, haloStyle]}
             />
 
-            <View style={styles.eloRow}>
-              <Text style={[styles.eloNum, { color: accent }]}>
-                {isWin ? `+${data.eloDelta}` : `${data.eloDelta}`}
-              </Text>
-              <Text style={[styles.eloTag, { color: theme.textSecondary }]}>
-                ELO
+            <View
+              style={[
+                styles.crest,
+                {
+                  backgroundColor: theme.isDark ? '#141418' : '#FAF8F4',
+                  borderColor: accent,
+                },
+              ]}
+            >
+              <CharacterMascot
+                size={76}
+                mood={isWin ? 'correct' : 'wrong'}
+              />
+
+              <View style={styles.eloRow}>
+                <Text style={[styles.eloNum, { color: accent }]}>
+                  {deltaStr}
+                </Text>
+                <Text style={[styles.eloTag, { color: theme.textSecondary }]}>
+                  ELO
+                </Text>
+              </View>
+
+              <Text style={[styles.captionText, { color: theme.textMuted }]}>
+                {isWin && data.streak >= 2
+                  ? `${data.streak} streak · ${data.seconds.toFixed(1)}s`
+                  : `${data.seconds.toFixed(1)}s`}
               </Text>
             </View>
+          </Animated.View>
 
-            <Text style={[styles.captionText, { color: theme.textMuted }]}>
-              {isWin && data.streak >= 2
-                ? `${data.streak} streak · ${data.seconds.toFixed(1)}s`
-                : `${data.seconds.toFixed(1)}s`}
+          {/* Compact Floating Pill gliding smoothly onto fixed `#id` slot */}
+          <Animated.View
+            style={[
+              styles.glidePill,
+              {
+                backgroundColor: pillBg,
+                borderColor: accent,
+              },
+              pillStyle,
+            ]}
+          >
+            <Text style={[styles.glidePillText, { color: accent }]}>
+              {deltaStr}
             </Text>
-          </View>
-        </Animated.View>
+          </Animated.View>
+        </View>
       </View>
     </View>
   );
@@ -208,6 +297,12 @@ const styles = StyleSheet.create({
     zIndex: 35,
   },
   crestWrap: {
+    width: CREST_SIZE,
+    height: CREST_SIZE,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  crestInnerHost: {
     width: CREST_SIZE,
     height: CREST_SIZE,
     alignItems: 'center',
@@ -251,5 +346,18 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontVariant: ['tabular-nums'],
     marginTop: 1,
+  },
+  glidePill: {
+    position: 'absolute',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    borderWidth: 1.5,
+  },
+  glidePillText: {
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontSize: 13,
+    letterSpacing: 0.2,
+    fontVariant: ['tabular-nums'],
   },
 });

@@ -83,7 +83,7 @@ import {
 } from '../types/feedCards';
 import { feedCardToStatsQuestion } from '../utils/feedCardAdapter';
 import { buildFeedQueue } from '../utils/feedQueue';
-import { hapticLight, hapticSuccess, hapticWarning } from '../utils/haptics';
+import { hapticLight, hapticSelection } from '../utils/haptics';
 
 interface ReelQuestionInstance {
   instanceKey: string;
@@ -260,7 +260,7 @@ const ReelSlide = React.memo(function ReelSlide({
   const renderMetaIdAndElo = () => (
     <View style={styles.metaTrailingRow}>
       {showSettledElo && record ? (
-        <View
+        <Animated.View
           style={[
             styles.settledEloChip,
             {
@@ -270,6 +270,7 @@ const ReelSlide = React.memo(function ReelSlide({
               borderColor: record.correct
                 ? gamePalette.emerald
                 : gamePalette.error,
+              transform: [{ scale: justLanded ? statsBtnBounce : 1 }],
             },
           ]}
         >
@@ -285,7 +286,7 @@ const ReelSlide = React.memo(function ReelSlide({
           >
             {record.correct ? `+${record.eloDelta}` : `${record.eloDelta}`}
           </Text>
-        </View>
+        </Animated.View>
       ) : null}
 
       {isPeerRoom && onShareQuestionId ? (
@@ -489,40 +490,41 @@ const ReelSlide = React.memo(function ReelSlide({
                     isCompleted={isAnswered}
                     onComplete={handleGameComplete}
                     metaTrailing={renderMetaIdAndElo()}
+                    pinHeaderTop
                   />
                 </View>
               ) : (
                 <View style={styles.feedMcqWrap}>
-                  <View style={styles.feedMcqPromptArea}>
-                    <View style={styles.feedMetaFullRow}>
-                      <View style={styles.leftMetaRowInline}>
-                        <Text
-                          style={[
-                            styles.topicLabel,
-                            { color: theme.accentCrimson },
-                          ]}
-                          numberOfLines={1}
-                        >
-                          {card.topic}
-                        </Text>
-                        <Text style={[styles.metaSepDot, { color: theme.textMuted }]}>
-                          ·
-                        </Text>
-                        <Text
-                          style={[
-                            styles.credibilityText,
-                            styles.credibilityShrink,
-                            { color: theme.textSecondary },
-                          ]}
-                          numberOfLines={1}
-                        >
-                          {card.pyqTag}
-                        </Text>
-                      </View>
-
-                      {renderMetaIdAndElo()}
+                  <View style={styles.feedMetaFullRow}>
+                    <View style={styles.leftMetaRowInline}>
+                      <Text
+                        style={[
+                          styles.topicLabel,
+                          { color: theme.accentCrimson },
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {card.topic}
+                      </Text>
+                      <Text style={[styles.metaSepDot, { color: theme.textMuted }]}>
+                        ·
+                      </Text>
+                      <Text
+                        style={[
+                          styles.credibilityText,
+                          styles.credibilityShrink,
+                          { color: theme.textSecondary },
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {card.pyqTag}
+                      </Text>
                     </View>
 
+                    {renderMetaIdAndElo()}
+                  </View>
+
+                  <View style={styles.feedMcqPromptBox}>
                     <MathText
                       text={card.prompt[language]}
                       color={theme.textPrimary}
@@ -999,18 +1001,18 @@ export function PracticeScreen({
       bounceTopElo();
 
       if (isFeed) {
+        // Ultra-light tap feedback on option selection; celebration fires its own delicate tick on arrival
         if (triggerHaptic) {
-          if (isRight) hapticSuccess();
-          else hapticWarning();
+          hapticSelection();
         }
 
-        // Launch pure GPU Knight crest cleanly without mounting heavy SVG panels underneath
         setFeedCelebration({
           key: item.instanceKey,
           correct: isRight,
           eloDelta,
           seconds: elapsedSec,
           streak: nextStreak,
+          delayMs: isGameCard(item.card) ? 140 : 210,
         });
       } else {
         focusScrimAnim.setValue(0);
@@ -1306,8 +1308,8 @@ export function PracticeScreen({
     [viewportHeight]
   );
 
-  const badgeTop = Math.max(20, Math.round(viewportHeight * 0.41) - 96);
-  const badgeCenterY = badgeTop + 94;
+  const badgeTop = Math.max(20, Math.round(viewportHeight * 0.41) - 93);
+  const badgeCenterY = badgeTop + 93;
   const statsTargetOffset = useMemo(
     () => ({
       dx: -Math.round(screenWidth / 2 - 20 - 44),
@@ -1315,14 +1317,14 @@ export function PracticeScreen({
     }),
     [badgeCenterY, bottomZoneY, screenWidth]
   );
-  // Target offset flying right-up onto the question's `#id +5` badge slot
-  const metaTargetOffset = useMemo(() => {
-    const promptTopEstimate = Math.max(28, Math.round(viewportHeight * 0.08));
-    return {
-      dx: Math.round(screenWidth / 2 - 20 - 62),
-      dy: Math.round(promptTopEstimate - badgeCenterY),
-    };
-  }, [badgeCenterY, screenWidth, viewportHeight]);
+  // Meta `#id + ELO` row is pinned identically at `paddingTop: 14` across all 6 cards
+  const metaTargetOffset = useMemo(
+    () => ({
+      dx: Math.round(screenWidth / 2 - 20 - 82),
+      dy: Math.round(25 - badgeCenterY),
+    }),
+    [badgeCenterY, screenWidth]
+  );
 
   const langChevronRotate = langPopoverAnim.interpolate({
     inputRange: [0, 1],
@@ -2271,21 +2273,20 @@ const styles = StyleSheet.create({
   },
   feedContentStage: {
     flex: 1,
-    justifyContent: 'center',
+    paddingTop: 14,
   },
   feedDrillWrap: {
+    flex: 1,
     width: '100%',
   },
   feedMcqWrap: {
     flex: 1,
     justifyContent: 'space-between',
-    paddingTop: 6,
   },
-  feedMcqPromptArea: {
+  feedMcqPromptBox: {
     flex: 1,
     justifyContent: 'center',
-    gap: 12,
-    paddingBottom: 14,
+    paddingVertical: 10,
   },
   bottomAnchoredDock: {
     borderTopWidth: StyleSheet.hairlineWidth,
