@@ -857,7 +857,7 @@ const styles = StyleSheet.create({
   overlayRoot: {
     justifyContent: 'flex-end',
     zIndex: 950,
-    elevation: 950,
+    elevation: 12,
   },
   backdrop: {
     backgroundColor: 'rgba(6, 10, 8, 0.56)',

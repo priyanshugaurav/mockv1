@@ -160,6 +160,22 @@ interface MathTextProps {
   center?: boolean;
 }
 
+const MATH_CACHE = new Map<string, MathNode[]>();
+const MATH_CACHE_LIMIT = 240;
+
+function parseMathLineCached(raw: string, isMath: boolean): MathNode[] {
+  const key = `${isMath ? 'M' : 'T'}:${raw}`;
+  const cached = MATH_CACHE.get(key);
+  if (cached) return cached;
+  const parsed = parseMathLine(raw, isMath);
+  if (MATH_CACHE.size >= MATH_CACHE_LIMIT) {
+    const firstKey = MATH_CACHE.keys().next().value;
+    if (firstKey !== undefined) MATH_CACHE.delete(firstKey);
+  }
+  MATH_CACHE.set(key, parsed);
+  return parsed;
+}
+
 /**
  * Pure React Native LaTeX-style mathematical renderer using STIX Two Text (or
  * Kalam notebook style for step scratchpads), recursive nested fractions/exponents,
@@ -199,7 +215,7 @@ export const MathText = React.memo(function MathText({
     nodeFontSize: number,
     forceMath: boolean
   ): React.ReactNode => {
-    const nodes = parseMathLine(rawExpression, forceMath);
+    const nodes = parseMathLineCached(rawExpression, forceMath);
     const nodeLineHeight =
       nodeFontSize === fontSize && lineHeight
         ? lineHeight
@@ -216,8 +232,16 @@ export const MathText = React.memo(function MathText({
       const key = `${keyPrefix}-${idx}`;
 
       if (node.type === 'text') {
-        const tokens = node.value.split(/(\s+)/);
         const textStyle = getStyle(node.isMath);
+        // Avoid splitting short math/simple text into excessive Text views
+        if (nodes.length === 1 || node.value.length <= 16) {
+          return (
+            <Text key={key} style={[textStyle, style]}>
+              {node.value}
+            </Text>
+          );
+        }
+        const tokens = node.value.split(/(\s+)/);
         return tokens.map((tok, tIdx) => {
           if (!tok) return null;
           return (

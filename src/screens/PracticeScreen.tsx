@@ -157,7 +157,6 @@ interface ReelSlideProps {
   isSaved: boolean;
   isFlagged: boolean;
   celebration: CelebrationData | null;
-  feedCelebration: FeedCelebrationData | null;
   justLanded: boolean;
   statsBtnBounce: Animated.Value;
   focusScrimAnim: Animated.Value;
@@ -198,7 +197,6 @@ const ReelSlide = React.memo(function ReelSlide({
   isSaved,
   isFlagged,
   celebration,
-  feedCelebration,
   justLanded,
   statsBtnBounce,
   focusScrimAnim,
@@ -221,7 +219,6 @@ const ReelSlide = React.memo(function ReelSlide({
   const isGame = isGameCard(card);
   const isAnswered = isGame ? record !== undefined : chosenIndex !== undefined;
   const isBadgeHere = celebration?.key === instanceKey;
-  const isFeedBurstHere = isFeed && feedCelebration?.key === instanceKey;
 
   const gamePalette = useMemo(() => getGamePalette(theme), [theme]);
 
@@ -621,7 +618,7 @@ const ReelSlide = React.memo(function ReelSlide({
         )}
       </Animated.View>
 
-      {/* Spotlight Dim Scrim + Centered Knight Medallion (Arena or FEED) */}
+      {/* Spotlight Dim Scrim + Centered Knight Medallion (Arena only) */}
       {isBadgeHere && celebration ? (
         <>
           <Animated.View
@@ -648,16 +645,6 @@ const ReelSlide = React.memo(function ReelSlide({
             />
           </View>
         </>
-      ) : null}
-
-      {isFeedBurstHere && feedCelebration ? (
-        <FeedKnightCelebration
-          data={feedCelebration}
-          theme={theme}
-          scrimColor={scrimColor}
-          badgeTop={badgeTop}
-          onLanded={onBadgeLanded}
-        />
       ) : null}
     </View>
   );
@@ -889,16 +876,16 @@ export function PracticeScreen({
 
   const bounceTopElo = useCallback(() => {
     Animated.sequence([
-      Animated.spring(eloBounceAnim, {
-        toValue: 1.12,
-        damping: 11,
-        stiffness: 320,
+      Animated.timing(eloBounceAnim, {
+        toValue: 1.1,
+        duration: 75,
+        easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
-      Animated.spring(eloBounceAnim, {
+      Animated.timing(eloBounceAnim, {
         toValue: 1,
-        damping: 14,
-        stiffness: 220,
+        duration: 95,
+        easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
     ]).start();
@@ -907,7 +894,7 @@ export function PracticeScreen({
   const handleCollapseStart = useCallback(() => {
     Animated.timing(focusScrimAnim, {
       toValue: 0,
-      duration: 320,
+      duration: 240,
       easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
     }).start();
@@ -922,16 +909,16 @@ export function PracticeScreen({
       setDeferPanelsKey((prev) => (prev === key ? null : prev));
       setLandedKey(key);
       Animated.sequence([
-        Animated.spring(statsBtnBounce, {
-          toValue: 1.24,
-          damping: 9,
-          stiffness: 340,
+        Animated.timing(statsBtnBounce, {
+          toValue: 1.16,
+          duration: 80,
+          easing: Easing.out(Easing.cubic),
           useNativeDriver: true,
         }),
-        Animated.spring(statsBtnBounce, {
+        Animated.timing(statsBtnBounce, {
           toValue: 1,
-          damping: 14,
-          stiffness: 220,
+          duration: 100,
+          easing: Easing.out(Easing.cubic),
           useNativeDriver: true,
         }),
       ]).start();
@@ -1152,10 +1139,9 @@ export function PracticeScreen({
     [screenWidth, syncPageFromOffset]
   );
 
-  const handleScroll = useCallback(
-    (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+  const commitActiveReelFromOffset = useCallback(
+    (offsetY: number) => {
       if (viewportHeight <= 0 || feedItems.length === 0) return;
-      const offsetY = e.nativeEvent.contentOffset.y;
       const idx = Math.max(
         0,
         Math.min(feedItems.length - 1, Math.round(offsetY / viewportHeight))
@@ -1180,9 +1166,33 @@ export function PracticeScreen({
     [feedItems.length, focusScrimAnim, snapToPage, viewportHeight]
   );
 
+  // Silent during active fling (zero React re-renders mid-swipe!)
+  const handleReelMomentumEnd = useCallback(
+    (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+      commitActiveReelFromOffset(e.nativeEvent.contentOffset.y);
+    },
+    [commitActiveReelFromOffset]
+  );
+
+  const handleReelScrollEndDrag = useCallback(
+    (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+      const velY = Math.abs(e.nativeEvent.velocity?.y ?? 0);
+      if (velY < 0.08) {
+        commitActiveReelFromOffset(e.nativeEvent.contentOffset.y);
+      }
+    },
+    [commitActiveReelFromOffset]
+  );
+
   const handleChangeRotationMode = useCallback(
     (nextMode: FeedRotationMode) => {
       if (nextMode === rotationMode) return;
+      if (feedRevealTimerRef.current) {
+        clearTimeout(feedRevealTimerRef.current);
+        feedRevealTimerRef.current = null;
+      }
+      setFeedCelebration(null);
+      setDeferPanelsKey(null);
       if (activePageRef.current !== 1) {
         snapToPage(1, false);
       }
@@ -1353,7 +1363,6 @@ export function PracticeScreen({
         isSaved={Boolean(savedIds[item.card.id])}
         isFlagged={Boolean(flaggedIds[item.card.id])}
         celebration={celebration}
-        feedCelebration={feedCelebration}
         justLanded={landedKey === item.instanceKey}
         statsBtnBounce={statsBtnBounce}
         focusScrimAnim={focusScrimAnim}
@@ -1378,7 +1387,6 @@ export function PracticeScreen({
       badgeTop,
       bottomPad,
       celebration,
-      feedCelebration,
       flaggedIds,
       focusScrimAnim,
       gridGap,
@@ -1439,7 +1447,6 @@ export function PracticeScreen({
         {/* Page 0: Question Analytics */}
         <View
           collapsable={false}
-          renderToHardwareTextureAndroid
           style={[styles.pagerPage, { width: screenWidth }]}
         >
           {showSidePanels && activeItem ? (
@@ -2041,8 +2048,8 @@ export function PracticeScreen({
                 decelerationRate="normal"
                 bounces
                 showsVerticalScrollIndicator={false}
-                onScroll={handleScroll}
-                scrollEventThrottle={16}
+                onMomentumScrollEnd={handleReelMomentumEnd}
+                onScrollEndDrag={handleReelScrollEndDrag}
                 onEndReached={handleEndReached}
                 onEndReachedThreshold={2}
                 initialNumToRender={2}
@@ -2056,7 +2063,6 @@ export function PracticeScreen({
         {/* Page 2: Two-Mode Solution (Shortcut | Visual for drills, Topper | Normal for MCQs) */}
         <View
           collapsable={false}
-          renderToHardwareTextureAndroid
           style={[styles.pagerPage, { width: screenWidth }]}
         >
           {showSidePanels && activeItem ? (
@@ -2083,6 +2089,16 @@ export function PracticeScreen({
           ) : null}
         </View>
       </ScrollView>
+
+      {isFeed ? (
+        <FeedKnightCelebration
+          data={feedCelebration}
+          theme={theme}
+          scrimColor={scrimColor}
+          badgeTop={Math.max(110, Math.round(screenHeight * 0.34))}
+          onLanded={handleBadgeLanded}
+        />
+      ) : null}
 
       <OverallStatsModal
         visible={overallStatsOpen}
@@ -2209,10 +2225,6 @@ const styles = StyleSheet.create({
     gap: 11,
     zIndex: 40,
     transformOrigin: 'top right',
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.24,
-    shadowRadius: 20,
   },
   toolboxSection: {
     gap: 7,

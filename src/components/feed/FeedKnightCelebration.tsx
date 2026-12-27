@@ -22,7 +22,7 @@ export interface FeedCelebrationData {
 }
 
 interface FeedKnightCelebrationProps {
-  data: FeedCelebrationData;
+  data: FeedCelebrationData | null;
   theme: ThemePalette;
   scrimColor: string;
   badgeTop: number;
@@ -99,10 +99,9 @@ function SingleTimelineSpark({
 }
 
 /**
- * Unboxed cinematic Knight celebration on a single UI-thread Reanimated timeline:
- * - No bulky circle border or SVG rasterization
- * - Soft ambient glow + 10 radial sparks driven by ONE shared value
- * - Oversized typographic `+5` / `−2` ELO payoff beneath the free-standing Knight
+ * Persistent pre-warmed Knight celebration rendered ONCE above FlatList:
+ * - Keeps knight.png decoded in GPU memory forever (0ms image decode hitch!)
+ * - Single shared Reanimated timeline for all 10 sparks + unboxed hero Knight
  */
 export const FeedKnightCelebration = React.memo(function FeedKnightCelebration({
   data,
@@ -112,7 +111,8 @@ export const FeedKnightCelebration = React.memo(function FeedKnightCelebration({
   onLanded,
 }: FeedKnightCelebrationProps) {
   const palette = useMemo(() => getGamePalette(theme), [theme]);
-  const isWin = data.correct;
+  const isWin = data?.correct ?? true;
+  const activeKey = data?.key ?? null;
 
   const scrimOpacity = useSharedValue(0);
   const heroOpacity = useSharedValue(0);
@@ -126,52 +126,68 @@ export const FeedKnightCelebration = React.memo(function FeedKnightCelebration({
   const burst = useSharedValue(0);
 
   useEffect(() => {
+    if (!data || !activeKey) {
+      scrimOpacity.value = 0;
+      heroOpacity.value = 0;
+      glowOpacity.value = 0;
+      burst.value = 0;
+      return;
+    }
+
     let active = true;
     const snappy = Easing.bezier(0.22, 1, 0.36, 1);
 
-    // 1. Scrim + free-standing Knight pop in cleanly
-    scrimOpacity.value = withTiming(1, { duration: 150, easing: snappy });
-    heroOpacity.value = withTiming(1, { duration: 130, easing: snappy });
-    heroY.value = withTiming(0, { duration: 190, easing: snappy });
+    // Reset synchronously on UI thread before kicking off timeline
+    scrimOpacity.value = 0;
+    heroOpacity.value = 0;
+    heroY.value = 18;
+    heroScale.value = 0.78;
+    knightTilt.value = 0;
+    eloScale.value = 0.74;
+    eloOpacity.value = 0;
+    glowScale.value = 0.72;
+    glowOpacity.value = 0;
+    burst.value = 0;
+
+    scrimOpacity.value = withTiming(1, { duration: 145, easing: snappy });
+    heroOpacity.value = withTiming(1, { duration: 125, easing: snappy });
+    heroY.value = withTiming(0, { duration: 185, easing: snappy });
     heroScale.value = withSequence(
-      withTiming(1.06, { duration: 135, easing: snappy }),
-      withTiming(1, { duration: 95, easing: Easing.out(Easing.cubic) })
-    );
-
-    // Soft ambient backdrop glow
-    glowOpacity.value = withSequence(
-      withTiming(isWin ? 0.24 : 0.18, { duration: 150, easing: snappy }),
-      withTiming(isWin ? 0.12 : 0.08, { duration: 500, easing: Easing.out(Easing.quad) })
-    );
-    glowScale.value = withSequence(
-      withTiming(1.16, { duration: 220, easing: snappy }),
-      withTiming(1, { duration: 360, easing: Easing.out(Easing.cubic) })
-    );
-
-    // 2. Hero `+5` / `−2` punches right behind Knight entry
-    eloOpacity.value = withTiming(1, { duration: 160, easing: snappy });
-    eloScale.value = withSequence(
-      withTiming(1.12, { duration: 145, easing: snappy }),
+      withTiming(1.06, { duration: 130, easing: snappy }),
       withTiming(1, { duration: 90, easing: Easing.out(Easing.cubic) })
     );
 
-    if (isWin) {
+    glowOpacity.value = withSequence(
+      withTiming(data.correct ? 0.24 : 0.18, { duration: 145, easing: snappy }),
+      withTiming(data.correct ? 0.12 : 0.08, { duration: 480, easing: Easing.out(Easing.quad) })
+    );
+    glowScale.value = withSequence(
+      withTiming(1.16, { duration: 210, easing: snappy }),
+      withTiming(1, { duration: 340, easing: Easing.out(Easing.cubic) })
+    );
+
+    eloOpacity.value = withTiming(1, { duration: 150, easing: snappy });
+    eloScale.value = withSequence(
+      withTiming(1.12, { duration: 140, easing: snappy }),
+      withTiming(1, { duration: 85, easing: Easing.out(Easing.cubic) })
+    );
+
+    if (data.correct) {
       burst.value = withTiming(1, {
-        duration: 580,
+        duration: 560,
         easing: Easing.out(Easing.cubic),
       });
     } else {
       knightTilt.value = withSequence(
-        withTiming(-7, { duration: 48 }),
-        withTiming(6, { duration: 52 }),
-        withTiming(-3, { duration: 44 }),
-        withTiming(0, { duration: 44 })
+        withTiming(-7, { duration: 44 }),
+        withTiming(6, { duration: 48 }),
+        withTiming(-3, { duration: 40 }),
+        withTiming(0, { duration: 40 })
       );
     }
 
-    // 3. Calm hold, then crisp upward dissolve in place
-    const holdMs = 820;
-    const exitMs = 190;
+    const holdMs = 800;
+    const exitMs = 185;
     const exitCurve = Easing.in(Easing.cubic);
 
     const exitTimer = setTimeout(() => {
@@ -192,7 +208,9 @@ export const FeedKnightCelebration = React.memo(function FeedKnightCelebration({
       clearTimeout(doneTimer);
     };
   }, [
+    activeKey,
     burst,
+    data,
     eloOpacity,
     eloScale,
     glowOpacity,
@@ -200,7 +218,6 @@ export const FeedKnightCelebration = React.memo(function FeedKnightCelebration({
     heroOpacity,
     heroScale,
     heroY,
-    isWin,
     knightTilt,
     onLanded,
     scrimOpacity,
@@ -234,11 +251,16 @@ export const FeedKnightCelebration = React.memo(function FeedKnightCelebration({
 
   const accent = isWin ? palette.emerald : palette.error;
   const goldColor = theme.isDark ? '#F0B44A' : '#C98212';
-  const tagIdx = Math.abs(Math.round(data.seconds * 10)) % 3;
+  const tagIdx = data ? Math.abs(Math.round(data.seconds * 10)) % 3 : 0;
   const tagText = isWin ? WIN_TAGS[tagIdx] : MISS_TAGS[tagIdx];
 
   return (
-    <View style={StyleSheet.absoluteFill} pointerEvents="none">
+    <View
+      style={[StyleSheet.absoluteFill, styles.root]}
+      pointerEvents="none"
+      accessibilityElementsHidden={!data}
+      importantForAccessibility={data ? 'yes' : 'no-hide-descendants'}
+    >
       {/* Rich Matte Focus Scrim */}
       <Animated.View
         style={[
@@ -251,7 +273,7 @@ export const FeedKnightCelebration = React.memo(function FeedKnightCelebration({
 
       <View style={[styles.stage, { top: Math.max(24, badgeTop - 24) }]}>
         <Animated.View style={[styles.heroCluster, heroStyle]}>
-          {/* Ambient Soft Radial Glow Disc (unbordered) */}
+          {/* Ambient Soft Radial Glow Disc */}
           <Animated.View
             style={[
               styles.ambientGlow,
@@ -261,25 +283,23 @@ export const FeedKnightCelebration = React.memo(function FeedKnightCelebration({
           />
 
           {/* 10 Geometric Spark Motes (single shared timeline) */}
-          {isWin ? (
-            <View style={styles.sparksOrigin}>
-              {SPARKS.map((spec, idx) => (
-                <SingleTimelineSpark
-                  key={`sp-${idx}`}
-                  spec={spec}
-                  burst={burst}
-                  emeraldColor={accent}
-                  goldColor={goldColor}
-                />
-              ))}
-            </View>
-          ) : null}
+          <View style={[styles.sparksOrigin, !isWin && styles.hidden]}>
+            {SPARKS.map((spec, idx) => (
+              <SingleTimelineSpark
+                key={`sp-${idx}`}
+                spec={spec}
+                burst={burst}
+                emeraldColor={accent}
+                goldColor={goldColor}
+              />
+            ))}
+          </View>
 
-          {/* Free-Standing Full-Resolution Knight */}
+          {/* Pre-decoded Free-Standing Full-Resolution Knight */}
           <Animated.View style={[styles.knightWrap, knightMotionStyle]}>
             <CharacterMascot
               size={118}
-              mood={isWin ? 'correct' : 'wrong'}
+              mood={!data ? 'idle' : isWin ? 'correct' : 'wrong'}
             />
           </Animated.View>
 
@@ -297,37 +317,39 @@ export const FeedKnightCelebration = React.memo(function FeedKnightCelebration({
                   },
                 ]}
               >
-                {isWin ? `+${data.eloDelta}` : `${data.eloDelta}`}
+                {data ? (isWin ? `+${data.eloDelta}` : `${data.eloDelta}`) : '+5'}
               </Text>
               <Text style={[styles.eloUnit, { color: theme.textSecondary }]}>
                 ELO
               </Text>
             </View>
 
-            <View style={styles.metaLine}>
-              <Text style={[styles.praiseTag, { color: theme.textPrimary }]}>
-                {tagText}
-              </Text>
+            {data ? (
+              <View style={styles.metaLine}>
+                <Text style={[styles.praiseTag, { color: theme.textPrimary }]}>
+                  {tagText}
+                </Text>
 
-              {isWin && data.streak >= 2 ? (
-                <>
-                  <Text style={[styles.sepDot, { color: theme.textMuted }]}>
-                    ·
-                  </Text>
-                  <View style={styles.streakInline}>
-                    <Flame size={12} color={goldColor} fill={goldColor} />
-                    <Text style={[styles.streakNum, { color: goldColor }]}>
-                      {data.streak}
+                {isWin && data.streak >= 2 ? (
+                  <>
+                    <Text style={[styles.sepDot, { color: theme.textMuted }]}>
+                      ·
                     </Text>
-                  </View>
-                </>
-              ) : null}
+                    <View style={styles.streakInline}>
+                      <Flame size={12} color={goldColor} fill={goldColor} />
+                      <Text style={[styles.streakNum, { color: goldColor }]}>
+                        {data.streak}
+                      </Text>
+                    </View>
+                  </>
+                ) : null}
 
-              <Text style={[styles.sepDot, { color: theme.textMuted }]}>·</Text>
-              <Text style={[styles.timeText, { color: theme.textSecondary }]}>
-                {data.seconds.toFixed(1)}s
-              </Text>
-            </View>
+                <Text style={[styles.sepDot, { color: theme.textMuted }]}>·</Text>
+                <Text style={[styles.timeText, { color: theme.textSecondary }]}>
+                  {data.seconds.toFixed(1)}s
+                </Text>
+              </View>
+            ) : null}
           </Animated.View>
         </Animated.View>
       </View>
@@ -336,15 +358,18 @@ export const FeedKnightCelebration = React.memo(function FeedKnightCelebration({
 });
 
 const styles = StyleSheet.create({
+  root: {
+    zIndex: 55,
+  },
   scrim: {
-    zIndex: 25,
+    zIndex: 1,
   },
   stage: {
     position: 'absolute',
     left: 0,
     right: 0,
     alignItems: 'center',
-    zIndex: 35,
+    zIndex: 2,
   },
   heroCluster: {
     width: 240,
@@ -366,6 +391,9 @@ const styles = StyleSheet.create({
     height: 1,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  hidden: {
+    opacity: 0,
   },
   spark: {
     position: 'absolute',

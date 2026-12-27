@@ -111,7 +111,6 @@ function HomeScreen() {
   const [mascotFloat] = useState(() => new Animated.Value(0));
   const [toggleX] = useState(() => new Animated.Value(1));
   const [chevronAnim] = useState(() => new Animated.Value(0));
-  const [topicsPillScale] = useState(() => new Animated.Value(1));
   const [eloPopScale] = useState(() => new Animated.Value(1));
   const [homeExitAnim] = useState(() => new Animated.Value(1));
   const [handoffAnim] = useState(() => new Animated.Value(0));
@@ -401,12 +400,12 @@ function HomeScreen() {
     setTopicsSheetOpen(false);
   }, []);
 
-  // Pre-warm FEED tab on idle right after Home paints so sliding in is 60fps instant
+  // Pre-warm FEED tab cleanly after Home finishes settling
   useEffect(() => {
     if (feedMounted) return;
     const timer = setTimeout(() => {
       setFeedMounted(true);
-    }, 320);
+    }, 520);
     return () => clearTimeout(timer);
   }, [feedMounted]);
 
@@ -577,43 +576,27 @@ function HomeScreen() {
                 theme={theme}
               />
 
-              <Animated.View style={{ transform: [{ scale: topicsPillScale }] }}>
-                <Pressable
-                  style={[
-                    styles.coursePill,
-                    {
-                      backgroundColor: theme.surface,
-                      borderColor: theme.border,
-                    },
-                  ]}
-                  onPressIn={() => {
-                    Animated.timing(topicsPillScale, {
-                      toValue: 0.95,
-                      duration: 40,
-                      easing: Easing.out(Easing.cubic),
-                      useNativeDriver: true,
-                    }).start();
-                  }}
-                  onPressOut={() => {
-                    Animated.timing(topicsPillScale, {
-                      toValue: 1,
-                      duration: 90,
-                      easing: Easing.out(Easing.cubic),
-                      useNativeDriver: true,
-                    }).start();
-                  }}
-                  onPress={handleOpenTopicsSheet}
+              <TouchableOpacity
+                style={[
+                  styles.coursePill,
+                  {
+                    backgroundColor: theme.surface,
+                    borderColor: theme.border,
+                  },
+                ]}
+                activeOpacity={0.7}
+                delayPressIn={0}
+                onPress={handleOpenTopicsSheet}
+              >
+                <Text
+                  style={[styles.coursePillText, { color: theme.textPrimary }]}
                 >
-                  <Text
-                    style={[styles.coursePillText, { color: theme.textPrimary }]}
-                  >
-                    {selectedCount} Topics
-                  </Text>
-                  <Animated.View style={{ transform: [{ rotate: chevronRotate }] }}>
-                    <ChevronDownIcon size={14} color={theme.textPrimary} />
-                  </Animated.View>
-                </Pressable>
-              </Animated.View>
+                  {selectedCount} Topics
+                </Text>
+                <Animated.View style={{ transform: [{ rotate: chevronRotate }] }}>
+                  <ChevronDownIcon size={14} color={theme.textPrimary} />
+                </Animated.View>
+              </TouchableOpacity>
             </View>
           </Animated.View>
 

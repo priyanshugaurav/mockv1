@@ -9,11 +9,7 @@ import {
 } from 'react-native';
 import { Check } from 'lucide-react-native';
 import { CharacterMascot } from './CharacterMascot';
-import {
-  FeedBackdrop,
-  getFeedAccentColor,
-  getFeedEdgeColor,
-} from './FeedBackdrop';
+import { getFeedAccentColor, getFeedEdgeColor } from './FeedBackdrop';
 import {
   ACTIVE_STUDYING_COUNT,
   FeedSessionKind,
@@ -231,8 +227,6 @@ export function FeedTransitionScreen({
         isGroup ? 'Joining study group room, tap to skip' : 'Starting solo practice'
       }
     >
-      <FeedBackdrop isDark={isDark} />
-
       <Animated.View
         style={[
           styles.centerStage,

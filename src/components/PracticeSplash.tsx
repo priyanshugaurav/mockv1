@@ -56,10 +56,10 @@ export function PracticeSplash({
     spinAnim.start();
 
     Animated.parallel([
-      Animated.spring(enterAnim, {
+      Animated.timing(enterAnim, {
         toValue: 1,
-        damping: 18,
-        stiffness: 180,
+        duration: 165,
+        easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
       Animated.sequence([

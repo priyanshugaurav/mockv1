@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Animated,
+  BackHandler,
   Easing,
-  Modal,
   PanResponder,
   Pressable,
   StyleSheet,
@@ -12,7 +12,6 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AtmosphericBackground } from './AtmosphericBackground';
 import { CloseIcon } from './icons/NavIcons';
 import { ModeLaunchGrid, PracticeModeCardMeta } from './ModeLaunchGrid';
 import { ThemePalette } from '../theme/colors';
@@ -141,10 +140,10 @@ export function GameLobbySheet({
           if (gs.dy > 75 || gs.vy > 0.55) {
             animateClose();
           } else {
-            Animated.spring(translateY, {
+            Animated.timing(translateY, {
               toValue: 0,
-              damping: 20,
-              stiffness: 250,
+              duration: 120,
+              easing: Easing.out(Easing.cubic),
               useNativeDriver: true,
             }).start();
           }
@@ -153,9 +152,17 @@ export function GameLobbySheet({
     [animateClose, translateY]
   );
 
+  useEffect(() => {
+    if (!visible) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      animateClose();
+      return true;
+    });
+    return () => sub.remove();
+  }, [animateClose, visible]);
+
   const handlePickMode = useCallback(
     (mode: PracticeModeCardMeta) => {
-      // Unmount Modal immediately so the PracticeSplash handoff renders unobstructed above Home
       setMounted(false);
       onClose();
       onSelectMode(mode);
@@ -170,42 +177,33 @@ export function GameLobbySheet({
     : 'rgba(30, 27, 24, 0.08)';
 
   return (
-    <Modal
-      transparent
-      visible={mounted}
-      animationType="none"
-      statusBarTranslucent
-      onRequestClose={animateClose}
-    >
-      <View style={styles.modalRoot}>
-        <Animated.View
-          style={[
-            StyleSheet.absoluteFill,
-            {
-              backgroundColor: theme.isDark
-                ? 'rgba(0, 0, 0, 0.62)'
-                : 'rgba(20, 18, 15, 0.36)',
-              opacity: backdropOpacity,
-            },
-          ]}
-        >
-          <Pressable style={StyleSheet.absoluteFill} onPress={animateClose} />
-        </Animated.View>
+    <View style={[StyleSheet.absoluteFill, styles.modalRoot]}>
+      <Animated.View
+        style={[
+          StyleSheet.absoluteFill,
+          {
+            backgroundColor: theme.isDark
+              ? 'rgba(0, 0, 0, 0.62)'
+              : 'rgba(20, 18, 15, 0.36)',
+            opacity: backdropOpacity,
+          },
+        ]}
+      >
+        <Pressable style={StyleSheet.absoluteFill} onPress={animateClose} />
+      </Animated.View>
 
-        <Animated.View
-          style={[
-            styles.sheet,
-            {
-              backgroundColor: theme.bgEdge,
-              borderColor: theme.border,
-              paddingBottom: Math.max(insets.bottom, 18) + 8,
-              transform: [{ translateY }],
-            },
-          ]}
-        >
-          <AtmosphericBackground theme={theme} />
-
-          {/* Swipeable Handle + Minimal Lobby Header */}
+      <Animated.View
+        style={[
+          styles.sheet,
+          {
+            backgroundColor: theme.bgEdge,
+            borderColor: theme.border,
+            paddingBottom: Math.max(insets.bottom, 18) + 8,
+            transform: [{ translateY }],
+          },
+        ]}
+      >
+        {/* Swipeable Handle + Minimal Lobby Header */}
           <View {...handlePanResponder.panHandlers} style={styles.dragArea}>
             <View
               style={[styles.handlePill, { backgroundColor: theme.border }]}
@@ -266,16 +264,16 @@ export function GameLobbySheet({
               Each mode tracks its own pace & accuracy
             </Text>
           </View>
-        </Animated.View>
-      </View>
-    </Modal>
+      </Animated.View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   modalRoot: {
-    flex: 1,
     justifyContent: 'flex-end',
+    zIndex: 800,
+    elevation: 14,
   },
   sheet: {
     width: '100%',
