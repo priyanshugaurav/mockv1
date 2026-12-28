@@ -1,7 +1,10 @@
 import Storage from 'expo-sqlite/kv-store';
 import { INITIAL_MATHS_CHAPTERS } from '../components/TopicsBottomSheet';
 import { setHapticsEnabled } from './haptics';
-import { resetCalcBlitzStats } from './calcBlitzStore';
+import {
+  resetCalcBlitzStats,
+  seedCalcBlitzSampleIfEmpty,
+} from './calcBlitzStore';
 import { resetMistakeLedger } from './mistakeLedgerStore';
 import { resetReviseStore } from './reviseStore';
 import { saveSprintReminderEnabled } from './sprintReminderStore';
@@ -23,6 +26,18 @@ export interface TopicStat {
   totalSec: number;
 }
 
+export interface MockHistoryRecord {
+  id: string;
+  title: string;
+  score50: number;
+  correctCount: number;
+  wrongCount: number;
+  skippedCount: number;
+  avgSecPerQ: number;
+  eloDelta: number;
+  dateLabel: string;
+}
+
 export interface ProfilePersistedState {
   displayName: string;
   handle: string;
@@ -40,6 +55,7 @@ export interface ProfilePersistedState {
   bestMockScore: number | null; // scaled out of 50
   mockTotalQuestions: number;
   mockTotalSec: number;
+  mockHistory: MockHistoryRecord[];
   duelsPlayed: number;
   duelWins: number;
   duelWinStreak: number;
@@ -48,9 +64,9 @@ export interface ProfilePersistedState {
   topicStats: Record<string, TopicStat>;
 }
 
-const PROFILE_KEY = 'profile_state_v1';
+const PROFILE_KEY = 'profile_state_v2';
 
-const DEFAULT_PROFILE_STATE: ProfilePersistedState = {
+const ZERO_PROFILE_STATE: ProfilePersistedState = {
   displayName: 'Aspirant',
   handle: '@aspirant',
   soundEnabled: true,
@@ -67,6 +83,7 @@ const DEFAULT_PROFILE_STATE: ProfilePersistedState = {
   bestMockScore: null,
   mockTotalQuestions: 0,
   mockTotalSec: 0,
+  mockHistory: [],
   duelsPlayed: 0,
   duelWins: 0,
   duelWinStreak: 0,
@@ -86,11 +103,143 @@ function todayDateKey(offsetDays = 0): string {
   return `${y}-${m}-${day}`;
 }
 
-function cloneDefault(): ProfilePersistedState {
+function cloneZero(): ProfilePersistedState {
   return {
-    ...DEFAULT_PROFILE_STATE,
+    ...ZERO_PROFILE_STATE,
     eloHistory: [],
+    mockHistory: [],
     topicStats: {},
+  };
+}
+
+/**
+ * Realistic sample dataset loaded once on first run so the user can inspect
+ * the full Profile UI, Elo curve, completed mocks, and 43-topic heatmap.
+ * Hitting "Reset Data" writes an explicit zeroed state and never re-seeds.
+ */
+function buildSampleState(): ProfilePersistedState {
+  // 30-day Elo climb from 1,352 -> 1,393 (14d ago) -> 1,480 (today)
+  const curve = [
+    1352, 1360, 1354, 1366, 1372, 1365, 1378, 1381, 1374, 1386,
+    1390, 1384, 1396, 1388, 1393, 1401, 1398, 1409, 1416, 1412,
+    1424, 1432, 1427, 1441, 1449, 1445, 1458, 1466, 1474, 1480,
+  ];
+  const eloHistory: EloPoint[] = curve.map((elo, idx) => ({
+    date: todayDateKey(-(curve.length - 1 - idx)),
+    elo,
+  }));
+
+  // 43 subtopics: 11 mastered (L10), 15 strong (L7-9), 11 building (L4-6), 4 weak (L1-3), 2 untouched (L0)
+  const MASTERED_IDS = new Set([
+    '1-1', '1-3', '2-1', '2-2', '2-5', '3-1', '5-1', '7-1', '7-2', '10-1', '11-1',
+  ]);
+  const STRONG_IDS = new Set([
+    '1-2', '1-4', '2-3', '2-4', '3-2', '4-1', '5-2', '5-3', '6-1',
+    '7-3', '9-1', '9-2', '10-2', '11-2', '11-3',
+  ]);
+  const WEAK_IDS = new Set(['4-3', '6-3', '8-3', '8-5']);
+  const UNTOUCHED_IDS = new Set(['1-5', '11-4']);
+
+  const topicStats: Record<string, TopicStat> = {};
+  let seed = 0;
+  for (const ch of INITIAL_MATHS_CHAPTERS) {
+    for (const sub of ch.subTopics) {
+      seed += 1;
+      if (UNTOUCHED_IDS.has(sub.id)) continue;
+      if (MASTERED_IDS.has(sub.id)) {
+        const q = 124 + (seed % 34);
+        const acc = 0.87 + (seed % 6) * 0.01;
+        topicStats[sub.id] = {
+          questions: q,
+          correct: Math.round(q * acc),
+          totalSec: q * (28 + (seed % 9)),
+        };
+      } else if (STRONG_IDS.has(sub.id)) {
+        const q = 74 + (seed % 36);
+        const acc = 0.72 + (seed % 11) * 0.01;
+        topicStats[sub.id] = {
+          questions: q,
+          correct: Math.round(q * acc),
+          totalSec: q * (37 + (seed % 12)),
+        };
+      } else if (WEAK_IDS.has(sub.id)) {
+        const q = 16 + (seed % 14);
+        const acc = 0.36 + (seed % 9) * 0.01;
+        topicStats[sub.id] = {
+          questions: q,
+          correct: Math.round(q * acc),
+          totalSec: q * (62 + (seed % 18)),
+        };
+      } else {
+        const q = 42 + (seed % 26);
+        const acc = 0.56 + (seed % 12) * 0.01;
+        topicStats[sub.id] = {
+          questions: q,
+          correct: Math.round(q * acc),
+          totalSec: q * (46 + (seed % 14)),
+        };
+      }
+    }
+  }
+
+  return {
+    displayName: 'Aarav Verma',
+    handle: '@aarav_cgl',
+    soundEnabled: true,
+    isPro: false,
+    referralsSent: 1,
+    solvedToday: 28,
+    lastSolvedDate: todayDateKey(0),
+    dailyStreak: 9,
+    totalSolved: 648,
+    totalCorrect: 505, // ~78% accuracy
+    totalTimeSec: 648 * 34,
+    eloHistory,
+    mocksCompleted: 3,
+    bestMockScore: 41.5,
+    mockTotalQuestions: 75,
+    mockTotalSec: 75 * 32,
+    mockHistory: [
+      {
+        id: 'mock-sample-3',
+        title: '15m Mini Mock #2',
+        score50: 41.5,
+        correctCount: 21,
+        wrongCount: 1,
+        skippedCount: 3,
+        avgSecPerQ: 31,
+        eloDelta: 14,
+        dateLabel: 'Today',
+      },
+      {
+        id: 'mock-sample-2',
+        title: '9 PM Sprint',
+        score50: 36,
+        correctCount: 19,
+        wrongCount: 4,
+        skippedCount: 2,
+        avgSecPerQ: 29,
+        eloDelta: 8,
+        dateLabel: 'Yesterday',
+      },
+      {
+        id: 'mock-sample-1',
+        title: '15m Mini Mock #1',
+        score50: 34.5,
+        correctCount: 18,
+        wrongCount: 3,
+        skippedCount: 4,
+        avgSecPerQ: 36,
+        eloDelta: 6,
+        dateLabel: '3 days ago',
+      },
+    ],
+    duelsPlayed: 14,
+    duelWins: 10,
+    duelWinStreak: 4,
+    sprintsPlayed: 3,
+    formulasMastered: 46,
+    topicStats,
   };
 }
 
@@ -108,8 +257,11 @@ export function loadProfileState(): ProfilePersistedState {
   try {
     const raw = Storage.getItemSync(PROFILE_KEY);
     if (!raw) {
-      memoryState = cloneDefault();
-      return memoryState;
+      // First load: seed realistic preview data + matching Calc Blitz sample
+      const sample = buildSampleState();
+      seedCalcBlitzSampleIfEmpty();
+      saveState(sample);
+      return sample;
     }
     const parsed = JSON.parse(raw) as Partial<ProfilePersistedState>;
     const today = todayDateKey(0);
@@ -165,6 +317,7 @@ export function loadProfileState(): ProfilePersistedState {
           : 0,
       mockTotalSec:
         typeof parsed.mockTotalSec === 'number' ? parsed.mockTotalSec : 0,
+      mockHistory: Array.isArray(parsed.mockHistory) ? parsed.mockHistory : [],
       duelsPlayed:
         typeof parsed.duelsPlayed === 'number' ? parsed.duelsPlayed : 0,
       duelWins: typeof parsed.duelWins === 'number' ? parsed.duelWins : 0,
@@ -183,15 +336,31 @@ export function loadProfileState(): ProfilePersistedState {
     };
     return memoryState;
   } catch {
-    memoryState = cloneDefault();
-    return memoryState;
+    const sample = buildSampleState();
+    memoryState = sample;
+    return sample;
   }
 }
 
-export function updateProfileIdentity(displayName: string, handle: string): ProfilePersistedState {
+export function loadSampleProfileData(): ProfilePersistedState {
+  seedCalcBlitzSampleIfEmpty();
+  const sample = buildSampleState();
+  saveState(sample);
+  return sample;
+}
+
+export function updateProfileIdentity(
+  displayName: string,
+  handle: string
+): ProfilePersistedState {
   const prev = loadProfileState();
   const cleanName = displayName.trim().slice(0, 28) || 'Aspirant';
-  const rawHandle = handle.trim().replace(/^@+/, '').replace(/\s+/g, '_').toLowerCase().slice(0, 20);
+  const rawHandle = handle
+    .trim()
+    .replace(/^@+/, '')
+    .replace(/\s+/g, '_')
+    .toLowerCase()
+    .slice(0, 20);
   const cleanHandle = rawHandle ? `@${rawHandle}` : '@aspirant';
   const next: ProfilePersistedState = {
     ...prev,
@@ -287,12 +456,15 @@ export function recordPracticeActivity(input: {
 }
 
 export function recordMockCompleted(run: {
+  title?: string;
   score: number;
   maxScore: number;
   correctCount: number;
   wrongCount: number;
+  skippedCount?: number;
   totalQuestions: number;
   totalSec: number;
+  eloDelta?: number;
   isSprint: boolean;
   nextElo: number;
 }): ProfilePersistedState {
@@ -329,6 +501,24 @@ export function recordMockCompleted(run: {
     .sort((a, b) => a.date.localeCompare(b.date))
     .slice(-30);
 
+  const entry: MockHistoryRecord = {
+    id: `mock-${Date.now()}`,
+    title: run.title || (run.isSprint ? '9 PM Sprint' : '15m Mini Mock'),
+    score50: scaledScore50,
+    correctCount: run.correctCount,
+    wrongCount: run.wrongCount,
+    skippedCount:
+      typeof run.skippedCount === 'number'
+        ? run.skippedCount
+        : Math.max(0, run.totalQuestions - attempted),
+    avgSecPerQ:
+      run.totalQuestions > 0
+        ? Math.round(run.totalSec / run.totalQuestions)
+        : 0,
+    eloDelta: run.eloDelta ?? 0,
+    dateLabel: 'Today',
+  };
+
   const next: ProfilePersistedState = {
     ...prev,
     solvedToday,
@@ -345,6 +535,7 @@ export function recordMockCompleted(run: {
         : Math.max(prev.bestMockScore, scaledScore50),
     mockTotalQuestions: prev.mockTotalQuestions + run.totalQuestions,
     mockTotalSec: prev.mockTotalSec + Math.max(0, Math.round(run.totalSec)),
+    mockHistory: [entry, ...prev.mockHistory].slice(0, 12),
     sprintsPlayed: prev.sprintsPlayed + (run.isSprint ? 1 : 0),
   };
   saveState(next);
@@ -355,18 +546,15 @@ export function getEloSeries(
   history: EloPoint[],
   days: 14 | 30,
   currentElo: number
-): { points: EloPoint[]; delta: number } {
+): { points: EloPoint[]; delta: number; minElo: number; maxElo: number } {
   const cutoff = todayDateKey(-(days - 1));
   const filtered = history
     .filter((p) => p.date >= cutoff)
     .sort((a, b) => a.date.localeCompare(b.date));
 
   if (filtered.length === 0) {
-    return { points: [], delta: 0 };
+    return { points: [], delta: 0, minElo: currentElo, maxElo: currentElo };
   }
-  const latest = filtered[filtered.length - 1].elo;
-  const first = filtered[0].elo;
-  // Keep latest aligned with live Elo when user changed Elo in session
   const points =
     filtered[filtered.length - 1].date === todayDateKey(0)
       ? [
@@ -374,11 +562,17 @@ export function getEloSeries(
           { date: todayDateKey(0), elo: Math.round(currentElo) },
         ]
       : [...filtered, { date: todayDateKey(0), elo: Math.round(currentElo) }];
+  const vals = points.map((p) => p.elo);
   const delta =
     points.length >= 2
       ? points[points.length - 1].elo - points[0].elo
-      : Math.round(currentElo) - (filtered.length === 1 ? first : latest);
-  return { points, delta };
+      : 0;
+  return {
+    points,
+    delta,
+    minElo: Math.min(...vals),
+    maxElo: Math.max(...vals),
+  };
 }
 
 /**
@@ -456,13 +650,9 @@ export function computeMasterySummary(topicStats: Record<string, TopicStat>): {
 }
 
 export function resetAllLocalAppData(): ProfilePersistedState {
-  const clean = cloneDefault();
-  memoryState = clean;
-  try {
-    Storage.removeItemSync(PROFILE_KEY);
-  } catch {
-    // Ignore storage error
-  }
+  // Explicitly save zeroed state so reloading does not re-seed sample data.
+  const clean = cloneZero();
+  saveState(clean);
   setHapticsEnabled(true);
   saveSprintReminderEnabled(false);
   resetCalcBlitzStats();

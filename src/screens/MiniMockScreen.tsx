@@ -252,12 +252,15 @@ export function MiniMockScreen({
     const actual = Math.max(0, Math.min(1, score / maxScore));
     const eloDelta = Math.round(24 * (actual - expected) * 2.5);
     recordMockCompleted({
+      title: mockTitle,
       score,
       maxScore,
       correctCount,
       wrongCount,
+      skippedCount,
       totalQuestions: qs.length,
       totalSec: totalUsedSec,
+      eloDelta,
       isSprint: mockTitle === '9 PM Sprint',
       nextElo: Math.max(1000, liveElo + eloDelta),
     });

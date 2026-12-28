@@ -44,6 +44,7 @@ interface ProfileSettingsModalProps {
   onSelectLang: (lang: LangCode) => void;
   onIdentityChange: (name: string, handle: string) => void;
   onSoundChange: (enabled: boolean) => void;
+  onLoadSampleData: () => void;
   onResetAllData: () => void;
   onClose: () => void;
 }
@@ -64,6 +65,7 @@ export function ProfileSettingsModal({
   onSelectLang,
   onIdentityChange,
   onSoundChange,
+  onLoadSampleData,
   onResetAllData,
   onClose,
 }: ProfileSettingsModalProps) {
@@ -407,29 +409,45 @@ export function ProfileSettingsModal({
           </View>
 
           {/* Danger Zone */}
-          <Text style={[styles.sectionKicker, { color: crimson }]}>
+          <Text style={[styles.sectionKicker, { color: theme.textMuted }]}>
             DATA
           </Text>
-          <TouchableOpacity
-            activeOpacity={0.8}
-            onPress={handleResetPress}
+          <View
             style={[
-              styles.resetBtn,
-              {
-                backgroundColor: isDark
-                  ? 'rgba(200, 109, 99, 0.08)'
-                  : 'rgba(148, 76, 68, 0.08)',
-                borderColor: isDark
-                  ? 'rgba(200, 109, 99, 0.25)'
-                  : 'rgba(148, 76, 68, 0.22)',
-              },
+              styles.card,
+              { backgroundColor: surface, borderColor: border },
             ]}
           >
-            <RotateCcw size={15} color={crimson} strokeWidth={2.2} />
-            <Text style={[styles.resetText, { color: crimson }]}>
-              Reset Data
-            </Text>
-          </TouchableOpacity>
+            <TouchableOpacity
+              activeOpacity={0.78}
+              onPress={() => {
+                hapticLight();
+                onLoadSampleData();
+                onClose();
+              }}
+              style={[
+                styles.linkRow,
+                { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: divider },
+              ]}
+            >
+              <Text style={[styles.prefLabel, { color: theme.textPrimary }]}>
+                Load sample data
+              </Text>
+              <ChevronRight size={15} color={theme.textMuted} strokeWidth={2.2} />
+            </TouchableOpacity>
+            <TouchableOpacity
+              activeOpacity={0.78}
+              onPress={handleResetPress}
+              style={styles.linkRow}
+            >
+              <View style={styles.prefLeft}>
+                <RotateCcw size={15} color={crimson} strokeWidth={2.2} />
+                <Text style={[styles.prefLabel, { color: crimson }]}>
+                  Reset Data
+                </Text>
+              </View>
+            </TouchableOpacity>
+          </View>
         </ScrollView>
 
         {/* Inline Privacy / Terms sheet */}
@@ -582,19 +600,6 @@ const styles = StyleSheet.create({
   prefSub: {
     fontFamily: 'PlusJakartaSans_500Medium',
     fontSize: 11.5,
-  },
-  resetBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    borderRadius: 16,
-    borderWidth: 1,
-    paddingVertical: 14,
-  },
-  resetText: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 13.5,
   },
   legalBackdrop: {
     flex: 1,

@@ -207,6 +207,31 @@ export function recordCalcBlitzRun(
   };
 }
 
+export function seedCalcBlitzSampleIfEmpty(): CalcBlitzStats {
+  const prev = loadCalcBlitzStats();
+  if (prev.totalRuns > 0 || prev.totalSolved > 0) return prev;
+  const sample: CalcBlitzStats = {
+    bestQpmByDuration: { 30: 26, 60: 24, 90: 21 },
+    bestQpmOverall: 24,
+    bestCombo: 14,
+    bestInfiniteStreak: 19,
+    bestInfiniteSolved: 31,
+    totalSolved: 198,
+    totalRuns: 11,
+    xp: 1320, // LV 4
+    level: 4,
+    dailyStreak: 6,
+    lastPlayedDate: todayKey(0),
+  };
+  memoryFallback = sample;
+  try {
+    Storage.setItemSync(STORAGE_KEY, JSON.stringify(sample));
+  } catch {
+    // Keep memory cache if device storage fails
+  }
+  return sample;
+}
+
 export function resetCalcBlitzStats(): void {
   const empty: CalcBlitzStats = {
     ...DEFAULT_STATS,
