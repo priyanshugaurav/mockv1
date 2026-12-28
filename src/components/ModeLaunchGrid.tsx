@@ -35,8 +35,8 @@ export const PRACTICE_MODES: PracticeModeCardMeta[] = [
   {
     id: 'ranked-drill',
     title: 'Ranked PYQ',
-    eyebrow: '+ELO · RATED ARENA',
-    subtitle: 'Every solve shifts your Elo rating',
+    eyebrow: '+ELO · RATED',
+    subtitle: 'Every solve shifts Elo',
     ctaLabel: 'Climb',
     kicker: 'RATED PYQ · ELO ENABLED',
     isPrimary: true,
@@ -45,29 +45,27 @@ export const PRACTICE_MODES: PracticeModeCardMeta[] = [
     id: 'practice',
     title: 'Free Practice',
     eyebrow: 'NO ELO · SOLO & GROUP',
-    subtitle: 'Zero rating risk · chill & room chat',
     ctaLabel: 'Open',
     kicker: 'SOLO & GROUP · NO ELO',
   },
   {
     id: 'mini-mock',
     title: '15m Mini Mock',
-    eyebrow: 'TIER 1 · 25 Qs',
+    eyebrow: '25 Qs · 15 MIN',
     ctaLabel: 'Start',
     kicker: 'TIER 1 TIMER · 15 MIN',
   },
   {
     id: 'rapid-mock',
     title: '5m Rapid Mock',
-    eyebrow: 'SPEED TEST · 10 Qs',
+    eyebrow: '10 Qs · 5 MIN',
     ctaLabel: 'Start',
     kicker: 'RAPID MOCK · 5 MIN',
   },
   {
     id: 'calc-blitz',
     title: 'Calc Blitz',
-    eyebrow: '60S NUMPAD · AUTO-SUBMIT',
-    subtitle: 'Mental speed & combo multiplier',
+    eyebrow: '60S NUMPAD',
     ctaLabel: 'Blitz',
     kicker: '60S NUMPAD · SPEED MATH',
   },
@@ -158,20 +156,13 @@ function getKeycapPalette(
     return {
       ...base,
       eyebrow: theme.accentWarm,
-      border: dark
-        ? 'rgba(229, 169, 60, 0.24)'
-        : 'rgba(180, 120, 20, 0.22)',
     };
   }
 
   if (id === 'practice') {
-    const sage = dark ? '#56B881' : '#2E7D4F';
     return {
       ...base,
-      eyebrow: sage,
-      border: dark
-        ? 'rgba(86, 184, 129, 0.22)'
-        : 'rgba(46, 125, 79, 0.2)',
+      eyebrow: dark ? '#56B881' : '#2E7D4F',
     };
   }
 
@@ -179,20 +170,13 @@ function getKeycapPalette(
     return {
       ...base,
       eyebrow: theme.accentCrimson,
-      border: dark
-        ? 'rgba(196, 98, 88, 0.26)'
-        : 'rgba(168, 88, 79, 0.22)',
     };
   }
 
   if (id === 'rapid-mock') {
-    const steel = dark ? '#7EA6D6' : '#3E6594';
     return {
       ...base,
-      eyebrow: steel,
-      border: dark
-        ? 'rgba(126, 166, 214, 0.24)'
-        : 'rgba(62, 101, 148, 0.2)',
+      eyebrow: dark ? '#7EA6D6' : '#3E6594',
     };
   }
 
@@ -213,76 +197,49 @@ function CardMark({
     const ink = theme.isDark ? '#141215' : '#FAF8F4';
     return (
       <Svg
-        width={132}
-        height={118}
-        viewBox="0 0 132 118"
+        width={96}
+        height={88}
+        viewBox="0 0 96 88"
         style={styles.markHeroRight}
         pointerEvents="none"
       >
-        {/* Ascending Elo Rank Ladder */}
         <Rect
-          x={14}
-          y={72}
-          width={12}
-          height={24}
+          x={18}
+          y={48}
+          width={10}
+          height={22}
           rx={3}
           fill={ink}
-          fillOpacity={0.08}
+          fillOpacity={0.09}
         />
         <Rect
-          x={31}
-          y={58}
-          width={12}
-          height={38}
+          x={33}
+          y={36}
+          width={10}
+          height={34}
           rx={3}
           fill={ink}
-          fillOpacity={0.12}
+          fillOpacity={0.14}
         />
         <Rect
           x={48}
-          y={42}
-          width={12}
-          height={54}
+          y={22}
+          width={10}
+          height={48}
           rx={3}
           fill={theme.accentCrimson}
-          fillOpacity={0.28}
-          stroke={theme.accentCrimson}
-          strokeOpacity={0.5}
-          strokeWidth={1}
+          fillOpacity={0.34}
         />
-        {/* Precision Elo Target Dial */}
         <Circle
-          cx={92}
-          cy={48}
-          r={29}
+          cx={75}
+          cy={28}
+          r={12}
           fill="none"
           stroke={ink}
-          strokeOpacity={0.12}
-          strokeWidth={1.5}
+          strokeOpacity={0.14}
+          strokeWidth={1.4}
         />
-        <Circle
-          cx={92}
-          cy={48}
-          r={18}
-          fill="none"
-          stroke={theme.accentCrimson}
-          strokeOpacity={0.48}
-          strokeWidth={1.7}
-        />
-        <Circle
-          cx={92}
-          cy={48}
-          r={5.5}
-          fill={theme.accentCrimson}
-          fillOpacity={0.82}
-        />
-        <Path
-          d="M92 12 L92 22 M92 74 L92 84 M56 48 L66 48 M118 48 L128 48"
-          stroke={ink}
-          strokeOpacity={0.2}
-          strokeWidth={1.5}
-          strokeLinecap="round"
-        />
+        <Circle cx={75} cy={28} r={3.5} fill={theme.accentCrimson} fillOpacity={0.75} />
       </Svg>
     );
   }
@@ -292,85 +249,54 @@ function CardMark({
     const sage = theme.isDark ? '#56B881' : '#2E7D4F';
     return (
       <Svg
-        width={106}
-        height={92}
-        viewBox="0 0 106 92"
+        width={82}
+        height={76}
+        viewBox="0 0 82 76"
         style={styles.markInlineRight}
         pointerEvents="none"
       >
-        <G rotation={-11} origin="48, 46">
+        <G rotation={-7} origin="44, 38">
           <Rect
             x={18}
-            y={18}
-            width={38}
-            height={48}
-            rx={7}
+            y={14}
+            width={32}
+            height={42}
+            rx={6}
             fill="none"
             stroke={ink}
-            strokeOpacity={0.14}
-            strokeWidth={1.3}
+            strokeOpacity={0.12}
+            strokeWidth={1.2}
           />
-        </G>
-        <G rotation={-3} origin="56, 46">
           <Rect
-            x={30}
-            y={16}
-            width={40}
-            height={50}
-            rx={7}
+            x={28}
+            y={18}
+            width={34}
+            height={44}
+            rx={6}
             fill={theme.isDark ? '#1D1C22' : '#F7F3ED'}
             stroke={ink}
-            strokeOpacity={0.24}
-            strokeWidth={1.4}
+            strokeOpacity={0.22}
+            strokeWidth={1.3}
           />
-          <Circle cx={40} cy={27} r={3} fill={sage} fillOpacity={0.85} />
           <Line
-            x1={47}
-            y1={27}
-            x2={61}
-            y2={27}
+            x1={35}
+            y1={30}
+            x2={54}
+            y2={30}
             stroke={sage}
-            strokeOpacity={0.6}
+            strokeOpacity={0.72}
             strokeWidth={1.8}
             strokeLinecap="round"
           />
           <Line
-            x1={38}
-            y1={37}
-            x2={62}
-            y2={37}
+            x1={35}
+            y1={39}
+            x2={50}
+            y2={39}
             stroke={ink}
-            strokeOpacity={0.28}
-            strokeWidth={1.7}
+            strokeOpacity={0.18}
+            strokeWidth={1.4}
             strokeLinecap="round"
-          />
-          <Line
-            x1={38}
-            y1={45}
-            x2={56}
-            y2={45}
-            stroke={ink}
-            strokeOpacity={0.16}
-            strokeWidth={1.5}
-            strokeLinecap="round"
-          />
-          <Rect
-            x={38}
-            y={52}
-            width={11}
-            height={6}
-            rx={2}
-            fill={sage}
-            fillOpacity={0.22}
-          />
-          <Rect
-            x={52}
-            y={52}
-            width={11}
-            height={6}
-            rx={2}
-            fill={ink}
-            fillOpacity={0.1}
           />
         </G>
       </Svg>
@@ -379,30 +305,21 @@ function CardMark({
 
   if (id === 'mini-mock') {
     const ink = theme.isDark ? '#F7F5F2' : '#1E1B18';
-    const cx = 60;
-    const cy = 34;
+    const cx = 62;
+    const cy = 28;
     return (
       <Svg
-        width={102}
-        height={94}
-        viewBox="0 0 102 94"
+        width={92}
+        height={84}
+        viewBox="0 0 92 84"
         style={styles.markTopRight}
         pointerEvents="none"
       >
-        <Circle
-          cx={cx}
-          cy={cy}
-          r={22}
-          fill="none"
-          stroke={ink}
-          strokeOpacity={0.09}
-          strokeWidth={1}
-        />
-        {Array.from({ length: 16 }, (_, idx) => {
-          const ang = ((idx / 16) * 360 - 90) * (Math.PI / 180);
-          const isQuarter = idx % 4 === 0;
-          const rIn = isQuarter ? 25 : 28.5;
-          const rOut = 34;
+        {Array.from({ length: 12 }, (_, idx) => {
+          const ang = ((idx / 12) * 360 - 90) * (Math.PI / 180);
+          const isQuarter = idx % 3 === 0;
+          const rIn = isQuarter ? 22 : 26;
+          const rOut = 31;
           return (
             <Line
               key={`tk-${idx}`}
@@ -411,71 +328,32 @@ function CardMark({
               x2={cx + Math.cos(ang) * rOut}
               y2={cy + Math.sin(ang) * rOut}
               stroke={ink}
-              strokeOpacity={isQuarter ? 0.34 : 0.14}
-              strokeWidth={isQuarter ? 1.9 : 1.1}
+              strokeOpacity={isQuarter ? 0.28 : 0.12}
+              strokeWidth={isQuarter ? 1.8 : 1.1}
               strokeLinecap="round"
             />
           );
         })}
         <Path
-          d="M60 0 A34 34 0 0 1 94 34"
+          d="M62 -3 A31 31 0 0 1 93 28"
           stroke={theme.accentCrimson}
-          strokeOpacity={0.82}
-          strokeWidth={2.4}
+          strokeOpacity={0.7}
+          strokeWidth={2}
           strokeLinecap="round"
           fill="none"
         />
-        <Line
-          x1={cx}
-          y1={cy}
-          x2={cx + 15}
-          y2={cy}
-          stroke={theme.accentCrimson}
-          strokeOpacity={0.75}
-          strokeWidth={2}
-          strokeLinecap="round"
-        />
-        <Circle cx={cx} cy={cy} r={2.8} fill={theme.accentCrimson} />
       </Svg>
     );
   }
 
   if (id === 'rapid-mock') {
-    const steel = theme.isDark ? '#7EA6D6' : '#3E6594';
     const ink = theme.isDark
-      ? 'rgba(247, 245, 242, 0.08)'
-      : 'rgba(30, 27, 24, 0.07)';
+      ? 'rgba(247, 245, 242, 0.065)'
+      : 'rgba(30, 27, 24, 0.055)';
     return (
-      <>
-        <Svg
-          width={96}
-          height={86}
-          viewBox="0 0 96 86"
-          style={styles.markTopRight}
-          pointerEvents="none"
-        >
-          <Path
-            d="M42 14 A24 24 0 1 1 26 52"
-            stroke={steel}
-            strokeOpacity={0.34}
-            strokeWidth={2}
-            strokeLinecap="round"
-            fill="none"
-          />
-          <Path
-            d="M52 10 L46 24 L56 24 L49 38"
-            stroke={steel}
-            strokeOpacity={0.75}
-            strokeWidth={2}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            fill="none"
-          />
-        </Svg>
-        <View style={styles.typoMarkWrap} pointerEvents="none">
-          <Text style={[styles.typoMarkText, { color: ink }]}>5m</Text>
-        </View>
-      </>
+      <View style={styles.typoMarkWrap} pointerEvents="none">
+        <Text style={[styles.typoMarkText, { color: ink }]}>5m</Text>
+      </View>
     );
   }
 
@@ -495,37 +373,37 @@ function CardMark({
   ];
   return (
     <Svg
-      width={96}
-      height={96}
-      viewBox="0 0 96 96"
+      width={88}
+      height={88}
+      viewBox="0 0 88 88"
       style={styles.markInlineRight}
       pointerEvents="none"
     >
-      <G rotation={-10} origin="52, 48">
+      <G rotation={-10} origin="44, 44">
         {keys.map((k) => {
-          const x = 18 + k.c * 21;
-          const y = 16 + k.r * 21;
+          const x = 14 + k.c * 20;
+          const y = 14 + k.r * 20;
           return (
             <G key={`k-${k.r}-${k.c}`}>
               <Rect
                 x={x}
-                y={y + 2.2}
-                width={16.5}
-                height={16.5}
-                rx={4.5}
+                y={y + 2}
+                width={15.5}
+                height={15.5}
+                rx={4}
                 fill={k.accent ? amber : ink}
-                fillOpacity={k.accent ? 0.28 : 0.08}
+                fillOpacity={k.accent ? 0.24 : 0.06}
               />
               <Rect
                 x={x}
                 y={y}
-                width={16.5}
-                height={16.5}
-                rx={4.5}
+                width={15.5}
+                height={15.5}
+                rx={4}
                 fill={theme.isDark ? '#1D1C22' : '#F7F3ED'}
                 stroke={k.accent ? amber : ink}
-                strokeOpacity={k.accent ? 0.85 : 0.2}
-                strokeWidth={k.accent ? 1.4 : 1.0}
+                strokeOpacity={k.accent ? 0.75 : 0.16}
+                strokeWidth={k.accent ? 1.3 : 1.0}
               />
             </G>
           );
@@ -650,20 +528,12 @@ function ModeCard({
             {isHorizontal ? (
               <View style={styles.horizontalInner}>
                 <View style={styles.horizontalCopy}>
-                  <View style={styles.eyebrowRow}>
-                    <View
-                      style={[
-                        styles.eyebrowDot,
-                        { backgroundColor: palette.eyebrow },
-                      ]}
-                    />
-                    <Text
-                      style={[styles.eyebrowText, { color: palette.eyebrow }]}
-                      numberOfLines={1}
-                    >
-                      {mode.eyebrow}
-                    </Text>
-                  </View>
+                  <Text
+                    style={[styles.eyebrowText, { color: palette.eyebrow }]}
+                    numberOfLines={1}
+                  >
+                    {mode.eyebrow}
+                  </Text>
                   <Text
                     style={[
                       styles.cardTitle,
@@ -720,20 +590,12 @@ function ModeCard({
             ) : (
               <>
                 <View style={styles.topRow}>
-                  <View style={styles.eyebrowRow}>
-                    <View
-                      style={[
-                        styles.eyebrowDot,
-                        { backgroundColor: palette.eyebrow },
-                      ]}
-                    />
-                    <Text
-                      style={[styles.eyebrowText, { color: palette.eyebrow }]}
-                      numberOfLines={1}
-                    >
-                      {mode.eyebrow}
-                    </Text>
-                  </View>
+                  <Text
+                    style={[styles.eyebrowText, { color: palette.eyebrow }]}
+                    numberOfLines={1}
+                  >
+                    {mode.eyebrow}
+                  </Text>
                 </View>
 
                 <View style={styles.bottomBlock}>
@@ -839,14 +701,9 @@ export function ModeLaunchGrid({
     <View style={[styles.sectionWrap, compact && styles.sectionWrapCompact]}>
       {/* Category 1: PYQ Arena (Elo vs Unrated) */}
       <View style={styles.categoryGroup}>
-        <View style={styles.categoryHeaderRow}>
-          <Text style={[styles.sectionEyebrow, { color: theme.textMuted }]}>
-            PYQ ARENA
-          </Text>
-          <Text style={[styles.categoryHint, { color: theme.textMuted }]}>
-            RATED VS UNRATED
-          </Text>
-        </View>
+        <Text style={[styles.sectionEyebrow, { color: theme.textMuted }]}>
+          PYQ ARENA
+        </Text>
 
         <ModeCard
           mode={rankedMode}
@@ -871,14 +728,9 @@ export function ModeLaunchGrid({
 
       {/* Category 2: Tests */}
       <View style={styles.categoryGroup}>
-        <View style={styles.categoryHeaderRow}>
-          <Text style={[styles.sectionEyebrow, { color: theme.textMuted }]}>
-            TESTS
-          </Text>
-          <Text style={[styles.categoryHint, { color: theme.textMuted }]}>
-            +2 / −0.5 MARKING
-          </Text>
-        </View>
+        <Text style={[styles.sectionEyebrow, { color: theme.textMuted }]}>
+          TESTS
+        </Text>
 
         <View style={[styles.row, compact && styles.rowCompact]}>
           <ModeCard
@@ -904,14 +756,9 @@ export function ModeLaunchGrid({
 
       {/* Category 3: Speed Maths */}
       <View style={styles.categoryGroup}>
-        <View style={styles.categoryHeaderRow}>
-          <Text style={[styles.sectionEyebrow, { color: theme.textMuted }]}>
-            SPEED MATHS
-          </Text>
-          <Text style={[styles.categoryHint, { color: theme.textMuted }]}>
-            MENTAL CALCULATION
-          </Text>
-        </View>
+        <Text style={[styles.sectionEyebrow, { color: theme.textMuted }]}>
+          SPEED MATHS
+        </Text>
 
         <ModeCard
           mode={calcBlitzMode}
@@ -1012,28 +859,18 @@ const styles = StyleSheet.create({
   markHeroRight: {
     position: 'absolute',
     top: 10,
-    right: 6,
+    right: 8,
   },
   markTopRight: {
     position: 'absolute',
     top: 2,
-    right: -2,
+    right: -4,
   },
   markInlineRight: {
     position: 'absolute',
-    top: 4,
-    right: 92,
-    opacity: 0.85,
-  },
-  eyebrowRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-  },
-  eyebrowDot: {
-    width: 5,
-    height: 5,
-    borderRadius: 2.5,
+    top: 6,
+    right: 98,
+    opacity: 0.78,
   },
   typoMarkWrap: {
     position: 'absolute',
