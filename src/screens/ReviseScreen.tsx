@@ -8,7 +8,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ArrowRight, Bookmark, Check, Clock, Play } from 'lucide-react-native';
+import { ArrowRight, Bookmark, Check, Play } from 'lucide-react-native';
 import { MathText } from '../components/MathText';
 import { ClearQueueModal } from '../components/revise/ClearQueueModal';
 import { SimilarReelModal } from '../components/revise/SimilarReelModal';
@@ -46,11 +46,13 @@ interface WeakChapterRow {
 }
 
 /**
- * Mistakes tab focused on diagnosing weak chapters & fixing patterns by action:
- * 1. Weak Topics & Chapters strip (sorted weakest-first; tap to filter)
- * 2. "Play All (5-5)" bar — runs every mistake + 4 similar twins in a scrollable MCQ Reel
- * 3. Scannable Mistake Cards showing the exact question, You vs Ans, and a "Solve 5 Similar →" CTA
- *    (tapping the card body still opens the guided "What went wrong" walkthrough)
+ * Minimal "Red-Pen Notebook" Mistakes Tab:
+ * - Sits directly on Home's rugged AtmosphericBackground
+ * - One restrained terracotta/rust accent (matching theme.accentCrimson)
+ * - Clean underline switcher (Mistakes | Formulas)
+ * - Quiet weak-chapter tabs with thin 2px severity indicator
+ * - Generous, ultra-readable mistake entries with a slim vertical margin rule,
+ *   editorial strikethrough diff (You → Ans), "Why wrong?" walkthrough, and "5 Similar →" reel
  */
 export function ReviseScreen({ theme, onDueCountChange }: ReviseScreenProps) {
   const insets = useSafeAreaInsets();
@@ -77,7 +79,6 @@ export function ReviseScreen({ theme, onDueCountChange }: ReviseScreenProps) {
 
   const dueCount = snapshot.dueItems.length;
 
-  // Aggregate weak topics/chapters sorted by mistake count (wrong weighted higher)
   const weakChapters = useMemo<WeakChapterRow[]>(() => {
     const map = new Map<string, WeakChapterRow>();
     for (const item of snapshot.dueItems) {
@@ -93,23 +94,22 @@ export function ReviseScreen({ theme, onDueCountChange }: ReviseScreenProps) {
     );
   }, [snapshot.dueItems]);
 
-  const maxWeakWeight = Math.max(
-    1,
-    ...weakChapters.map((w) => w.wrong * 2 + w.slow)
-  );
-
   const filteredItems = useMemo(() => {
     if (selectedTopic === 'ALL') return snapshot.dueItems;
     return snapshot.dueItems.filter((i) => i.question.topic === selectedTopic);
   }, [selectedTopic, snapshot.dueItems]);
 
+  // Single restrained red-pen theme accent (muted terracotta)
+  const redPen = isDark ? '#C06B60' : '#944C44';
+  const redPenBtn = isDark ? '#8C443C' : '#944C44';
+  const amberQuiet = isDark ? '#C89B54' : '#9E7126';
+  const sage = isDark ? '#589D7E' : '#2D6E52';
+
   const surface = isDark
-    ? 'rgba(20, 20, 24, 0.82)'
-    : 'rgba(250, 248, 244, 0.9)';
-  const border = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(30,27,24,0.09)';
-  const crimson = isDark ? '#C86D63' : '#9E473D';
-  const amber = isDark ? '#D9A441' : '#B47A16';
-  const emerald = isDark ? '#4C9A7A' : '#2D6E52';
+    ? 'rgba(20, 19, 24, 0.78)'
+    : 'rgba(250, 248, 244, 0.88)';
+  const border = isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(30, 27, 24, 0.09)';
+  const hairline = isDark ? 'rgba(255, 255, 255, 0.07)' : 'rgba(30, 27, 24, 0.08)';
 
   const handleOpenWalkthrough = (
     items: ReviseMistakeItem[],
@@ -172,93 +172,69 @@ export function ReviseScreen({ theme, onDueCountChange }: ReviseScreenProps) {
       style={[
         styles.root,
         {
-          paddingTop: Math.max(insets.top, 14) + 6,
+          paddingTop: Math.max(insets.top, 14) + 8,
           paddingBottom: 8,
         },
       ]}
     >
-      {/* 1. Header */}
+      {/* 1. Editorial Header */}
       <View style={styles.headerRow}>
         <Text style={[styles.headerTitle, { color: theme.textPrimary }]}>
           Mistakes
         </Text>
-        <View
-          style={[
-            styles.fixedPill,
-            { backgroundColor: surface, borderColor: border },
-          ]}
-        >
-          <Text style={[styles.fixedText, { color: theme.textSecondary }]}>
-            {`${snapshot.clearedTotal} fixed`}
-          </Text>
-        </View>
+        <Text style={[styles.fixedMeta, { color: theme.textMuted }]}>
+          {`${snapshot.clearedTotal} fixed`}
+        </Text>
       </View>
 
-      {/* 2. 2-way toggle */}
-      <View
-        style={[
-          styles.segmentedTrack,
-          { backgroundColor: surface, borderColor: border },
-        ]}
-      >
+      {/* 2. Minimal Underline Switcher (clean, zero boxy clutter) */}
+      <View style={[styles.tabBar, { borderBottomColor: hairline }]}>
         <TouchableOpacity
-          activeOpacity={0.8}
+          activeOpacity={0.75}
           onPress={() => {
             hapticLight();
             setSubTab('mistakes');
           }}
-          style={[
-            styles.segmentBtn,
-            subTab === 'mistakes' && {
-              backgroundColor: isDark ? '#F4F0E8' : '#1E1B18',
-            },
-          ]}
+          style={styles.tabItem}
         >
           <Text
             style={[
-              styles.segmentText,
+              styles.tabLabel,
               {
                 color:
-                  subTab === 'mistakes'
-                    ? isDark
-                      ? '#141215'
-                      : '#FAF8F4'
-                    : theme.textSecondary,
+                  subTab === 'mistakes' ? theme.textPrimary : theme.textMuted,
               },
             ]}
           >
-            {`To Fix (${dueCount})`}
+            {`Notebook  ${dueCount}`}
           </Text>
+          {subTab === 'mistakes' ? (
+            <View style={[styles.tabUnderline, { backgroundColor: redPen }]} />
+          ) : null}
         </TouchableOpacity>
 
         <TouchableOpacity
-          activeOpacity={0.8}
+          activeOpacity={0.75}
           onPress={() => {
             hapticLight();
             setSubTab('formulas');
           }}
-          style={[
-            styles.segmentBtn,
-            subTab === 'formulas' && {
-              backgroundColor: isDark ? '#F4F0E8' : '#1E1B18',
-            },
-          ]}
+          style={styles.tabItem}
         >
           <Text
             style={[
-              styles.segmentText,
+              styles.tabLabel,
               {
                 color:
-                  subTab === 'formulas'
-                    ? isDark
-                      ? '#141215'
-                      : '#FAF8F4'
-                    : theme.textSecondary,
+                  subTab === 'formulas' ? theme.textPrimary : theme.textMuted,
               },
             ]}
           >
             Formulas
           </Text>
+          {subTab === 'formulas' ? (
+            <View style={[styles.tabUnderline, { backgroundColor: redPen }]} />
+          ) : null}
         </TouchableOpacity>
       </View>
 
@@ -267,200 +243,115 @@ export function ReviseScreen({ theme, onDueCountChange }: ReviseScreenProps) {
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.scrollContent}
         >
-          {/* 3. Play All (5-5-5 similar sets) Action Card */}
+          {/* 3. Calm Summary + Primary "Play All" Trigger */}
           {dueCount > 0 ? (
-            <View
-              style={[
-                styles.playAllCard,
-                { backgroundColor: surface, borderColor: border },
-              ]}
-            >
-              <View style={styles.playAllLeft}>
-                <Text style={[styles.playAllKicker, { color: emerald }]}>
-                  {`${filteredItems.length} WEAK PATTERNS · ${filteredItems.length * 5} Qs`}
+            <View style={styles.heroStrip}>
+              <View style={styles.heroLeft}>
+                <Text style={[styles.heroTitle, { color: theme.textPrimary }]}>
+                  {`${filteredItems.length} ${
+                    filteredItems.length === 1 ? 'pattern' : 'patterns'
+                  } to fix`}
                 </Text>
-                <Text style={[styles.playAllTitle, { color: theme.textPrimary }]}>
-                  Fix all in sets of 5
-                </Text>
-                <Text style={[styles.playAllSub, { color: theme.textSecondary }]}>
-                  Your mistake first, then 4 similar twins
+                <Text style={[styles.heroSub, { color: theme.textMuted }]}>
+                  {`${snapshot.wrongCount} wrong · ${snapshot.slowCount} slow · 5 Qs each`}
                 </Text>
               </View>
 
               <TouchableOpacity
-                activeOpacity={0.84}
+                activeOpacity={0.85}
                 onPress={handlePlayAll}
-                style={[
-                  styles.playAllBtn,
-                  { backgroundColor: isDark ? '#F4F0E8' : '#1E1B18' },
-                ]}
+                style={[styles.playAllBtn, { backgroundColor: redPenBtn }]}
               >
-                <Play
-                  size={12}
-                  color={isDark ? '#141215' : '#FAF8F4'}
-                  fill={isDark ? '#141215' : '#FAF8F4'}
-                />
-                <Text
-                  style={[
-                    styles.playAllBtnText,
-                    { color: isDark ? '#141215' : '#FAF8F4' },
-                  ]}
-                >
-                  Play All
-                </Text>
+                <Play size={11} color="#FAF8F4" fill="#FAF8F4" />
+                <Text style={styles.playAllText}>Play All</Text>
               </TouchableOpacity>
             </View>
           ) : null}
 
-          {/* 4. Weak Topics & Chapters (tap to filter) */}
+          {/* 4. Minimal Weak Chapters Filter Strip (2px bottom accent) */}
           {weakChapters.length > 0 ? (
-            <View style={styles.weakSection}>
-              <View style={styles.weakHeader}>
-                <Text style={[styles.weakTitle, { color: theme.textMuted }]}>
-                  WEAK CHAPTERS
-                </Text>
-                {selectedTopic !== 'ALL' ? (
-                  <TouchableOpacity
-                    onPress={() => {
-                      hapticLight();
-                      setSelectedTopic('ALL');
-                    }}
-                    hitSlop={8}
-                  >
-                    <Text style={[styles.clearFilterText, { color: emerald }]}>
-                      Show all
-                    </Text>
-                  </TouchableOpacity>
-                ) : null}
-              </View>
-
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.weakScroll}
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.chapterRow}
+            >
+              <TouchableOpacity
+                onPress={() => {
+                  hapticLight();
+                  setSelectedTopic('ALL');
+                }}
+                style={[
+                  styles.chapterTab,
+                  {
+                    borderColor: selectedTopic === 'ALL' ? redPen : border,
+                    backgroundColor:
+                      selectedTopic === 'ALL'
+                        ? isDark
+                          ? 'rgba(192, 107, 96, 0.12)'
+                          : 'rgba(148, 76, 68, 0.08)'
+                        : 'transparent',
+                  },
+                ]}
               >
-                <TouchableOpacity
-                  onPress={() => {
-                    hapticLight();
-                    setSelectedTopic('ALL');
-                  }}
+                <Text
                   style={[
-                    styles.weakChip,
+                    styles.chapterText,
                     {
-                      backgroundColor:
+                      color:
                         selectedTopic === 'ALL'
-                          ? isDark
-                            ? '#27272E'
-                            : '#1E1B18'
-                          : surface,
-                      borderColor:
-                        selectedTopic === 'ALL'
-                          ? isDark
-                            ? 'rgba(255,255,255,0.22)'
-                            : 'transparent'
-                          : border,
+                          ? theme.textPrimary
+                          : theme.textSecondary,
                     },
                   ]}
                 >
-                  <Text
+                  {`All · ${dueCount}`}
+                </Text>
+              </TouchableOpacity>
+
+              {weakChapters.map((ch) => {
+                const active = selectedTopic === ch.topic;
+                const dotColor = ch.wrong > 0 ? redPen : amberQuiet;
+                const shortLabel =
+                  ch.topic.length > 12 ? ch.topic.slice(0, 10) + '…' : ch.topic;
+
+                return (
+                  <TouchableOpacity
+                    key={ch.topic}
+                    onPress={() => {
+                      hapticLight();
+                      setSelectedTopic(active ? 'ALL' : ch.topic);
+                    }}
                     style={[
-                      styles.weakChipName,
+                      styles.chapterTab,
                       {
-                        color:
-                          selectedTopic === 'ALL'
-                            ? '#FAF8F4'
-                            : theme.textPrimary,
+                        borderColor: active ? dotColor : border,
+                        backgroundColor: active
+                          ? isDark
+                            ? 'rgba(192, 107, 96, 0.12)'
+                            : 'rgba(148, 76, 68, 0.08)'
+                          : 'transparent',
                       },
                     ]}
                   >
-                    All
-                  </Text>
-                  <Text
-                    style={[
-                      styles.weakChipCount,
-                      {
-                        color:
-                          selectedTopic === 'ALL'
-                            ? '#C8C4BE'
-                            : theme.textMuted,
-                      },
-                    ]}
-                  >
-                    {dueCount}
-                  </Text>
-                </TouchableOpacity>
-
-                {weakChapters.map((ch) => {
-                  const active = selectedTopic === ch.topic;
-                  const weight = ch.wrong * 2 + ch.slow;
-                  const barPct = Math.round((weight / maxWeakWeight) * 100);
-                  const barColor = ch.wrong > 0 ? crimson : amber;
-
-                  return (
-                    <TouchableOpacity
-                      key={ch.topic}
-                      onPress={() => {
-                        hapticLight();
-                        setSelectedTopic(active ? 'ALL' : ch.topic);
-                      }}
+                    <Text
                       style={[
-                        styles.weakChipCard,
+                        styles.chapterText,
                         {
-                          backgroundColor: active
-                            ? isDark
-                              ? '#27272E'
-                              : '#1E1B18'
-                            : surface,
-                          borderColor: active
-                            ? isDark
-                              ? 'rgba(255,255,255,0.22)'
-                              : 'transparent'
-                            : border,
+                          color: active
+                            ? theme.textPrimary
+                            : theme.textSecondary,
                         },
                       ]}
                     >
-                      <View style={styles.weakChipTop}>
-                        <Text
-                          style={[
-                            styles.weakChipName,
-                            {
-                              color: active ? '#FAF8F4' : theme.textPrimary,
-                            },
-                          ]}
-                        >
-                          {ch.topic}
-                        </Text>
-                        <Text
-                          style={[styles.weakChipCount, { color: barColor }]}
-                        >
-                          {ch.count}
-                        </Text>
-                      </View>
-                      <View
-                        style={[
-                          styles.weakBarTrack,
-                          {
-                            backgroundColor: isDark
-                              ? 'rgba(255,255,255,0.08)'
-                              : 'rgba(30,27,24,0.1)',
-                          },
-                        ]}
-                      >
-                        <View
-                          style={[
-                            styles.weakBarFill,
-                            { width: `${barPct}%`, backgroundColor: barColor },
-                          ]}
-                        />
-                      </View>
-                    </TouchableOpacity>
-                  );
-                })}
-              </ScrollView>
-            </View>
+                      {`${shortLabel} · ${ch.count}`}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
           ) : null}
 
-          {/* 5. Mistake Cards with "Solve 5 Similar →" */}
+          {/* 5. Editorial Red-Pen Mistake Entries */}
           {dueCount === 0 ? (
             <View
               style={[
@@ -473,18 +364,18 @@ export function ReviseScreen({ theme, onDueCountChange }: ReviseScreenProps) {
                   styles.emptyCheckCircle,
                   {
                     backgroundColor: isDark
-                      ? 'rgba(76, 154, 122, 0.16)'
-                      : 'rgba(45, 110, 82, 0.12)',
+                      ? 'rgba(88, 157, 126, 0.14)'
+                      : 'rgba(45, 110, 82, 0.1)',
                   },
                 ]}
               >
-                <Check size={24} color={emerald} strokeWidth={2.6} />
+                <Check size={22} color={sage} strokeWidth={2.5} />
               </View>
               <Text style={[styles.emptyTitle, { color: theme.textPrimary }]}>
-                All weak patterns fixed
+                Notebook clear
               </Text>
               <Text style={[styles.emptySub, { color: theme.textMuted }]}>
-                New wrong or slow questions from tests will land here automatically.
+                Wrong or slow questions from mocks will be pinned here automatically.
               </Text>
               <TouchableOpacity
                 activeOpacity={0.8}
@@ -494,16 +385,10 @@ export function ReviseScreen({ theme, onDueCountChange }: ReviseScreenProps) {
                   setSelectedTopic('ALL');
                   refreshSnapshot();
                 }}
-                style={[
-                  styles.reloadBtn,
-                  {
-                    borderColor: border,
-                    backgroundColor: isDark ? '#212127' : '#FFFFFF',
-                  },
-                ]}
+                style={[styles.reloadBtn, { borderColor: border }]}
               >
-                <Text style={[styles.reloadBtnText, { color: theme.textPrimary }]}>
-                  Reload Sample Mistakes
+                <Text style={[styles.reloadText, { color: theme.textPrimary }]}>
+                  Reload samples
                 </Text>
               </TouchableOpacity>
             </View>
@@ -511,6 +396,7 @@ export function ReviseScreen({ theme, onDueCountChange }: ReviseScreenProps) {
             filteredItems.map((item, idx) => {
               const q = item.question;
               const isWrong = item.reason === 'wrong';
+              const marginColor = isWrong ? redPen : amberQuiet;
               const pickedIdx =
                 typeof item.pickedOptionIndex === 'number' &&
                 item.pickedOptionIndex !== q.correctIndex
@@ -522,7 +408,7 @@ export function ReviseScreen({ theme, onDueCountChange }: ReviseScreenProps) {
                   key={item.question.id}
                   onPress={() => handleOpenWalkthrough(filteredItems, idx)}
                   style={({ pressed }) => [
-                    styles.mistakeCard,
+                    styles.entryCard,
                     {
                       backgroundColor: surface,
                       borderColor: border,
@@ -530,176 +416,121 @@ export function ReviseScreen({ theme, onDueCountChange }: ReviseScreenProps) {
                     },
                   ]}
                 >
-                  <View style={styles.cardTop}>
-                    <View style={styles.cardTopLeft}>
-                      <Text style={[styles.topicTag, { color: theme.textMuted }]}>
-                        {q.topic}
-                      </Text>
-                      <View
-                        style={[
-                          styles.statusBadge,
-                          {
-                            backgroundColor: isWrong
-                              ? 'rgba(200, 109, 99, 0.14)'
-                              : 'rgba(217, 164, 65, 0.14)',
-                          },
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.statusText,
-                            { color: isWrong ? crimson : amber },
-                          ]}
-                        >
-                          {isWrong ? 'Wrong' : `Slow · ${item.timeSpentSec}s`}
-                        </Text>
-                      </View>
-                    </View>
-
-                    <TouchableOpacity
-                      onPress={() => {
-                        hapticLight();
-                        handleToggleSave(q.id);
-                      }}
-                      hitSlop={10}
-                    >
-                      <Bookmark
-                        size={15}
-                        color={item.saved ? amber : theme.textMuted}
-                        fill={item.saved ? amber : 'none'}
-                        strokeWidth={2.2}
-                      />
-                    </TouchableOpacity>
-                  </View>
-
-                  <MathText
-                    text={q.prompt.ENG}
-                    color={theme.textPrimary}
-                    fontSize={15}
-                    lineHeight={22}
+                  {/* Signature thin vertical red-pen margin rule */}
+                  <View
+                    style={[
+                      styles.marginRule,
+                      { backgroundColor: marginColor },
+                    ]}
                   />
 
-                  {/* Instant diff strip */}
-                  {isWrong ? (
-                    <View style={styles.diffStrip}>
-                      <View
-                        style={[
-                          styles.diffPill,
-                          {
-                            backgroundColor: isDark
-                              ? 'rgba(200, 109, 99, 0.1)'
-                              : 'rgba(158, 71, 61, 0.08)',
-                          },
-                        ]}
-                      >
-                        <Text style={[styles.diffPrefix, { color: crimson }]}>
-                          {`You ${OPTION_LETTERS[pickedIdx]}:`}
+                  <View style={styles.entryBody}>
+                    {/* Meta line: TOPIC · Wrong / Slow 64s + Bookmark */}
+                    <View style={styles.metaRow}>
+                      <Text style={[styles.metaLine, { color: theme.textMuted }]}>
+                        <Text style={{ color: marginColor }}>
+                          {isWrong ? 'WRONG' : `${item.timeSpentSec}S`}
                         </Text>
-                        <MathText
-                          text={q.options[pickedIdx]}
-                          color={crimson}
-                          fontSize={13}
-                          lineHeight={18}
-                          mathMode
-                        />
-                      </View>
-                      <ArrowRight
-                        size={12}
-                        color={theme.textMuted}
-                        strokeWidth={2.2}
-                      />
-                      <View
-                        style={[
-                          styles.diffPill,
-                          {
-                            backgroundColor: isDark
-                              ? 'rgba(76, 154, 122, 0.11)'
-                              : 'rgba(45, 110, 82, 0.09)',
-                          },
-                        ]}
+                        {'  ·  '}
+                        {q.topic}
+                      </Text>
+
+                      <TouchableOpacity
+                        onPress={() => {
+                          hapticLight();
+                          handleToggleSave(q.id);
+                        }}
+                        hitSlop={10}
                       >
-                        <Text style={[styles.diffPrefix, { color: emerald }]}>
-                          {`Ans ${OPTION_LETTERS[q.correctIndex]}:`}
+                        <Bookmark
+                          size={14}
+                          color={item.saved ? redPen : theme.textMuted}
+                          fill={item.saved ? redPen : 'none'}
+                          strokeWidth={2}
+                        />
+                      </TouchableOpacity>
+                    </View>
+
+                    {/* Clean readable PYQ prompt */}
+                    <MathText
+                      text={q.prompt.ENG}
+                      color={theme.textPrimary}
+                      fontSize={15.5}
+                      lineHeight={23}
+                    />
+
+                    {/* Editorial inline correction line (no rainbow boxes!) */}
+                    {isWrong ? (
+                      <View style={styles.correctionLine}>
+                        <Text style={[styles.corrPrefix, { color: theme.textMuted }]}>
+                          {`${OPTION_LETTERS[pickedIdx]} `}
+                        </Text>
+                        <View style={styles.strikeWrap}>
+                          <MathText
+                            text={q.options[pickedIdx]}
+                            color={redPen}
+                            fontSize={13.5}
+                            lineHeight={19}
+                            mathMode
+                          />
+                          <View
+                            style={[styles.strikeLine, { backgroundColor: redPen }]}
+                          />
+                        </View>
+                        <Text style={[styles.corrArrow, { color: theme.textMuted }]}>
+                          {'  →  '}
+                        </Text>
+                        <Text style={[styles.corrPrefix, { color: sage }]}>
+                          {`${OPTION_LETTERS[q.correctIndex]} `}
                         </Text>
                         <MathText
                           text={q.options[q.correctIndex]}
-                          color={emerald}
-                          fontSize={13}
-                          lineHeight={18}
+                          color={sage}
+                          fontSize={13.5}
+                          lineHeight={19}
                           mathMode
                         />
                       </View>
-                    </View>
-                  ) : (
-                    <View style={styles.diffStrip}>
-                      <View
-                        style={[
-                          styles.diffPill,
-                          {
-                            backgroundColor: isDark
-                              ? 'rgba(217, 164, 65, 0.1)'
-                              : 'rgba(180, 122, 22, 0.08)',
-                          },
-                        ]}
-                      >
-                        <Clock size={11} color={amber} strokeWidth={2.4} />
-                        <Text style={[styles.diffPrefix, { color: amber }]}>
-                          {`${item.timeSpentSec}s spent`}
+                    ) : (
+                      <Text style={[styles.slowLine, { color: theme.textMuted }]}>
+                        <Text style={{ color: amberQuiet }}>
+                          {`${item.timeSpentSec}s`}
                         </Text>
-                      </View>
-                      <ArrowRight
-                        size={12}
-                        color={theme.textMuted}
-                        strokeWidth={2.2}
-                      />
-                      <View
-                        style={[
-                          styles.diffPill,
-                          {
-                            backgroundColor: isDark
-                              ? 'rgba(76, 154, 122, 0.11)'
-                              : 'rgba(45, 110, 82, 0.09)',
-                          },
-                        ]}
+                        {'  →  shortcut '}
+                        <Text style={{ color: sage }}>{`~${q.topperSeconds}s`}</Text>
+                      </Text>
+                    )}
+
+                    {/* Bottom actions */}
+                    <View style={[styles.entryFooter, { borderTopColor: hairline }]}>
+                      <TouchableOpacity
+                        onPress={() => handleOpenWalkthrough(filteredItems, idx)}
+                        hitSlop={8}
                       >
-                        <Text style={[styles.diffPrefix, { color: emerald }]}>
-                          {`Trick ~${q.topperSeconds}s`}
+                        <Text
+                          style={[styles.whyLink, { color: theme.textSecondary }]}
+                        >
+                          Why wrong?
                         </Text>
-                      </View>
+                      </TouchableOpacity>
+
+                      <TouchableOpacity
+                        activeOpacity={0.8}
+                        onPress={() => handleSolveSimilarFive(item)}
+                        style={[styles.similarPill, { borderColor: border }]}
+                      >
+                        <Text
+                          style={[styles.similarText, { color: theme.textPrimary }]}
+                        >
+                          5 Similar
+                        </Text>
+                        <ArrowRight
+                          size={12}
+                          color={redPen}
+                          strokeWidth={2.5}
+                        />
+                      </TouchableOpacity>
                     </View>
-                  )}
-
-                  {/* Footer: See steps link + primary "Solve 5 Similar →" CTA */}
-                  <View style={styles.cardFooter}>
-                    <TouchableOpacity
-                      onPress={() => handleOpenWalkthrough(filteredItems, idx)}
-                      hitSlop={8}
-                    >
-                      <Text style={[styles.stepsLink, { color: theme.textSecondary }]}>
-                        Why wrong?
-                      </Text>
-                    </TouchableOpacity>
-
-                    <TouchableOpacity
-                      activeOpacity={0.82}
-                      onPress={() => handleSolveSimilarFive(item)}
-                      style={[
-                        styles.similarBtn,
-                        {
-                          backgroundColor: isDark
-                            ? 'rgba(76, 154, 122, 0.16)'
-                            : 'rgba(45, 110, 82, 0.12)',
-                          borderColor: isDark
-                            ? 'rgba(76, 154, 122, 0.34)'
-                            : 'rgba(45, 110, 82, 0.28)',
-                        },
-                      ]}
-                    >
-                      <Text style={[styles.similarBtnText, { color: emerald }]}>
-                        Solve 5 Similar
-                      </Text>
-                      <ArrowRight size={12} color={emerald} strokeWidth={2.6} />
-                    </TouchableOpacity>
                   </View>
                 </Pressable>
               );
@@ -743,244 +574,198 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
     paddingHorizontal: 18,
-    gap: 11,
+    gap: 10,
   },
   headerRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'baseline',
     justifyContent: 'space-between',
   },
   headerTitle: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 27,
+    fontSize: 28,
     letterSpacing: -0.7,
-    lineHeight: 32,
+    lineHeight: 33,
   },
-  fixedPill: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 999,
-    borderWidth: 1,
-  },
-  fixedText: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 11.5,
-    fontVariant: ['tabular-nums'],
-  },
-  segmentedTrack: {
-    flexDirection: 'row',
-    borderRadius: 13,
-    borderWidth: 1,
-    padding: 4,
-    gap: 4,
-  },
-  segmentBtn: {
-    flex: 1,
-    paddingVertical: 8.5,
-    borderRadius: 9,
-    alignItems: 'center',
-  },
-  segmentText: {
-    fontFamily: 'PlusJakartaSans_700Bold',
+  fixedMeta: {
+    fontFamily: 'PlusJakartaSans_600SemiBold',
     fontSize: 12.5,
     fontVariant: ['tabular-nums'],
   },
+  tabBar: {
+    flexDirection: 'row',
+    gap: 24,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  tabItem: {
+    paddingTop: 4,
+    paddingBottom: 10,
+    position: 'relative',
+  },
+  tabLabel: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 13.5,
+    fontVariant: ['tabular-nums'],
+  },
+  tabUnderline: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: -0.5,
+    height: 2,
+    borderRadius: 1,
+  },
   scrollContent: {
     gap: 12,
-    paddingBottom: 12,
+    paddingTop: 4,
+    paddingBottom: 14,
   },
-  playAllCard: {
-    borderRadius: 18,
-    borderWidth: 1,
-    paddingHorizontal: 15,
-    paddingVertical: 14,
+  heroStrip: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 12,
+    paddingVertical: 4,
   },
-  playAllLeft: {
+  heroLeft: {
     flex: 1,
     gap: 2,
   },
-  playAllKicker: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 9.5,
-    letterSpacing: 1.1,
+  heroTitle: {
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontSize: 19,
+    letterSpacing: -0.4,
     fontVariant: ['tabular-nums'],
   },
-  playAllTitle: {
-    fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 16.5,
-    letterSpacing: -0.3,
-  },
-  playAllSub: {
+  heroSub: {
     fontFamily: 'PlusJakartaSans_500Medium',
-    fontSize: 11.5,
+    fontSize: 12,
+    fontVariant: ['tabular-nums'],
   },
   playAllBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 14,
+    paddingHorizontal: 15,
     paddingVertical: 10,
-    borderRadius: 12,
+    borderRadius: 999,
   },
-  playAllBtnText: {
-    fontFamily: 'PlusJakartaSans_800ExtraBold',
+  playAllText: {
+    fontFamily: 'PlusJakartaSans_700Bold',
     fontSize: 12.5,
+    color: '#FAF8F4',
   },
-  weakSection: {
-    gap: 7,
-  },
-  weakHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 2,
-  },
-  weakTitle: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 10,
-    letterSpacing: 1.3,
-  },
-  clearFilterText: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 11.5,
-  },
-  weakScroll: {
+  chapterRow: {
     gap: 8,
-    paddingVertical: 1,
+    paddingVertical: 2,
   },
-  weakChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 13,
-    paddingVertical: 9,
-    borderRadius: 12,
-    borderWidth: 1,
-  },
-  weakChipCard: {
-    minWidth: 116,
+  chapterTab: {
     paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 12,
+    paddingVertical: 6.5,
+    borderRadius: 999,
     borderWidth: 1,
-    gap: 6,
   },
-  weakChipTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  weakChipName: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 11,
-    letterSpacing: 0.3,
-  },
-  weakChipCount: {
-    fontFamily: 'PlusJakartaSans_800ExtraBold',
+  chapterText: {
+    fontFamily: 'PlusJakartaSans_600SemiBold',
     fontSize: 11.5,
+    letterSpacing: 0.2,
     fontVariant: ['tabular-nums'],
   },
-  weakBarTrack: {
-    height: 3,
-    borderRadius: 1.5,
+  entryCard: {
+    borderRadius: 16,
+    borderWidth: 1,
+    flexDirection: 'row',
     overflow: 'hidden',
   },
-  weakBarFill: {
-    height: '100%',
-    borderRadius: 1.5,
+  marginRule: {
+    width: 3,
+    opacity: 0.85,
   },
-  mistakeCard: {
-    borderRadius: 18,
-    borderWidth: 1,
+  entryBody: {
+    flex: 1,
     paddingHorizontal: 15,
-    paddingVertical: 13,
-    gap: 9,
+    paddingTop: 13,
+    paddingBottom: 11,
+    gap: 10,
   },
-  cardTop: {
+  metaRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  cardTopLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  topicTag: {
+  metaLine: {
     fontFamily: 'PlusJakartaSans_700Bold',
     fontSize: 9.5,
-    letterSpacing: 1.1,
-  },
-  statusBadge: {
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 6,
-  },
-  statusText: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 9.5,
+    letterSpacing: 1.15,
     fontVariant: ['tabular-nums'],
   },
-  diffStrip: {
+  correctionLine: {
     flexDirection: 'row',
     alignItems: 'center',
     flexWrap: 'wrap',
-    gap: 7,
   },
-  diffPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 9,
-    paddingVertical: 5,
-    borderRadius: 8,
-  },
-  diffPrefix: {
+  corrPrefix: {
     fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 11.5,
+    fontSize: 12.5,
+  },
+  strikeWrap: {
+    position: 'relative',
+    justifyContent: 'center',
+    opacity: 0.82,
+  },
+  strikeLine: {
+    position: 'absolute',
+    left: -1,
+    right: -1,
+    height: 1.3,
+    top: '50%',
+  },
+  corrArrow: {
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontSize: 12.5,
+  },
+  slowLine: {
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontSize: 12.5,
     fontVariant: ['tabular-nums'],
   },
-  cardFooter: {
+  entryFooter: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 10,
-    paddingTop: 2,
+    paddingTop: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
-  stepsLink: {
+  whyLink: {
     fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontSize: 12,
+    fontSize: 12.5,
   },
-  similarBtn: {
+  similarPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 10,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 999,
     borderWidth: 1,
   },
-  similarBtnText: {
-    fontFamily: 'PlusJakartaSans_800ExtraBold',
+  similarText: {
+    fontFamily: 'PlusJakartaSans_700Bold',
     fontSize: 12,
   },
   emptyCard: {
-    borderRadius: 20,
+    borderRadius: 18,
     borderWidth: 1,
     paddingHorizontal: 22,
-    paddingVertical: 34,
+    paddingVertical: 36,
     alignItems: 'center',
     gap: 8,
+    marginTop: 8,
   },
   emptyCheckCircle: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 4,
@@ -988,7 +773,6 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
     fontSize: 16,
-    textAlign: 'center',
   },
   emptySub: {
     fontFamily: 'PlusJakartaSans_500Medium',
@@ -1000,14 +784,15 @@ const styles = StyleSheet.create({
     marginTop: 8,
     paddingHorizontal: 15,
     paddingVertical: 9,
-    borderRadius: 11,
+    borderRadius: 999,
     borderWidth: 1,
   },
-  reloadBtnText: {
+  reloadText: {
     fontFamily: 'PlusJakartaSans_700Bold',
     fontSize: 12.5,
   },
   formulasHost: {
     flex: 1,
+    paddingTop: 4,
   },
 });
