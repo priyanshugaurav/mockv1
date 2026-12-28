@@ -1,14 +1,18 @@
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   BackHandler,
   LayoutChangeEvent,
   Pressable,
+  Share,
   StyleSheet,
   Text,
   useWindowDimensions,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import ViewShot from 'react-native-view-shot';
+import * as Sharing from 'expo-sharing';
 import Animated, {
   Easing,
   interpolateColor,
@@ -39,6 +43,7 @@ import {
   Flame,
   Infinity as InfinityIcon,
   RotateCcw,
+  Share2,
   Shuffle,
   SkipForward,
   Swords,
@@ -46,6 +51,7 @@ import {
   X,
   Zap,
 } from 'lucide-react-native';
+import { CalcBlitzShareCard } from '../components/CalcBlitzShareCard';
 import { CharacterMascot } from '../components/CharacterMascot';
 import {
   CALC_CATEGORIES,
@@ -693,7 +699,9 @@ export function CalcBlitzScreen({
   const [lastPopText, setLastPopText] = useState('');
   const [result, setResult] = useState<CalcBlitzRunSummary | null>(null);
   const [duelHintVisible, setDuelHintVisible] = useState(false);
+  const [isSharing, setIsSharing] = useState(false);
 
+  const shareCardRef = useRef<React.ComponentRef<typeof ViewShot>>(null);
   const runActiveRef = useRef(false);
   const startTimeRef = useRef(0);
   const endTimeRef = useRef(0);
@@ -711,6 +719,7 @@ export function CalcBlitzScreen({
 
   const mascotFloatY = useSharedValue(0);
   const ctaPressSV = useSharedValue(0);
+  const sharePressSV = useSharedValue(0);
   const timerProgress = useSharedValue(1);
   const inputShakeX = useSharedValue(0);
   const inputScale = useSharedValue(1);
@@ -1151,12 +1160,60 @@ export function CalcBlitzScreen({
     ctaPressSV.set(withSpring(0, { damping: 17, stiffness: 400 }));
   }, [ctaPressSV]);
 
+  const handleSharePressIn = useCallback(() => {
+    sharePressSV.set(withTiming(1, { duration: 42 }));
+  }, [sharePressSV]);
+
+  const handleSharePressOut = useCallback(() => {
+    sharePressSV.set(withSpring(0, { damping: 17, stiffness: 420 }));
+  }, [sharePressSV]);
+
+  const handleShareCard = useCallback(async () => {
+    if (!result || isSharing) return;
+    hapticSelection();
+    setIsSharing(true);
+    try {
+      const captureFn = shareCardRef.current?.capture;
+      if (!captureFn) throw new Error('Capture unavailable');
+      const uri = await captureFn();
+      const canShareFile = await Sharing.isAvailableAsync();
+      if (canShareFile) {
+        await Sharing.shareAsync(uri, {
+          mimeType: 'image/png',
+          dialogTitle: 'Share Calc Blitz Card',
+          UTI: 'public.png',
+        });
+        return;
+      }
+      throw new Error('File sharing unavailable');
+    } catch {
+      const modeLabel =
+        result.durationSec === 'infinite'
+          ? '∞ Endless'
+          : `${result.durationSec}s`;
+      const focusLabel = FOCUS_DISPLAY[result.category].label;
+      const headline =
+        result.durationSec === 'infinite'
+          ? `${result.solved} solved (${result.qpm} Q/min)`
+          : `${result.qpm} Q/min (${result.solved} solved)`;
+      await Share.share({
+        message: `Calc Blitz · ${modeLabel} ${focusLabel}\n${headline}\n${result.accuracy}% accuracy · ${result.bestCombo}x best combo${result.isNewPb ? ' · NEW PB!' : ''}`,
+      }).catch(() => {});
+    } finally {
+      setIsSharing(false);
+    }
+  }, [isSharing, result]);
+
   const mascotFloatStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: mascotFloatY.value }],
   }));
 
   const ctaFaceStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: ctaPressSV.value * 4 }],
+  }));
+
+  const shareFaceStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: sharePressSV.value * 3 }],
   }));
 
   const progressBarStyle = useAnimatedStyle(() => ({
@@ -1477,214 +1534,167 @@ export function CalcBlitzScreen({
   }
 
   // ══════════════════════════════════════════════════════════════════
-  // RESULT PHASE (Pure DottedStatsRing Knight + matte summary card)
+  // RESULT PHASE (Shareable Flex Poster Card + 3D Keycap Controls)
   // ══════════════════════════════════════════════════════════════════
   if (phase === 'result' && result) {
-    const wasInfinite = result.durationSec === 'infinite';
+    const shareLedge = theme.isDark ? '#0B0A0E' : '#CBC2B6';
+    const shareFaceBg = theme.isDark ? '#1D1C22' : '#FAF8F4';
+    const shareFaceBorder = theme.isDark ? '#2E2C36' : '#DDD5C9';
+    const replaySubtitle =
+      result.durationSec === 'infinite'
+        ? `Endless · ${FOCUS_DISPLAY[result.category].label}`
+        : `${result.durationSec}s · ${FOCUS_DISPLAY[result.category].label}`;
+
     return (
       <View
         style={[
           styles.root,
           styles.setupPad,
           {
-            paddingTop: Math.max(insets.top, 14) + 6,
-            paddingBottom: Math.max(insets.bottom, 16) + 8,
+            paddingTop: Math.max(insets.top, 12) + 6,
+            paddingBottom: Math.max(insets.bottom, 16) + 10,
           },
         ]}
       >
+        {/* Minimal airy top bar */}
         <View style={styles.setupHeader}>
           <Pressable
-            onPress={() => setPhase('setup')}
+            onPress={() => {
+              hapticSelection();
+              setPhase('setup');
+            }}
             hitSlop={10}
             style={({ pressed }) => [
               styles.bareBackBtn,
               { opacity: pressed ? 0.6 : 1 },
             ]}
+            accessibilityLabel="Back to Calc Blitz setup"
           >
             <ArrowLeft
-              size={18}
-              color={theme.textSecondary}
+              size={19}
+              color={theme.textPrimary}
               strokeWidth={2.2}
             />
             <Text style={[styles.bareBackText, { color: theme.textSecondary }]}>
-              Blitz
+              Setup
             </Text>
           </Pressable>
-
-          <View
-            style={[
-              styles.pbChip,
-              { backgroundColor: theme.surface, borderColor: theme.border },
-            ]}
-          >
-            {wasInfinite ? (
-              <InfinityIcon size={13} color={amber} strokeWidth={2.3} />
-            ) : (
-              <Text style={[styles.pbChipLabel, { color: amber }]}>
-                {result.durationSec}s
-              </Text>
-            )}
-            <Text style={[styles.pbChipValue, { color: theme.textPrimary }]}>
-              {FOCUS_DISPLAY[result.category].label}
-            </Text>
-          </View>
-        </View>
-
-        <View style={styles.resultCenter}>
-          <View style={styles.resultMascotRow}>
-            <KnightBlitzMedallion
-              theme={theme}
-              size={98}
-              progress={levelInfo.progress}
-              accentColor={result.isNewPb ? emerald : amber}
-            >
-              <Animated.View style={mascotFloatStyle}>
-                <CharacterMascot size={62} />
-              </Animated.View>
-            </KnightBlitzMedallion>
-          </View>
-
-          <View
-            style={[
-              styles.resultCard,
-              { backgroundColor: theme.surface, borderColor: theme.border },
-            ]}
-          >
-            <View style={styles.resultTopRow}>
-              <Text style={[styles.resultEyebrow, { color: amber }]}>
-                {wasInfinite ? 'ENDLESS RUN SAVED' : 'BLITZ COMPLETE'}
-              </Text>
-              {result.isNewPb ? (
-                <View
-                  style={[
-                    styles.newPbBadge,
-                    { backgroundColor: emeraldBg, borderColor: emerald },
-                  ]}
-                >
-                  <Trophy size={11} color={emerald} strokeWidth={2.4} />
-                  <Text style={[styles.newPbText, { color: emerald }]}>
-                    {wasInfinite ? 'Best Streak!' : 'New PB!'}
-                  </Text>
-                </View>
-              ) : null}
-            </View>
-
-            <View style={styles.heroQpmRow}>
-              <Text style={[styles.heroQpmValue, { color: theme.textPrimary }]}>
-                {wasInfinite ? result.solved : result.qpm}
-              </Text>
-              <Text style={[styles.heroQpmUnit, { color: theme.textSecondary }]}>
-                {wasInfinite ? `solved · ${result.qpm}/m` : 'Q/min'}
-              </Text>
-            </View>
-
-            <View style={styles.xpRow}>
-              <Text style={[styles.xpBadgeText, { color: amber }]}>
-                +{result.xpEarned} Blitz XP
-              </Text>
-              {result.leveledUp ? (
-                <Text style={[styles.levelUpText, { color: emerald }]}>
-                  · Level {levelInfo.level}!
-                </Text>
-              ) : (
-                <Text style={[styles.xpMutedText, { color: theme.textMuted }]}>
-                  · LV {levelInfo.level}
-                </Text>
-              )}
-            </View>
-
-            <View style={[styles.xpBarTrack, { backgroundColor: theme.track }]}>
-              <View
-                style={[
-                  styles.xpBarFill,
-                  {
-                    width: `${Math.round(levelInfo.progress * 100)}%`,
-                    backgroundColor: amber,
-                  },
-                ]}
-              />
-            </View>
-
-            <View style={[styles.statGrid, { borderTopColor: theme.border }]}>
-              <View
-                style={[
-                  styles.statCell,
-                  styles.statCellRightBorder,
-                  { borderColor: theme.border },
-                ]}
-              >
-                <Text style={[styles.statLabel, { color: theme.textMuted }]}>
-                  {wasInfinite ? 'TIME' : 'SOLVED'}
-                </Text>
-                <Text style={[styles.statValue, { color: theme.textPrimary }]}>
-                  {wasInfinite ? formatClock(result.elapsedSec) : result.solved}
-                </Text>
-              </View>
-              <View style={styles.statCell}>
-                <Text style={[styles.statLabel, { color: theme.textMuted }]}>
-                  ACCURACY
-                </Text>
-                <Text style={[styles.statValue, { color: theme.textPrimary }]}>
-                  {result.accuracy}%
-                </Text>
-              </View>
-            </View>
-
-            <View style={[styles.statGrid, { borderTopColor: theme.border }]}>
-              <View
-                style={[
-                  styles.statCell,
-                  styles.statCellRightBorder,
-                  { borderColor: theme.border },
-                ]}
-              >
-                <Text style={[styles.statLabel, { color: theme.textMuted }]}>
-                  BEST COMBO
-                </Text>
-                <Text style={[styles.statValue, { color: theme.textPrimary }]}>
-                  {result.bestCombo}
-                </Text>
-              </View>
-              <View style={styles.statCell}>
-                <Text style={[styles.statLabel, { color: theme.textMuted }]}>
-                  SCORE
-                </Text>
-                <Text style={[styles.statValue, { color: theme.textPrimary }]}>
-                  {result.score}
-                </Text>
-              </View>
-            </View>
-          </View>
 
           <Pressable
             onPress={() => {
               hapticSelection();
-              if (onChallengeDuel) {
-                onChallengeDuel(result);
-              } else {
-                setDuelHintVisible(true);
-              }
+              onExit();
             }}
+            hitSlop={10}
             style={({ pressed }) => [
-              styles.duelStubBtn,
-              {
-                borderColor: theme.border,
-                backgroundColor: theme.surface,
-                opacity: pressed ? 0.72 : 1,
-              },
+              styles.doneTopBtn,
+              { opacity: pressed ? 0.6 : 1 },
             ]}
-            accessibilityRole="button"
+            accessibilityLabel="Done and return home"
           >
-            <Swords size={15} color={amber} strokeWidth={2.1} />
-            <Text style={[styles.duelStubText, { color: theme.textSecondary }]}>
-              {duelHintVisible
-                ? '1v1 Calc Duels coming soon'
-                : 'Challenge 1v1 Duel'}
+            <Text style={[styles.doneTopText, { color: theme.textSecondary }]}>
+              Done
             </Text>
           </Pressable>
         </View>
 
-        <View style={styles.resultActions}>
+        {/* Centerpiece: Collectible Flex Card (captured directly as PNG on Share) */}
+        <View style={styles.flexStage}>
+          <ViewShot
+            ref={shareCardRef}
+            options={{ format: 'png', quality: 1, result: 'tmpfile' }}
+            style={styles.shareCaptureWrap}
+          >
+            <CalcBlitzShareCard
+              theme={theme}
+              data={{
+                focusLabel: FOCUS_DISPLAY[result.category].label,
+                durationSec: result.durationSec,
+                elapsedSec: result.elapsedSec,
+                solved: result.solved,
+                score: result.score,
+                qpm: result.qpm,
+                accuracy: result.accuracy,
+                bestCombo: result.bestCombo,
+                isNewPb: result.isNewPb,
+                xpEarned: result.xpEarned,
+                level: levelInfo.level,
+                levelProgress: levelInfo.progress,
+                leveledUp: result.leveledUp,
+              }}
+            />
+          </ViewShot>
+
+          {duelHintVisible ? (
+            <Text style={[styles.duelToastText, { color: theme.textMuted }]}>
+              1v1 Calc Duels coming soon
+            </Text>
+          ) : null}
+        </View>
+
+        {/* Grounded 3D Keycap Action Dock */}
+        <View style={styles.resultDock}>
+          <View style={styles.shareActionRow}>
+            <Pressable
+              onPressIn={handleSharePressIn}
+              onPressOut={handleSharePressOut}
+              onPress={handleShareCard}
+              disabled={isSharing}
+              style={styles.shareBtnFlex}
+              accessibilityRole="button"
+              accessibilityLabel="Share score card as image"
+            >
+              <View style={[styles.shareKeyWell, { backgroundColor: shareLedge }]}>
+                <Animated.View
+                  style={[
+                    styles.shareKeyFace,
+                    { backgroundColor: shareFaceBg, borderColor: shareFaceBorder },
+                    shareFaceStyle,
+                  ]}
+                >
+                  {isSharing ? (
+                    <ActivityIndicator size="small" color={amber} />
+                  ) : (
+                    <Share2 size={16} color={amber} strokeWidth={2.3} />
+                  )}
+                  <Text
+                    style={[
+                      styles.shareKeyText,
+                      { color: theme.textPrimary },
+                    ]}
+                  >
+                    {isSharing ? 'Preparing…' : 'Share Card'}
+                  </Text>
+                </Animated.View>
+              </View>
+            </Pressable>
+
+            <Pressable
+              onPress={() => {
+                hapticSelection();
+                if (onChallengeDuel) {
+                  onChallengeDuel(result);
+                } else {
+                  setDuelHintVisible(true);
+                }
+              }}
+              style={({ pressed }) => ({ opacity: pressed ? 0.78 : 1 })}
+              accessibilityRole="button"
+              accessibilityLabel="Challenge 1v1 Duel"
+            >
+              <View style={[styles.shareKeyWell, { backgroundColor: shareLedge }]}>
+                <View
+                  style={[
+                    styles.duelIconFace,
+                    { backgroundColor: shareFaceBg, borderColor: shareFaceBorder },
+                  ]}
+                >
+                  <Swords size={18} color={theme.textSecondary} strokeWidth={2.1} />
+                </View>
+              </View>
+            </Pressable>
+          </View>
+
           <Pressable
             onPressIn={handleCtaPressIn}
             onPressOut={handleCtaPressOut}
@@ -1693,43 +1703,48 @@ export function CalcBlitzScreen({
               startRun();
             }}
             accessibilityRole="button"
+            accessibilityLabel="Play Calc Blitz again"
           >
             <View style={[styles.ctaWell, { backgroundColor: ctaLedge }]}>
               <Animated.View
                 style={[
-                  styles.ctaSimpleFace,
+                  styles.launchCardFace,
                   { backgroundColor: ctaBg, borderColor: ctaBorder },
                   ctaFaceStyle,
                 ]}
               >
-                <RotateCcw size={17} color={amber} strokeWidth={2.5} />
-                <Text style={[styles.ctaSimpleText, { color: ctaInk }]}>
-                  Play Again
-                </Text>
+                <BraunLaunchMark
+                  ink={ctaInk}
+                  amber={amber}
+                  isDark={theme.isDark}
+                />
+
+                <View style={styles.launchLeft}>
+                  <View style={styles.launchTitleRow}>
+                    <RotateCcw size={17} color={amber} strokeWidth={2.6} />
+                    <Text style={[styles.launchTitle, { color: ctaInk }]}>
+                      Play Again
+                    </Text>
+                  </View>
+                  <Text style={[styles.launchSubtitle, { color: ctaMuted }]}>
+                    {replaySubtitle}
+                  </Text>
+                </View>
+
+                <View
+                  style={[
+                    styles.launchArrowCircle,
+                    {
+                      backgroundColor: theme.isDark
+                        ? 'rgba(20, 18, 21, 0.1)'
+                        : 'rgba(250, 248, 244, 0.14)',
+                    },
+                  ]}
+                >
+                  <ArrowRight size={18} color={ctaInk} strokeWidth={2.5} />
+                </View>
               </Animated.View>
             </View>
-          </Pressable>
-
-          <Pressable
-            onPress={() => {
-              hapticSelection();
-              onExit();
-            }}
-            style={({ pressed }) => [
-              styles.secondaryCta,
-              {
-                backgroundColor: theme.surface,
-                borderColor: theme.border,
-                opacity: pressed ? 0.72 : 1,
-              },
-            ]}
-            accessibilityRole="button"
-          >
-            <Text
-              style={[styles.secondaryCtaText, { color: theme.textSecondary }]}
-            >
-              Done
-            </Text>
           </Pressable>
         </View>
       </View>
@@ -2367,122 +2382,63 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
 
-  // RESULT PHASE
-  resultCenter: {
+  // RESULT PHASE (Shareable Flex Poster Card + 3D Keycap Dock)
+  doneTopBtn: {
+    height: 36,
+    paddingLeft: 10,
+    justifyContent: 'center',
+  },
+  doneTopText: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 14,
+  },
+  flexStage: {
+    flex: 1,
+    justifyContent: 'center',
     gap: 12,
   },
-  resultMascotRow: {
-    alignItems: 'center',
-    marginBottom: -38,
-    zIndex: 2,
+  shareCaptureWrap: {
+    borderRadius: 24,
   },
-  resultCard: {
-    borderRadius: 20,
-    borderWidth: 1,
-    paddingTop: 46,
-    overflow: 'hidden',
-  },
-  resultTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-  },
-  resultEyebrow: {
-    fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 10.5,
-    letterSpacing: 1.35,
-  },
-  newPbBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 9,
-    paddingVertical: 3,
-    borderRadius: 999,
-    borderWidth: 1,
-  },
-  newPbText: {
-    fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 11,
-  },
-  heroQpmRow: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: 8,
-    paddingHorizontal: 20,
-    marginTop: 6,
-  },
-  heroQpmValue: {
-    fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 54,
-    letterSpacing: -2,
-    lineHeight: 58,
-    fontVariant: ['tabular-nums'],
-  },
-  heroQpmUnit: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 16,
-  },
-  xpRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 20,
-    marginTop: 4,
-    marginBottom: 12,
-  },
-  xpBadgeText: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 12.5,
-    fontVariant: ['tabular-nums'],
-  },
-  levelUpText: {
-    fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 12.5,
-  },
-  xpMutedText: {
+  duelToastText: {
     fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontSize: 12.5,
-    fontVariant: ['tabular-nums'],
+    fontSize: 12,
+    textAlign: 'center',
   },
-  statGrid: {
+  resultDock: {
+    gap: 12,
+  },
+  shareActionRow: {
     flexDirection: 'row',
-    borderTopWidth: StyleSheet.hairlineWidth,
+    gap: 10,
   },
-  statCell: {
+  shareBtnFlex: {
     flex: 1,
-    paddingHorizontal: 20,
-    paddingVertical: 14,
-    gap: 3,
   },
-  statCellRightBorder: {
-    borderRightWidth: StyleSheet.hairlineWidth,
+  shareKeyWell: {
+    borderRadius: 17,
+    paddingBottom: 3.5,
   },
-  statLabel: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 10,
-    letterSpacing: 1.1,
-  },
-  statValue: {
-    fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 22,
-    fontVariant: ['tabular-nums'],
-  },
-  duelStubBtn: {
+  shareKeyFace: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    minHeight: 46,
-    borderRadius: 13,
+    minHeight: 50,
+    borderRadius: 15.5,
     borderWidth: 1,
   },
-  duelStubText: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontSize: 13.5,
+  shareKeyText: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 14.5,
+    letterSpacing: -0.2,
   },
-  resultActions: {
-    gap: 10,
+  duelIconFace: {
+    width: 56,
+    minHeight: 50,
+    borderRadius: 15.5,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });
