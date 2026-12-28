@@ -35,8 +35,7 @@ export const PRACTICE_MODES: PracticeModeCardMeta[] = [
   {
     id: 'ranked-drill',
     title: 'Ranked PYQ',
-    eyebrow: '+ELO · RATED ARENA',
-    subtitle: 'Shifts your Elo rating',
+    eyebrow: '+ELO · RATED',
     ctaLabel: 'Climb',
     kicker: 'RATED PYQ · ELO ENABLED',
     isPrimary: true,
@@ -44,7 +43,7 @@ export const PRACTICE_MODES: PracticeModeCardMeta[] = [
   {
     id: 'practice',
     title: 'Free Practice',
-    eyebrow: 'NO ELO · SOLO & GROUP',
+    eyebrow: 'NO ELO · CHILL',
     ctaLabel: 'Open',
     kicker: 'SOLO & GROUP · NO ELO',
   },
@@ -58,7 +57,7 @@ export const PRACTICE_MODES: PracticeModeCardMeta[] = [
   {
     id: 'rapid-mock',
     title: '5m Rapid Mock',
-    eyebrow: 'SPEED TEST · 10 Qs',
+    eyebrow: 'SPEED · 10 Qs',
     ctaLabel: 'Start',
     kicker: 'RAPID MOCK · 5 MIN',
   },
@@ -95,31 +94,31 @@ function getKeycapPalette(
   if (id === 'ranked-drill') {
     return dark
       ? {
-          bg: '#EFECE6',
-          ledge: '#B7AEA0',
-          border: '#E2DBD0',
-          bevel: '#FFFFFF',
-          title: '#141215',
-          subtitle: '#575049',
-          eyebrow: theme.accentCrimson,
-          pillBg: '#181619',
-          pillLedge: '#080709',
-          pillBorder: '#2A272C',
-          pillText: '#FAF8F4',
-        }
+        bg: '#EFECE6',
+        ledge: '#B7AEA0',
+        border: '#E2DBD0',
+        bevel: '#FFFFFF',
+        title: '#141215',
+        subtitle: '#575049',
+        eyebrow: theme.accentCrimson,
+        pillBg: '#181619',
+        pillLedge: '#080709',
+        pillBorder: '#2A272C',
+        pillText: '#FAF8F4',
+      }
       : {
-          bg: '#1E1B18',
-          ledge: '#090807',
-          border: '#2D2926',
-          bevel: '#3F3A36',
-          title: '#FAF8F4',
-          subtitle: '#B8B0A6',
-          eyebrow: '#D47B71',
-          pillBg: '#FAF8F4',
-          pillLedge: '#C7BEB2',
-          pillBorder: '#FFFFFF',
-          pillText: '#1E1B18',
-        };
+        bg: '#1E1B18',
+        ledge: '#090807',
+        border: '#2D2926',
+        bevel: '#3F3A36',
+        title: '#FAF8F4',
+        subtitle: '#B8B0A6',
+        eyebrow: '#D47B71',
+        pillBg: '#FAF8F4',
+        pillLedge: '#C7BEB2',
+        pillBorder: '#FFFFFF',
+        pillText: '#1E1B18',
+      };
   }
 
   const baseDark: KeycapPalette = {
@@ -184,36 +183,36 @@ function CardMark({
     const ink = theme.isDark ? '#141215' : '#FAF8F4';
     return (
       <Svg
-        width={108}
-        height={108}
-        viewBox="0 0 108 108"
-        style={styles.markHeroRight}
+        width={92}
+        height={86}
+        viewBox="0 0 92 86"
+        style={styles.markTopRight}
         pointerEvents="none"
       >
         <Circle
-          cx={66}
-          cy={48}
-          r={34}
+          cx={60}
+          cy={32}
+          r={27}
           fill="none"
           stroke={ink}
-          strokeOpacity={0.1}
-          strokeWidth={1.4}
+          strokeOpacity={0.11}
+          strokeWidth={1.3}
         />
         <Circle
-          cx={66}
-          cy={48}
-          r={20}
+          cx={60}
+          cy={32}
+          r={16}
           fill="none"
           stroke={theme.accentCrimson}
-          strokeOpacity={0.44}
+          strokeOpacity={0.48}
           strokeWidth={1.6}
         />
         <Circle
-          cx={66}
-          cy={48}
-          r={4.5}
+          cx={60}
+          cy={32}
+          r={4}
           fill={theme.accentCrimson}
-          fillOpacity={0.8}
+          fillOpacity={0.85}
         />
       </Svg>
     );
@@ -223,52 +222,52 @@ function CardMark({
     const ink = theme.isDark ? '#F7F5F2' : '#1E1B18';
     return (
       <Svg
-        width={76}
-        height={72}
-        viewBox="0 0 76 72"
-        style={styles.markInlineRight}
+        width={88}
+        height={84}
+        viewBox="0 0 88 84"
+        style={styles.markTopRight}
         pointerEvents="none"
       >
-        <G rotation={-7} origin="38, 36">
+        <G rotation={-8} origin="56, 36">
           <Rect
-            x={16}
+            x={34}
             y={12}
             width={34}
-            height={44}
+            height={42}
             rx={6}
             fill="none"
             stroke={ink}
-            strokeOpacity={0.12}
+            strokeOpacity={0.13}
             strokeWidth={1.2}
           />
           <Rect
-            x={26}
-            y={16}
+            x={42}
+            y={18}
             width={34}
-            height={44}
+            height={42}
             rx={6}
             fill={theme.isDark ? '#1D1C22' : '#F7F3ED'}
             stroke={ink}
-            strokeOpacity={0.22}
-            strokeWidth={1.3}
+            strokeOpacity={0.24}
+            strokeWidth={1.4}
           />
           <Line
-            x1={34}
+            x1={49}
             y1={30}
-            x2={52}
+            x2={69}
             y2={30}
             stroke={theme.accentCrimson}
-            strokeOpacity={0.62}
+            strokeOpacity={0.65}
             strokeWidth={1.8}
             strokeLinecap="round"
           />
           <Line
-            x1={34}
+            x1={49}
             y1={38}
-            x2={48}
+            x2={65}
             y2={38}
             stroke={ink}
-            strokeOpacity={0.18}
+            strokeOpacity={0.2}
             strokeWidth={1.5}
             strokeLinecap="round"
           />
@@ -437,22 +436,22 @@ function ModeCard({
 
   const entranceStyle = entranceAnim
     ? {
-        opacity: entranceAnim,
-        transform: [
-          {
-            translateY: entranceAnim.interpolate({
-              inputRange: [0, 1],
-              outputRange: [20, 0],
-            }),
-          },
-          {
-            scale: entranceAnim.interpolate({
-              inputRange: [0, 1],
-              outputRange: [0.95, 1],
-            }),
-          },
-        ],
-      }
+      opacity: entranceAnim,
+      transform: [
+        {
+          translateY: entranceAnim.interpolate({
+            inputRange: [0, 1],
+            outputRange: [20, 0],
+          }),
+        },
+        {
+          scale: entranceAnim.interpolate({
+            inputRange: [0, 1],
+            outputRange: [0.95, 1],
+          }),
+        },
+      ],
+    }
     : undefined;
 
   return (
@@ -655,41 +654,40 @@ export function ModeLaunchGrid({
   const rapidMockMode = PRACTICE_MODES[3];
   const calcBlitzMode = PRACTICE_MODES[4];
 
-  const heroHeight = compact ? 124 : 146;
-  const practiceHeight = compact ? 88 : 102;
-  const mockHeight = compact ? 118 : Math.max(cardMinHeight, 136);
-  const blitzHeight = compact ? 92 : 106;
+  const squareHeight = compact ? 114 : Math.max(cardMinHeight, 134);
+  const blitzHeight = compact ? 86 : 96;
 
   return (
     <View style={[styles.sectionWrap, compact && styles.sectionWrapCompact]}>
-      {/* Category 1: PYQ Arena (Elo vs Unrated) */}
+      {/* Category 1: PYQ Arena (Equal Squares: Rated +Elo vs Free Practice) */}
       <View style={styles.categoryGroup}>
         <Text style={[styles.sectionEyebrow, { color: theme.textMuted }]}>
           PYQ ARENA
         </Text>
 
-        <ModeCard
-          mode={rankedMode}
-          theme={theme}
-          cardMinHeight={heroHeight}
-          compact={compact}
-          layout="square"
-          entranceAnim={entranceAnims?.[0]}
-          onPress={() => onSelectMode(rankedMode)}
-        />
-
-        <ModeCard
-          mode={freePracticeMode}
-          theme={theme}
-          cardMinHeight={practiceHeight}
-          compact={compact}
-          layout="horizontal"
-          entranceAnim={entranceAnims?.[1]}
-          onPress={() => onSelectMode(freePracticeMode)}
-        />
+        <View style={[styles.row, compact && styles.rowCompact]}>
+          <ModeCard
+            mode={rankedMode}
+            theme={theme}
+            cardMinHeight={squareHeight}
+            compact={compact}
+            layout="square"
+            entranceAnim={entranceAnims?.[0]}
+            onPress={() => onSelectMode(rankedMode)}
+          />
+          <ModeCard
+            mode={freePracticeMode}
+            theme={theme}
+            cardMinHeight={squareHeight}
+            compact={compact}
+            layout="square"
+            entranceAnim={entranceAnims?.[1]}
+            onPress={() => onSelectMode(freePracticeMode)}
+          />
+        </View>
       </View>
 
-      {/* Category 2: Tests */}
+      {/* Category 2: Tests (Equal Squares: 15m Mini Mock vs 5m Rapid Mock) */}
       <View style={styles.categoryGroup}>
         <Text style={[styles.sectionEyebrow, { color: theme.textMuted }]}>
           TESTS
@@ -699,7 +697,7 @@ export function ModeLaunchGrid({
           <ModeCard
             mode={miniMockMode}
             theme={theme}
-            cardMinHeight={mockHeight}
+            cardMinHeight={squareHeight}
             compact={compact}
             layout="square"
             entranceAnim={entranceAnims?.[2]}
@@ -708,7 +706,7 @@ export function ModeLaunchGrid({
           <ModeCard
             mode={rapidMockMode}
             theme={theme}
-            cardMinHeight={mockHeight}
+            cardMinHeight={squareHeight}
             compact={compact}
             layout="square"
             entranceAnim={entranceAnims?.[3]}
