@@ -23,7 +23,7 @@ interface RevisePersistedState {
   masteredFormulaIds: string[];
 }
 
-const REVISE_KEY = 'revise_state_v1';
+const REVISE_KEY = 'revise_state_v2';
 
 const DEFAULT_PERSISTED: RevisePersistedState = {
   clearedIds: [],
@@ -246,6 +246,14 @@ export function toggleMistakeSaved(questionId: string): boolean {
     : [...st.savedIds, questionId];
   saveState({ ...st, savedIds: nextSaved });
   return !exists;
+}
+
+export function resetClearedMistakes(): void {
+  const st = loadState();
+  saveState({
+    ...st,
+    clearedIds: [],
+  });
 }
 
 export function setFormulaMastered(formulaId: string, mastered: boolean): void {

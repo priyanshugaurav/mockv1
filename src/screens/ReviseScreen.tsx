@@ -18,6 +18,7 @@ import { hapticLight, hapticMedium } from '../utils/haptics';
 import {
   getReviseSnapshot,
   markMistakeCleared,
+  resetClearedMistakes,
   ReviseMistakeItem,
   setFormulaMastered,
   toggleMistakeSaved,
@@ -485,6 +486,26 @@ export function ReviseScreen({ theme, onDueCountChange }: ReviseScreenProps) {
               <Text style={[styles.emptySub, { color: theme.textMuted }]}>
                 New wrong or slow questions from tests will land here automatically.
               </Text>
+              <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={() => {
+                  hapticLight();
+                  resetClearedMistakes();
+                  setSelectedTopic('ALL');
+                  refreshSnapshot();
+                }}
+                style={[
+                  styles.reloadBtn,
+                  {
+                    borderColor: border,
+                    backgroundColor: isDark ? '#212127' : '#FFFFFF',
+                  },
+                ]}
+              >
+                <Text style={[styles.reloadBtnText, { color: theme.textPrimary }]}>
+                  Reload Sample Mistakes
+                </Text>
+              </TouchableOpacity>
             </View>
           ) : (
             filteredItems.map((item, idx) => {
@@ -974,6 +995,17 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     lineHeight: 18,
     textAlign: 'center',
+  },
+  reloadBtn: {
+    marginTop: 8,
+    paddingHorizontal: 15,
+    paddingVertical: 9,
+    borderRadius: 11,
+    borderWidth: 1,
+  },
+  reloadBtnText: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 12.5,
   },
   formulasHost: {
     flex: 1,
