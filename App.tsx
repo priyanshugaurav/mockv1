@@ -52,7 +52,9 @@ import {
 } from './src/components/TopicsBottomSheet';
 import { PracticeScreen } from './src/screens/PracticeScreen';
 import { CalcBlitzScreen } from './src/screens/CalcBlitzScreen';
+import { MiniMockScreen } from './src/screens/MiniMockScreen';
 import { FeedScreen } from './src/screens/FeedScreen';
+import { getMistakeLedgerCount } from './src/utils/mistakeLedgerStore';
 import { PracticeSplash } from './src/components/PracticeSplash';
 import {
   ChevronDownIcon,
@@ -99,6 +101,9 @@ function HomeScreen() {
   const [lobbyOpen, setLobbyOpen] = useState(false);
   const [dialProgress, setDialProgress] = useState(CURRENT_PROGRESS);
   const [eloDelta, setEloDelta] = useState(0);
+  const [mistakesCount, setMistakesCount] = useState(() =>
+    getMistakeLedgerCount()
+  );
   const [showHome, setShowHome] = useState(true);
   const [showPractice, setShowPractice] = useState(false);
   const [splashVisible, setSplashVisible] = useState(false);
@@ -617,7 +622,7 @@ function HomeScreen() {
               activeTab={activeTab}
               onTabChange={handleTabChange}
               theme={theme}
-              mistakesCount={3}
+              mistakesCount={mistakesCount}
             />
           </View>
         </Animated.View>
@@ -634,6 +639,15 @@ function HomeScreen() {
         >
           {activeMode.id === 'calc-blitz' ? (
             <CalcBlitzScreen theme={theme} onExit={handleExitPractice} />
+          ) : activeMode.id === 'mini-mock' ? (
+            <MiniMockScreen
+              theme={theme}
+              language={selectedLang}
+              liveElo={displayedElo}
+              onDeltaElo={handleDeltaElo}
+              onMistakesSynced={() => setMistakesCount(getMistakeLedgerCount())}
+              onExit={handleExitPractice}
+            />
           ) : activeMode.id === 'practice' ? (
             <FeedScreen
               theme={theme}
