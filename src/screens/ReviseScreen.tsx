@@ -1,5 +1,7 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useId, useMemo, useState } from 'react';
 import {
+  Animated,
+  Easing,
   Modal,
   Pressable,
   ScrollView,
@@ -75,8 +77,8 @@ function formatDuration(sec: number): string {
  * Ultra-minimal Mistakes screen:
  * - Clean editorial header ("Mistakes" + quiet count subtitle + "Saved" pill)
  * - Single sleek Chapter dropdown + subtle All/Wrong/Slow switcher (no pill soup)
- * - One grouped hairline-divided surface of airy, readable question rows
- * - Calm full-width inverted cream "Play All" button pinned at the bottom
+ * - Calm, flat numbered cards with pure typographic hierarchy and zero box-soup
+ * - Tactile inverted cream "Fix All" button floating over a soft bottom fade
  * - Knight mascot reserved intentionally for the "All clear" empty state
  */
 export function ReviseScreen({ theme, onDueCountChange }: ReviseScreenProps) {
@@ -88,6 +90,9 @@ export function ReviseScreen({ theme, onDueCountChange }: ReviseScreenProps) {
   const [chapterSheetOpen, setChapterSheetOpen] = useState(false);
   const [savedOpen, setSavedOpen] = useState(false);
   const [snapshot, setSnapshot] = useState(() => getReviseSnapshot());
+  const [ctaPress] = useState(() => new Animated.Value(0));
+  const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
+  const ctaGradId = `rv-cta-g-${uid}`;
 
   const [reviewState, setReviewState] = useState<{
     open: boolean;
@@ -191,7 +196,40 @@ export function ReviseScreen({ theme, onDueCountChange }: ReviseScreenProps) {
   const amber = isDark ? '#C99B52' : '#9E7126';
   const emerald = isDark ? '#589D7E' : '#2D6E52';
   const ctaBg = isDark ? '#EFECE6' : '#1E1B18';
+  const ctaLedge = isDark ? '#ACA293' : '#090807';
+  const ctaBorder = isDark ? '#E1D9CC' : '#312C29';
+  const ctaBevel = isDark ? '#FFFFFF' : '#4E4743';
   const ctaInk = isDark ? '#141215' : '#FAF8F4';
+  const cardSurface = isDark
+    ? 'rgba(20, 19, 24, 0.56)'
+    : 'rgba(255, 253, 250, 0.86)';
+  const cardSurfacePressed = isDark
+    ? 'rgba(28, 27, 34, 0.72)'
+    : 'rgba(255, 255, 255, 0.96)';
+  const cardBorder = isDark
+    ? 'rgba(255, 255, 255, 0.068)'
+    : 'rgba(30, 27, 24, 0.085)';
+  const savedTint = isDark ? '#B99259' : '#946B2E';
+  const unsavedTint = isDark
+    ? 'rgba(247, 245, 242, 0.24)'
+    : 'rgba(30, 27, 24, 0.24)';
+  const simBg = isDark
+    ? 'rgba(247, 245, 242, 0.045)'
+    : 'rgba(30, 27, 24, 0.04)';
+  const simBgPressed = isDark
+    ? 'rgba(247, 245, 242, 0.1)'
+    : 'rgba(30, 27, 24, 0.08)';
+  const simBorder = isDark
+    ? 'rgba(247, 245, 242, 0.12)'
+    : 'rgba(30, 27, 24, 0.12)';
+  const ctaTranslateY = ctaPress.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, 4],
+  });
+  const ctaScale = ctaPress.interpolate({
+    inputRange: [0, 1],
+    outputRange: [1, 0.988],
+  });
 
   const chapterLabel =
     selectedTopic === 'ALL'
@@ -377,29 +415,16 @@ export function ReviseScreen({ theme, onDueCountChange }: ReviseScreenProps) {
                   style={({ pressed }) => [
                     styles.itemCard,
                     {
-                      backgroundColor: surface,
-                      borderColor: border,
-                      opacity: pressed ? 0.85 : 1,
+                      backgroundColor: pressed ? cardSurfacePressed : cardSurface,
+                      borderColor: cardBorder,
                     },
                   ]}
                 >
-                  {/* Line 1: Crisp 01..N index + Topic + Status + Bookmark */}
+                  {/* Line 1: Pure typographic index + Topic | quiet metadata + Bookmark */}
                   <View style={styles.rowTop}>
                     <View style={styles.rowTopLeft}>
                       <Text
-                        style={[
-                          styles.indexNum,
-                          {
-                            color: isWrong ? crimson : amber,
-                            backgroundColor: isWrong
-                              ? isDark
-                                ? 'rgba(200, 109, 99, 0.12)'
-                                : 'rgba(148, 76, 68, 0.1)'
-                              : isDark
-                                ? 'rgba(201, 155, 82, 0.12)'
-                                : 'rgba(158, 113, 38, 0.1)',
-                          },
-                        ]}
+                        style={[styles.indexNum, { color: theme.textMuted }]}
                       >
                         {numLabel}
                       </Text>
@@ -412,51 +437,38 @@ export function ReviseScreen({ theme, onDueCountChange }: ReviseScreenProps) {
                     </View>
 
                     <View style={styles.rowTopRight}>
-                      {item.missCount && item.missCount >= 2 ? (
-                        <Text
-                          style={[
-                            styles.metaMissChip,
-                            {
-                              color: crimson,
-                              backgroundColor: isDark
-                                ? 'rgba(200, 109, 99, 0.12)'
-                                : 'rgba(148, 76, 68, 0.1)',
-                            },
-                          ]}
-                        >
-                          {`${item.missCount}× missed`}
-                        </Text>
-                      ) : null}
-                      {item.timeSpentSec > 0 ? (
-                        <Text
-                          style={[
-                            styles.rowMetaTime,
-                            { color: isWrong ? theme.textMuted : amber },
-                          ]}
-                        >
-                          {formatDuration(item.timeSpentSec)}
-                        </Text>
-                      ) : null}
                       <Text
-                        style={[
-                          styles.stageChip,
-                          {
-                            color: theme.textMuted,
-                            backgroundColor: isDark
-                              ? 'rgba(255, 255, 255, 0.06)'
-                              : 'rgba(30, 27, 24, 0.06)',
-                          },
-                        ]}
+                        style={[styles.rowMetaPlain, { color: theme.textMuted }]}
+                        numberOfLines={1}
                       >
+                        {item.missCount && item.missCount >= 2 ? (
+                          <>
+                            <Text style={{ color: crimson }}>
+                              {`${item.missCount}× missed`}
+                            </Text>
+                            {' · '}
+                          </>
+                        ) : null}
+                        {item.timeSpentSec > 0 ? (
+                          <>
+                            <Text
+                              style={{ color: isWrong ? theme.textMuted : amber }}
+                            >
+                              {formatDuration(item.timeSpentSec)}
+                            </Text>
+                            {' · '}
+                          </>
+                        ) : null}
                         {item.stage}
                       </Text>
-                      {isWrong ? (
-                        <Text
-                          style={[styles.rowStatus, { color: crimson }]}
-                        >
-                          Wrong
-                        </Text>
-                      ) : null}
+                      <Text
+                        style={[
+                          styles.rowStatus,
+                          { color: isWrong ? crimson : amber },
+                        ]}
+                      >
+                        {isWrong ? 'Wrong' : 'Slow'}
+                      </Text>
                       <TouchableOpacity
                         onPress={() => {
                           hapticLight();
@@ -465,77 +477,86 @@ export function ReviseScreen({ theme, onDueCountChange }: ReviseScreenProps) {
                         hitSlop={10}
                       >
                         <Bookmark
-                          size={13.5}
-                          color={item.saved ? theme.accentWarm : theme.textMuted}
-                          fill={item.saved ? theme.accentWarm : 'none'}
-                          strokeWidth={2}
+                          size={13}
+                          color={item.saved ? savedTint : unsavedTint}
+                          fill={item.saved ? savedTint : 'none'}
+                          strokeWidth={1.9}
                         />
                       </TouchableOpacity>
                     </View>
                   </View>
 
-                  {/* Line 2: Clean readable prompt */}
-                  <MathText
-                    text={q.prompt.ENG}
-                    color={theme.textPrimary}
-                    fontSize={15.5}
-                    lineHeight={23}
-                  />
+                  {/* Line 2: Clean readable prompt with generous vertical air */}
+                  <View style={styles.promptBlock}>
+                    <MathText
+                      text={q.prompt.ENG}
+                      color={theme.textPrimary}
+                      fontSize={15.5}
+                      lineHeight={23.5}
+                    />
+                  </View>
 
-                  {/* Line 3: Quiet inline diff + enhanced "5 Similar →" pill */}
-                  <View style={[styles.rowBottom, { borderTopColor: divider }]}>
-                    <View style={styles.diffInline}>
+                  {/* Line 3: Whisper-quiet inline delta (no divider, no boxes) + ghost "5 Similar →" */}
+                  <View style={styles.rowBottom}>
+                    <View style={styles.diffRow}>
                       {isWrong ? (
                         <>
-                          <Text style={[styles.diffLabel, { color: crimson }]}>
-                            {`${OPTION_LETTERS[pickedIdx]} `}
-                          </Text>
-                          <MathText
-                            text={q.options[pickedIdx]}
-                            color={crimson}
-                            fontSize={13}
-                            lineHeight={18}
-                            mathMode
+                          <View style={[styles.diffPair, styles.diffPairWrong]}>
+                            <Text style={[styles.diffLetter, { color: crimson }]}>
+                              {OPTION_LETTERS[pickedIdx]}
+                            </Text>
+                            <MathText
+                              text={q.options[pickedIdx]}
+                              color={crimson}
+                              fontSize={12.5}
+                              lineHeight={18}
+                              mathMode
+                            />
+                          </View>
+                          <ArrowRight
+                            size={11}
+                            color={theme.textMuted}
+                            strokeWidth={2}
+                            style={styles.diffArrowIcon}
                           />
-                          <Text style={[styles.diffArrow, { color: theme.textMuted }]}>
-                            {'  →  '}
-                          </Text>
-                          <Text style={[styles.diffLabel, { color: emerald }]}>
-                            {`${OPTION_LETTERS[q.correctIndex]} `}
-                          </Text>
-                          <MathText
-                            text={q.options[q.correctIndex]}
-                            color={emerald}
-                            fontSize={13}
-                            lineHeight={18}
-                            mathMode
-                          />
+                          <View style={styles.diffPair}>
+                            <Text style={[styles.diffLetter, { color: emerald }]}>
+                              {OPTION_LETTERS[q.correctIndex]}
+                            </Text>
+                            <MathText
+                              text={q.options[q.correctIndex]}
+                              color={emerald}
+                              fontSize={12.5}
+                              lineHeight={18}
+                              mathMode
+                            />
+                          </View>
                         </>
                       ) : (
-                        <Text style={[styles.diffLabel, { color: theme.textMuted }]}>
-                          <Text style={{ color: amber }}>
-                            {`${item.timeSpentSec}s`}
+                        <>
+                          <Text style={[styles.diffTime, { color: amber }]}>
+                            {formatDuration(item.timeSpentSec)}
                           </Text>
-                          {'  →  '}
-                          <Text style={{ color: emerald }}>
+                          <ArrowRight
+                            size={11}
+                            color={theme.textMuted}
+                            strokeWidth={2}
+                            style={styles.diffArrowIcon}
+                          />
+                          <Text style={[styles.diffTime, { color: emerald }]}>
                             {`~${q.topperSeconds}s`}
                           </Text>
-                        </Text>
+                        </>
                       )}
                     </View>
 
-                    <TouchableOpacity
-                      activeOpacity={0.8}
+                    <Pressable
                       onPress={() => handleSolveSimilarFive(item)}
-                      style={[
+                      style={({ pressed }) => [
                         styles.similarBtn,
                         {
-                          backgroundColor: isDark
-                            ? 'rgba(239, 236, 230, 0.1)'
-                            : 'rgba(30, 27, 24, 0.07)',
-                          borderColor: isDark
-                            ? 'rgba(239, 236, 230, 0.22)'
-                            : 'rgba(30, 27, 24, 0.16)',
+                          backgroundColor: pressed ? simBgPressed : simBg,
+                          borderColor: simBorder,
                         },
                       ]}
                     >
@@ -548,11 +569,11 @@ export function ReviseScreen({ theme, onDueCountChange }: ReviseScreenProps) {
                         5 Similar
                       </Text>
                       <ArrowRight
-                        size={12}
-                        color={theme.textPrimary}
-                        strokeWidth={2.4}
+                        size={11}
+                        color={theme.textSecondary}
+                        strokeWidth={2.2}
                       />
-                    </TouchableOpacity>
+                    </Pressable>
                   </View>
                 </Pressable>
               );
@@ -596,23 +617,81 @@ export function ReviseScreen({ theme, onDueCountChange }: ReviseScreenProps) {
           </View>
 
           <View style={styles.floatingCtaHost}>
-            <TouchableOpacity
-              activeOpacity={0.86}
-              onPress={handlePlayAll}
-              style={[styles.playAllBtn, { backgroundColor: ctaBg }]}
-            >
-              <View style={styles.playAllPrimaryRow}>
-                <Play size={13} color={ctaInk} fill={ctaInk} />
-                <Text style={[styles.playAllText, { color: ctaInk }]}>
-                  {`Fix All · ${totalSimilar} Qs`}
-                </Text>
-              </View>
-              <Text style={[styles.playAllSub, { color: ctaInk }]}>
-                {`${mistakeCount} ${
-                  mistakeCount === 1 ? 'mistake' : 'mistakes'
-                } × 5 similar`}
-              </Text>
-            </TouchableOpacity>
+            <View style={[styles.ctaWell, { backgroundColor: ctaLedge }]}>
+              <Animated.View
+                style={{
+                  transform: [{ translateY: ctaTranslateY }, { scale: ctaScale }],
+                }}
+              >
+                <Pressable
+                  onPressIn={() => {
+                    hapticLight();
+                    Animated.timing(ctaPress, {
+                      toValue: 1,
+                      duration: 45,
+                      easing: Easing.out(Easing.quad),
+                      useNativeDriver: true,
+                    }).start();
+                  }}
+                  onPressOut={() => {
+                    Animated.spring(ctaPress, {
+                      toValue: 0,
+                      damping: 12,
+                      stiffness: 380,
+                      useNativeDriver: true,
+                    }).start();
+                  }}
+                  onPress={handlePlayAll}
+                  style={[
+                    styles.playAllBtn,
+                    {
+                      backgroundColor: ctaBg,
+                      borderColor: ctaBorder,
+                      borderTopColor: ctaBevel,
+                    },
+                  ]}
+                >
+                  <Svg style={StyleSheet.absoluteFill} pointerEvents="none">
+                    <Defs>
+                      <LinearGradient
+                        id={ctaGradId}
+                        x1="0"
+                        y1="0"
+                        x2="0"
+                        y2="1"
+                      >
+                        <Stop
+                          offset="0%"
+                          stopColor={isDark ? '#F7F3EB' : '#292522'}
+                        />
+                        <Stop
+                          offset="100%"
+                          stopColor={isDark ? '#EBE4D8' : '#161412'}
+                        />
+                      </LinearGradient>
+                    </Defs>
+                    <Rect
+                      x="0"
+                      y="0"
+                      width="100%"
+                      height="100%"
+                      fill={`url(#${ctaGradId})`}
+                    />
+                  </Svg>
+                  <View style={styles.playAllPrimaryRow}>
+                    <Play size={13} color={ctaInk} fill={ctaInk} />
+                    <Text style={[styles.playAllText, { color: ctaInk }]}>
+                      {`Fix All · ${totalSimilar} Qs`}
+                    </Text>
+                  </View>
+                  <Text style={[styles.playAllSub, { color: ctaInk }]}>
+                    {`${mistakeCount} ${
+                      mistakeCount === 1 ? 'mistake' : 'mistakes'
+                    } × 5 similar`}
+                  </Text>
+                </Pressable>
+              </Animated.View>
+            </View>
           </View>
         </>
       ) : null}
@@ -848,28 +927,32 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     justifyContent: 'center',
   },
-  /* Individual Minimal Numbered Cards */
+  /* Calm Flat Minimal Cards */
   cardsList: {
-    gap: 11,
+    gap: 10,
   },
   groupSurface: {
-    borderRadius: 20,
+    borderRadius: 16,
     borderWidth: 1,
     overflow: 'hidden',
   },
   itemCard: {
-    borderRadius: 18,
+    borderRadius: 16,
     borderWidth: 1,
-    paddingHorizontal: 15,
-    paddingTop: 13,
-    paddingBottom: 12,
-    gap: 10,
+    paddingHorizontal: 16,
+    paddingTop: 14,
+    paddingBottom: 13,
+  },
+  promptBlock: {
+    marginTop: 11,
+    marginBottom: 14,
+    paddingRight: 2,
   },
   rowTop: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 8,
+    gap: 10,
   },
   rowTopLeft: {
     flexDirection: 'row',
@@ -879,86 +962,77 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   indexNum: {
-    fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 10.5,
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontSize: 11,
     fontVariant: ['tabular-nums'],
-    paddingHorizontal: 6.5,
-    paddingVertical: 2.5,
-    borderRadius: 6,
-    overflow: 'hidden',
+    letterSpacing: 0.3,
   },
   rowTopic: {
-    fontFamily: 'PlusJakartaSans_700Bold',
+    fontFamily: 'PlusJakartaSans_600SemiBold',
     fontSize: 11.5,
-    letterSpacing: 0.2,
+    letterSpacing: 0.1,
+    flexShrink: 1,
   },
   rowTopRight: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 7,
+    gap: 9,
   },
-  metaMissChip: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 9.5,
-    fontVariant: ['tabular-nums'],
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 5,
-    overflow: 'hidden',
-  },
-  rowMetaTime: {
-    fontFamily: 'PlusJakartaSans_700Bold',
+  rowMetaPlain: {
+    fontFamily: 'PlusJakartaSans_500Medium',
     fontSize: 10.5,
     fontVariant: ['tabular-nums'],
   },
-  stageChip: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 9.5,
-    fontVariant: ['tabular-nums'],
-    paddingHorizontal: 5.5,
-    paddingVertical: 2,
-    borderRadius: 5,
-    overflow: 'hidden',
-  },
   rowStatus: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 11,
-    fontVariant: ['tabular-nums'],
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontSize: 10.5,
+    opacity: 0.9,
   },
   rowBottom: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 12,
-    paddingTop: 10,
-    borderTopWidth: StyleSheet.hairlineWidth,
   },
-  diffInline: {
+  diffRow: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     flexWrap: 'wrap',
+    gap: 6,
   },
-  diffLabel: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontSize: 12.5,
+  diffPair: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  diffPairWrong: {
+    opacity: 0.8,
+  },
+  diffLetter: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 11,
     fontVariant: ['tabular-nums'],
   },
-  diffArrow: {
-    fontFamily: 'PlusJakartaSans_500Medium',
+  diffTime: {
+    fontFamily: 'PlusJakartaSans_600SemiBold',
     fontSize: 12,
+    fontVariant: ['tabular-nums'],
+  },
+  diffArrowIcon: {
+    opacity: 0.55,
   },
   similarBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 12,
-    paddingVertical: 6.5,
+    gap: 4.5,
+    paddingHorizontal: 11,
+    paddingVertical: 5.5,
     borderRadius: 999,
     borderWidth: 1,
   },
   similarBtnText: {
-    fontFamily: 'PlusJakartaSans_700Bold',
+    fontFamily: 'PlusJakartaSans_600SemiBold',
     fontSize: 11.5,
   },
 
@@ -978,14 +1052,22 @@ const styles = StyleSheet.create({
     bottom: 12,
     zIndex: 6,
   },
+  ctaWell: {
+    width: '100%',
+    borderRadius: 19,
+    paddingBottom: 4.5,
+  },
   playAllBtn: {
     width: '100%',
     minHeight: 56,
     paddingVertical: 9,
-    borderRadius: 16,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderTopWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 2,
+    overflow: 'hidden',
   },
   playAllPrimaryRow: {
     flexDirection: 'row',

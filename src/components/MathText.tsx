@@ -393,6 +393,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-end',
     marginHorizontal: 1,
+    paddingTop: 2,
   },
   sqrtSymbol: {
     marginRight: -1,
