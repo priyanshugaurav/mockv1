@@ -16,9 +16,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, {
   Circle,
   Defs,
+  Ellipse,
   Line,
   LinearGradient,
   Path,
+  RadialGradient,
+  Rect,
   Stop,
 } from 'react-native-svg';
 import ViewShot from 'react-native-view-shot';
@@ -68,9 +71,9 @@ interface ProfileScreenProps {
 }
 
 const SPARK_W = 304;
-const SPARK_H = 88;
+const SPARK_H = 72;
 const SPARK_PAD_X = 6;
-const SPARK_PAD_Y = 10;
+const SPARK_PAD_Y = 9;
 
 function formatScore50(val: number | null): string {
   if (val === null) return '—';
@@ -78,12 +81,12 @@ function formatScore50(val: number | null): string {
 }
 
 /**
- * Calm, easy-to-scan Profile tab matching the Rank and Mistakes theme:
- * - Spacious identity header + single tactile cream Share button
- * - One clean hairline-divided 3-column ratings strip (no triple box soup)
- * - Plain-English Elo trend chart with 14d/30d switch & reference bounds
- * - Simple Syllabus Mastery card opening the full 43-topic heatmap
- * - Single grouped Activity list (tapping Mocks opens completed mock runs)
+ * Clean, section-organized Profile tab matching the Rank & Mistakes visual DNA:
+ * 1. Header: Profile + Share + Settings
+ * 2. Unified Hero Player Card: Spotlight Knight, identity, 3 core ratings, compact cream share CTA
+ * 3. ACTIVITY: Single horizontal row of 4 compact mini-cards (Mocks, Fixed, Duels, Solved)
+ * 4. PROGRESS: Unified Elo trend chart (14d/30d) + Syllabus Mastery row (opens 43-topic heatmap)
+ * 5. ACCOUNT: Free/Pro Plan + Invite Referral row
  */
 export function ProfileScreen({
   theme,
@@ -95,6 +98,7 @@ export function ProfileScreen({
   const insets = useSafeAreaInsets();
   const isDark = theme.isDark;
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
+  const spotGradId = `pf-hero-spot-${uid}`;
   const sparkGradId = `pf-spark-${uid}`;
 
   const [profile, setProfile] = useState(() => loadProfileState());
@@ -104,6 +108,7 @@ export function ProfileScreen({
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [heatmapOpen, setHeatmapOpen] = useState(false);
   const [mocksOpen, setMocksOpen] = useState(false);
+  const [activityDetailOpen, setActivityDetailOpen] = useState(false);
   const [planOpen, setPlanOpen] = useState(false);
   const [isSharing, setIsSharing] = useState(false);
   const [ctaPress] = useState(() => new Animated.Value(0));
@@ -114,9 +119,9 @@ export function ProfileScreen({
   const emerald = isDark ? '#4C9A7A' : '#2D6E52';
   const amber = isDark ? '#E8AE4C' : '#B87612';
   const surface = isDark
-    ? 'rgba(20, 20, 24, 0.72)'
-    : 'rgba(255, 253, 250, 0.88)';
-  const border = isDark ? 'rgba(255,255,255,0.075)' : 'rgba(30,27,24,0.09)';
+    ? 'rgba(20, 20, 24, 0.74)'
+    : 'rgba(255, 253, 250, 0.9)';
+  const border = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(30,27,24,0.09)';
   const divider = isDark ? 'rgba(255,255,255,0.065)' : 'rgba(30,27,24,0.075)';
   const ctaBg = isDark ? '#F4F0E8' : '#1E1B18';
   const ctaLedge = isDark ? '#ACA293' : '#090807';
@@ -155,16 +160,16 @@ export function ProfileScreen({
       : 0;
   const eloPaceLabel =
     profile.bestMockScore !== null
-      ? `~${formatScore50(profile.bestMockScore)}/50 pace`
+      ? `~${formatScore50(profile.bestMockScore)}/50`
       : profile.totalSolved > 0
-        ? `~${Math.round(overallAcc * 0.5)}/50 pace`
-        : 'Take a mock';
+        ? `~${Math.round(overallAcc * 0.5)}/50`
+        : '—';
   const winRatePct =
     profile.duelsPlayed > 0
       ? Math.round((profile.duelWins / profile.duelsPlayed) * 100)
       : 0;
   const winRateLabel =
-    profile.duelsPlayed > 0 ? `${winRatePct}% wins` : '0 duels';
+    profile.duelsPlayed > 0 ? `${winRatePct}% W` : '0 duels';
   const combinedStreak = Math.max(profile.dailyStreak, blitzStats.dailyStreak);
   const lifetimeSolved = profile.totalSolved + blitzStats.totalSolved;
   const referralLeft = Math.max(0, 2 - profile.referralsSent);
@@ -296,20 +301,68 @@ export function ProfileScreen({
 
   const ctaTranslateY = ctaPress.interpolate({
     inputRange: [0, 1],
-    outputRange: [0, 4],
+    outputRange: [0, 3.5],
   });
   const ctaScale = ctaPress.interpolate({
     inputRange: [0, 1],
-    outputRange: [1, 0.988],
+    outputRange: [1, 0.99],
   });
 
   const deltaPositive = eloSeries.delta >= 0;
-  const deltaSentence =
+  const deltaSummary =
     eloSeries.points.length < 2
-      ? 'Finish a mock to start your graph'
-      : deltaPositive
-        ? `Up +${eloSeries.delta} Elo in the last ${trendRange} days`
-        : `Down −${Math.abs(eloSeries.delta)} Elo in the last ${trendRange} days`;
+      ? 'Finish a mock to plot your curve'
+      : `${deltaPositive ? '+' : '−'}${Math.abs(eloSeries.delta)} Elo in ${trendRange}d`;
+
+  const activityCards = [
+    {
+      key: 'mocks',
+      value: `${profile.mocksCompleted}`,
+      label: 'Mocks',
+      sub:
+        profile.bestMockScore !== null
+          ? `${formatScore50(profile.bestMockScore)}/50`
+          : '—',
+      accent: terracotta,
+      onPress: () => {
+        hapticLight();
+        setMocksOpen(true);
+      },
+    },
+    {
+      key: 'fixed',
+      value: `${reviseSnap.clearedTotal}`,
+      label: 'Fixed',
+      sub: `${reviseSnap.dueItems.length} due`,
+      accent: amber,
+      onPress: () => {
+        hapticLight();
+        setActivityDetailOpen(true);
+      },
+    },
+    {
+      key: 'duels',
+      value: `${profile.duelsPlayed}`,
+      label: 'Duels',
+      sub: `${profile.duelWinStreak}W strk`,
+      accent: emerald,
+      onPress: () => {
+        hapticLight();
+        setActivityDetailOpen(true);
+      },
+    },
+    {
+      key: 'solved',
+      value: `${lifetimeSolved}`,
+      label: 'Solved',
+      sub: profile.totalSolved > 0 ? `${overallAcc}% acc` : '0%',
+      accent: theme.textSecondary,
+      onPress: () => {
+        hapticLight();
+        setActivityDetailOpen(true);
+      },
+    },
+  ];
 
   return (
     <View style={styles.root}>
@@ -334,8 +387,8 @@ export function ProfileScreen({
         contentContainerStyle={[
           styles.content,
           {
-            paddingTop: Math.max(insets.top, 14) + 10,
-            paddingBottom: 28,
+            paddingTop: Math.max(insets.top, 14) + 8,
+            paddingBottom: 24,
           },
         ]}
       >
@@ -348,11 +401,13 @@ export function ProfileScreen({
             <TouchableOpacity
               onPress={handleShareStats}
               activeOpacity={0.75}
-              hitSlop={6}
-              style={styles.iconBtn}
+              style={[
+                styles.iconBtn,
+                { backgroundColor: surface, borderColor: border },
+              ]}
               accessibilityLabel="Share profile stats"
             >
-              <Share2 size={18} color={theme.textSecondary} strokeWidth={2} />
+              <Share2 size={16} color={theme.textPrimary} strokeWidth={2.1} />
             </TouchableOpacity>
             <TouchableOpacity
               onPress={() => {
@@ -360,38 +415,125 @@ export function ProfileScreen({
                 setSettingsOpen(true);
               }}
               activeOpacity={0.75}
-              hitSlop={6}
-              style={styles.iconBtn}
+              style={[
+                styles.iconBtn,
+                { backgroundColor: surface, borderColor: border },
+              ]}
               accessibilityLabel="Open settings"
             >
-              <Settings size={19} color={theme.textSecondary} strokeWidth={2} />
+              <Settings size={17} color={theme.textPrimary} strokeWidth={2.1} />
             </TouchableOpacity>
           </View>
         </View>
 
-        {/* 2. Calm Hero Identity (no nested pills or strips) */}
-        <View style={styles.heroSection}>
-          <View style={styles.identityRow}>
-            <CharacterMascot size={74} rankTier={rankTier} />
-            <View style={styles.identityText}>
-              <Text
-                style={[styles.displayName, { color: theme.textPrimary }]}
-                numberOfLines={1}
-              >
-                {profile.displayName}
+        {/* 2. Unified Centered Hero Player Card */}
+        <View
+          style={[
+            styles.heroCard,
+            { backgroundColor: surface, borderColor: border },
+          ]}
+        >
+          {/* Soft radial spotlight behind the Knight */}
+          <Svg
+            width="100%"
+            height={176}
+            viewBox="0 0 340 176"
+            style={styles.heroSpot}
+            pointerEvents="none"
+          >
+            <Defs>
+              <RadialGradient id={spotGradId} cx="50%" cy="38%" rx="48%" ry="48%">
+                <Stop
+                  offset="0%"
+                  stopColor={tierColor}
+                  stopOpacity={isDark ? '0.13' : '0.09'}
+                />
+                <Stop offset="100%" stopColor={tierColor} stopOpacity="0" />
+              </RadialGradient>
+            </Defs>
+            <Rect x="0" y="0" width="340" height="176" fill={`url(#${spotGradId})`} />
+            <Ellipse
+              cx="170"
+              cy="92"
+              rx="34"
+              ry="5"
+              fill={isDark ? '#050507' : '#C8C1B8'}
+              fillOpacity={isDark ? 0.6 : 0.36}
+            />
+          </Svg>
+
+          {/* Centered Knight + Name + Handle + Streak */}
+          <View style={styles.heroCenter}>
+            <View style={styles.knightWrap}>
+              <CharacterMascot size={78} rankTier={rankTier} />
+            </View>
+            <Text
+              style={[styles.displayName, { color: theme.textPrimary }]}
+              numberOfLines={1}
+            >
+              {profile.displayName}
+            </Text>
+            <Text style={[styles.identityMeta, { color: theme.textSecondary }]}>
+              {profile.handle}
+              {'  ·  '}
+              <Text style={{ color: tierColor }}>{tierLabel}</Text>
+            </Text>
+            <Text style={[styles.identityToday, { color: theme.textMuted }]}>
+              {`${profile.solvedToday} solved today  ·  ${combinedStreak}d streak`}
+            </Text>
+          </View>
+
+          {/* Integrated 3-Column Ratings Strip */}
+          <View
+            style={[
+              styles.ratingsStrip,
+              { borderTopColor: divider, borderBottomColor: divider },
+            ]}
+          >
+            <View style={styles.scoreCol}>
+              <Text style={[styles.scoreVal, { color: theme.textPrimary }]}>
+                {liveElo.toLocaleString('en-US')}
               </Text>
-              <Text style={[styles.identityMeta, { color: theme.textSecondary }]}>
-                {profile.handle}
-                {'  ·  '}
-                <Text style={{ color: tierColor }}>{tierLabel}</Text>
+              <Text style={[styles.scoreName, { color: terracotta }]}>
+                Solo Elo
               </Text>
-              <Text style={[styles.identityToday, { color: theme.textMuted }]}>
-                {`${profile.solvedToday} solved today  ·  ${combinedStreak}d streak`}
+              <Text style={[styles.scoreSub, { color: theme.textMuted }]}>
+                {eloPaceLabel}
+              </Text>
+            </View>
+
+            <View style={[styles.vertRule, { backgroundColor: divider }]} />
+
+            <View style={styles.scoreCol}>
+              <Text style={[styles.scoreVal, { color: theme.textPrimary }]}>
+                {liveElo.toLocaleString('en-US')}
+              </Text>
+              <Text style={[styles.scoreName, { color: emerald }]}>
+                Arena RP
+              </Text>
+              <Text style={[styles.scoreSub, { color: theme.textMuted }]}>
+                {`#${leagueRank} · ${winRateLabel}`}
+              </Text>
+            </View>
+
+            <View style={[styles.vertRule, { backgroundColor: divider }]} />
+
+            <View style={styles.scoreCol}>
+              <Text style={[styles.scoreVal, { color: theme.textPrimary }]}>
+                {`${blitzStats.bestQpmOverall}/m`}
+              </Text>
+              <Text style={[styles.scoreName, { color: amber }]}>
+                Blitz PB
+              </Text>
+              <Text style={[styles.scoreSub, { color: theme.textMuted }]}>
+                {blitzStats.totalRuns > 0
+                  ? `LV ${blitzLvInfo.level}`
+                  : 'New'}
               </Text>
             </View>
           </View>
 
-          {/* Tactile Cream CTA */}
+          {/* Compact Tactile Cream Share CTA */}
           <View style={[styles.ctaWell, { backgroundColor: ctaLedge }]}>
             <Animated.View
               style={{
@@ -434,7 +576,7 @@ export function ProfileScreen({
                     <Text style={[styles.ctaText, { color: ctaInk }]}>
                       Share Stats on WhatsApp
                     </Text>
-                    <ArrowRight size={15} color={ctaInk} strokeWidth={2.4} />
+                    <ArrowRight size={14} color={ctaInk} strokeWidth={2.5} />
                   </>
                 )}
               </Pressable>
@@ -442,398 +584,296 @@ export function ProfileScreen({
           </View>
         </View>
 
-        {/* 3. Hairline-Divided 3-Column Score Strip (zero box soup) */}
-        <View
-          style={[
-            styles.scoresStrip,
-            { borderColor: divider },
-          ]}
-        >
-          <View style={styles.scoreCol}>
-            <Text style={[styles.scoreVal, { color: theme.textPrimary }]}>
-              {liveElo.toLocaleString('en-US')}
+        {/* 3. ACTIVITY — Compressed Single Row of 4 Mini-Cards */}
+        <View style={styles.section}>
+          <View style={styles.sectionHead}>
+            <Text style={[styles.sectionKicker, { color: theme.textMuted }]}>
+              ACTIVITY
             </Text>
-            <Text style={[styles.scoreName, { color: terracotta }]}>
-              Solo Elo
-            </Text>
-            <Text
-              style={[styles.scoreSub, { color: theme.textMuted }]}
-              numberOfLines={1}
+            <TouchableOpacity
+              onPress={() => {
+                hapticLight();
+                setActivityDetailOpen(true);
+              }}
+              hitSlop={8}
             >
-              {eloPaceLabel}
-            </Text>
+              <Text style={[styles.sectionLink, { color: theme.textSecondary }]}>
+                Details
+              </Text>
+            </TouchableOpacity>
           </View>
 
-          <View style={[styles.vertRule, { backgroundColor: divider }]} />
-
-          <View style={styles.scoreCol}>
-            <Text style={[styles.scoreVal, { color: theme.textPrimary }]}>
-              {liveElo.toLocaleString('en-US')}
-            </Text>
-            <Text style={[styles.scoreName, { color: emerald }]}>
-              Arena Rank
-            </Text>
-            <Text
-              style={[styles.scoreSub, { color: theme.textMuted }]}
-              numberOfLines={1}
-            >
-              {`#${leagueRank} · ${winRateLabel}`}
-            </Text>
-          </View>
-
-          <View style={[styles.vertRule, { backgroundColor: divider }]} />
-
-          <View style={styles.scoreCol}>
-            <Text style={[styles.scoreVal, { color: theme.textPrimary }]}>
-              {`${blitzStats.bestQpmOverall}/m`}
-            </Text>
-            <Text style={[styles.scoreName, { color: amber }]}>
-              Blitz Speed
-            </Text>
-            <Text
-              style={[styles.scoreSub, { color: theme.textMuted }]}
-              numberOfLines={1}
-            >
-              {blitzStats.totalRuns > 0
-                ? `PB · Level ${blitzLvInfo.level}`
-                : 'No runs yet'}
-            </Text>
+          <View style={styles.activityRow}>
+            {activityCards.map((tile) => (
+              <Pressable
+                key={tile.key}
+                onPress={tile.onPress}
+                style={({ pressed }) => [
+                  styles.miniCard,
+                  { backgroundColor: surface, borderColor: border },
+                  pressed && { opacity: 0.78 },
+                ]}
+              >
+                <Text
+                  style={[styles.miniVal, { color: theme.textPrimary }]}
+                  numberOfLines={1}
+                >
+                  {tile.value}
+                </Text>
+                <Text style={[styles.miniLabel, { color: tile.accent }]}>
+                  {tile.label}
+                </Text>
+                <Text
+                  style={[styles.miniSub, { color: theme.textMuted }]}
+                  numberOfLines={1}
+                >
+                  {tile.sub}
+                </Text>
+              </Pressable>
+            ))}
           </View>
         </View>
 
-        {/* 4. Plain-English Progress Chart */}
-        <View
-          style={[
-            styles.card,
-            { backgroundColor: surface, borderColor: border },
-          ]}
-        >
-          <View style={styles.trendHeader}>
-            <View style={styles.trendTitleBlock}>
-              <Text style={[styles.cardTitle, { color: theme.textPrimary }]}>
-                Progress
-              </Text>
-              <Text
+        {/* 4. PROGRESS — Unified Elo Trend + Syllabus Mastery Card */}
+        <View style={styles.section}>
+          <Text style={[styles.sectionKicker, { color: theme.textMuted }]}>
+            PROGRESS
+          </Text>
+          <View
+            style={[
+              styles.progressCard,
+              { backgroundColor: surface, borderColor: border },
+            ]}
+          >
+            {/* Top half: Elo Chart */}
+            <View style={styles.trendHeader}>
+              <View style={styles.trendTitleBlock}>
+                <Text style={[styles.cardTitle, { color: theme.textPrimary }]}>
+                  Elo trend
+                </Text>
+                <Text
+                  style={[
+                    styles.trendSub,
+                    {
+                      color:
+                        eloSeries.points.length < 2
+                          ? theme.textMuted
+                          : deltaPositive
+                            ? emerald
+                            : terracotta,
+                    },
+                  ]}
+                >
+                  {`${deltaSummary}  ·  Best ${formatScore50(profile.bestMockScore)}/50`}
+                </Text>
+              </View>
+
+              <View style={styles.rangeSwitch}>
+                {([14, 30] as const).map((days) => {
+                  const active = trendRange === days;
+                  return (
+                    <Pressable
+                      key={days}
+                      onPress={() => {
+                        hapticLight();
+                        setTrendRange(days);
+                      }}
+                      hitSlop={6}
+                    >
+                      <Text
+                        style={[
+                          styles.rangeText,
+                          {
+                            color: active ? theme.textPrimary : theme.textMuted,
+                          },
+                        ]}
+                      >
+                        {`${days}d`}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+
+            {sparkGeom ? (
+              <View style={styles.chartBlock}>
+                <Svg
+                  width="100%"
+                  height={SPARK_H}
+                  viewBox={`0 0 ${SPARK_W} ${SPARK_H}`}
+                >
+                  <Defs>
+                    <LinearGradient id={sparkGradId} x1="0" y1="0" x2="0" y2="1">
+                      <Stop offset="0%" stopColor={terracotta} stopOpacity="0.24" />
+                      <Stop offset="100%" stopColor={terracotta} stopOpacity="0" />
+                    </LinearGradient>
+                  </Defs>
+                  <Line
+                    x1={0}
+                    y1={SPARK_PAD_Y}
+                    x2={SPARK_W}
+                    y2={SPARK_PAD_Y}
+                    stroke={divider}
+                    strokeDasharray="3 4"
+                    strokeWidth={1}
+                  />
+                  <Line
+                    x1={0}
+                    y1={SPARK_H - SPARK_PAD_Y}
+                    x2={SPARK_W}
+                    y2={SPARK_H - SPARK_PAD_Y}
+                    stroke={divider}
+                    strokeDasharray="3 4"
+                    strokeWidth={1}
+                  />
+                  <Path d={sparkGeom.areaPath} fill={`url(#${sparkGradId})`} />
+                  <Path
+                    d={sparkGeom.linePath}
+                    fill="none"
+                    stroke={terracotta}
+                    strokeWidth={2}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                  <Circle
+                    cx={sparkGeom.last.x}
+                    cy={sparkGeom.last.y}
+                    r={3.5}
+                    fill={terracotta}
+                  />
+                </Svg>
+                <View style={styles.axisRow}>
+                  <Text style={[styles.axisText, { color: theme.textMuted }]}>
+                    {sparkGeom.minVal.toLocaleString('en-US')}
+                  </Text>
+                  <Text style={[styles.axisText, { color: theme.textMuted }]}>
+                    {sparkGeom.maxVal.toLocaleString('en-US')}
+                  </Text>
+                </View>
+              </View>
+            ) : (
+              <View style={styles.chartEmpty}>
+                <Text style={[styles.axisText, { color: theme.textMuted }]}>
+                  No Elo history yet
+                </Text>
+              </View>
+            )}
+
+            {/* Bottom half: Syllabus Mastery row */}
+            <Pressable
+              onPress={() => {
+                hapticLight();
+                setHeatmapOpen(true);
+              }}
+              style={({ pressed }) => [
+                styles.masteryBlock,
+                { borderTopColor: divider },
+                pressed && { opacity: 0.78 },
+              ]}
+            >
+              <View style={styles.masteryTop}>
+                <View style={styles.masteryLeft}>
+                  <Text style={[styles.cardTitle, { color: theme.textPrimary }]}>
+                    Syllabus mastery
+                  </Text>
+                  <Text style={[styles.masterySub, { color: theme.textMuted }]}>
+                    {`Level ${mastery.overallLevel} of 10 · 43 topics heatmap`}
+                  </Text>
+                </View>
+                <View style={styles.masteryRight}>
+                  <Text style={[styles.masteryFrac, { color: emerald }]}>
+                    {`${mastery.masteredChapters}/${mastery.totalChapters}`}
+                  </Text>
+                  <ChevronRight size={14} color={theme.textMuted} strokeWidth={2.2} />
+                </View>
+              </View>
+
+              <View
                 style={[
-                  styles.trendSubtitle,
+                  styles.progressTrack,
                   {
-                    color:
-                      eloSeries.points.length < 2
-                        ? theme.textMuted
-                        : deltaPositive
-                          ? emerald
-                          : terracotta,
+                    backgroundColor: isDark
+                      ? 'rgba(255,255,255,0.08)'
+                      : 'rgba(30,27,24,0.09)',
                   },
                 ]}
               >
-                {deltaSentence}
-              </Text>
-            </View>
-
-            <View style={styles.rangeSwitch}>
-              {([14, 30] as const).map((days) => {
-                const active = trendRange === days;
-                return (
-                  <Pressable
-                    key={days}
-                    onPress={() => {
-                      hapticLight();
-                      setTrendRange(days);
-                    }}
-                    hitSlop={6}
-                    style={styles.rangeTab}
-                  >
-                    <Text
-                      style={[
-                        styles.rangeText,
-                        {
-                          color: active ? theme.textPrimary : theme.textMuted,
-                        },
-                      ]}
-                    >
-                      {`${days}d`}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
+                <View
+                  style={[
+                    styles.progressFill,
+                    {
+                      width: `${Math.max(
+                        mastery.masteredChapters > 0 || mastery.progressToNext > 0
+                          ? 4
+                          : 0,
+                        Math.round(mastery.progressToNext * 100)
+                      )}%`,
+                      backgroundColor: emerald,
+                    },
+                  ]}
+                />
+              </View>
+            </Pressable>
           </View>
+        </View>
 
-          {sparkGeom ? (
-            <View style={styles.chartBlock}>
-              <Svg
-                width="100%"
-                height={SPARK_H}
-                viewBox={`0 0 ${SPARK_W} ${SPARK_H}`}
-              >
-                <Defs>
-                  <LinearGradient id={sparkGradId} x1="0" y1="0" x2="0" y2="1">
-                    <Stop offset="0%" stopColor={terracotta} stopOpacity="0.24" />
-                    <Stop offset="100%" stopColor={terracotta} stopOpacity="0" />
-                  </LinearGradient>
-                </Defs>
-                <Line
-                  x1={0}
-                  y1={SPARK_PAD_Y}
-                  x2={SPARK_W}
-                  y2={SPARK_PAD_Y}
-                  stroke={divider}
-                  strokeDasharray="3 4"
-                  strokeWidth={1}
-                />
-                <Line
-                  x1={0}
-                  y1={SPARK_H - SPARK_PAD_Y}
-                  x2={SPARK_W}
-                  y2={SPARK_H - SPARK_PAD_Y}
-                  stroke={divider}
-                  strokeDasharray="3 4"
-                  strokeWidth={1}
-                />
-                <Path d={sparkGeom.areaPath} fill={`url(#${sparkGradId})`} />
-                <Path
-                  d={sparkGeom.linePath}
-                  fill="none"
-                  stroke={terracotta}
-                  strokeWidth={2.1}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-                <Circle
-                  cx={sparkGeom.last.x}
-                  cy={sparkGeom.last.y}
-                  r={4}
-                  fill={terracotta}
-                />
-              </Svg>
-              <View style={styles.axisRow}>
-                <Text style={[styles.axisText, { color: theme.textMuted }]}>
-                  {`${sparkGeom.minVal.toLocaleString('en-US')} low`}
+        {/* 5. ACCOUNT — Plan & Referral */}
+        <View style={styles.section}>
+          <Text style={[styles.sectionKicker, { color: theme.textMuted }]}>
+            ACCOUNT
+          </Text>
+          <View
+            style={[
+              styles.listCard,
+              { backgroundColor: surface, borderColor: border },
+            ]}
+          >
+            <TouchableOpacity
+              activeOpacity={0.75}
+              onPress={() => {
+                hapticLight();
+                setPlanOpen(true);
+              }}
+              style={[
+                styles.listRow,
+                { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: divider },
+              ]}
+            >
+              <Text style={[styles.listTitle, { color: theme.textPrimary }]}>
+                {profile.isPro ? 'Pro Pass' : 'Free Plan'}
+              </Text>
+              <View style={styles.listRight}>
+                <Text style={[styles.listAction, { color: theme.textSecondary }]}>
+                  View
                 </Text>
-                <Text style={[styles.axisText, { color: theme.textMuted }]}>
-                  {`${sparkGeom.maxVal.toLocaleString('en-US')} high`}
+                <ChevronRight size={14} color={theme.textMuted} strokeWidth={2} />
+              </View>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              activeOpacity={0.75}
+              onPress={handleReferralShare}
+              style={styles.listRow}
+            >
+              <View style={styles.listLeft}>
+                <Text style={[styles.listTitle, { color: theme.textPrimary }]}>
+                  Invite 2 friends · 3 days Pro free
+                </Text>
+                <Text style={[styles.listSub, { color: theme.textMuted }]}>
+                  {profile.isPro
+                    ? 'Unlocked via invites'
+                    : `${profile.referralsSent} invited · ${referralLeft} left`}
                 </Text>
               </View>
-            </View>
-          ) : (
-            <View style={styles.chartEmpty}>
-              <Text style={[styles.axisText, { color: theme.textMuted }]}>
-                No Elo history yet
-              </Text>
-            </View>
-          )}
-
-          <View style={[styles.cardFooterRow, { borderTopColor: divider }]}>
-            <Text style={[styles.cardFooterLabel, { color: theme.textSecondary }]}>
-              Best 15m mock
-            </Text>
-            <Text style={[styles.cardFooterVal, { color: theme.textPrimary }]}>
-              {`${formatScore50(profile.bestMockScore)} / 50`}
-            </Text>
+              <View style={styles.listRight}>
+                <Text style={[styles.listAction, { color: emerald }]}>
+                  Share
+                </Text>
+                <ChevronRight size={14} color={emerald} strokeWidth={2} />
+              </View>
+            </TouchableOpacity>
           </View>
-        </View>
-
-        {/* 5. Simple Syllabus Mastery Card -> 43 Topics Heatmap */}
-        <Pressable
-          onPress={() => {
-            hapticLight();
-            setHeatmapOpen(true);
-          }}
-          style={({ pressed }) => [
-            styles.card,
-            { backgroundColor: surface, borderColor: border },
-            pressed && { opacity: 0.82 },
-          ]}
-        >
-          <View style={styles.masteryHeader}>
-            <View style={styles.masteryLeft}>
-              <Text style={[styles.cardTitle, { color: theme.textPrimary }]}>
-                Syllabus mastery
-              </Text>
-              <Text style={[styles.masterySub, { color: theme.textMuted }]}>
-                {`Level ${mastery.overallLevel} of 10 · Tap to see all 43 topics`}
-              </Text>
-            </View>
-            <View style={styles.masteryRight}>
-              <Text style={[styles.masteryCount, { color: emerald }]}>
-                {`${mastery.masteredChapters} / ${mastery.totalChapters}`}
-              </Text>
-              <ChevronRight size={15} color={theme.textMuted} strokeWidth={2.2} />
-            </View>
-          </View>
-
-          <View
-            style={[
-              styles.progressTrack,
-              {
-                backgroundColor: isDark
-                  ? 'rgba(255,255,255,0.08)'
-                  : 'rgba(30,27,24,0.09)',
-              },
-            ]}
-          >
-            <View
-              style={[
-                styles.progressFill,
-                {
-                  width: `${Math.max(
-                    mastery.masteredChapters > 0 || mastery.progressToNext > 0
-                      ? 4
-                      : 0,
-                    Math.round(mastery.progressToNext * 100)
-                  )}%`,
-                  backgroundColor: emerald,
-                },
-              ]}
-            />
-          </View>
-        </Pressable>
-
-        {/* 6. Clean Single Grouped Activity List (replaces busy 2x2 boxes) */}
-        <Text style={[styles.sectionKicker, { color: theme.textMuted }]}>
-          ACTIVITY
-        </Text>
-        <View
-          style={[
-            styles.listCard,
-            { backgroundColor: surface, borderColor: border },
-          ]}
-        >
-          <Pressable
-            onPress={() => {
-              hapticLight();
-              setMocksOpen(true);
-            }}
-            style={({ pressed }) => [
-              styles.listRow,
-              { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: divider },
-              pressed && { opacity: 0.72 },
-            ]}
-          >
-            <View style={styles.listLeft}>
-              <Text style={[styles.listTitle, { color: theme.textPrimary }]}>
-                Mocks taken
-              </Text>
-              <Text style={[styles.listSub, { color: theme.textMuted }]}>
-                {profile.mocksCompleted > 0
-                  ? `Best ${formatScore50(profile.bestMockScore)}/50 · Avg ${mockAvgSec}s per Q`
-                  : 'No completed mocks yet'}
-              </Text>
-            </View>
-            <View style={styles.listRight}>
-              <Text style={[styles.listVal, { color: theme.textPrimary }]}>
-                {profile.mocksCompleted}
-              </Text>
-              <ChevronRight size={14} color={theme.textMuted} strokeWidth={2} />
-            </View>
-          </Pressable>
-
-          <View
-            style={[
-              styles.listRow,
-              { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: divider },
-            ]}
-          >
-            <View style={styles.listLeft}>
-              <Text style={[styles.listTitle, { color: theme.textPrimary }]}>
-                Mistakes & formulas
-              </Text>
-              <Text style={[styles.listSub, { color: theme.textMuted }]}>
-                {`${reviseSnap.dueItems.length} waiting · ${profile.formulasMastered}/${TOTAL_FORMULAS} formulas`}
-              </Text>
-            </View>
-            <Text style={[styles.listVal, { color: theme.textPrimary }]}>
-              {`${reviseSnap.clearedTotal} fixed`}
-            </Text>
-          </View>
-
-          <View
-            style={[
-              styles.listRow,
-              { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: divider },
-            ]}
-          >
-            <View style={styles.listLeft}>
-              <Text style={[styles.listTitle, { color: theme.textPrimary }]}>
-                Rank matches
-              </Text>
-              <Text style={[styles.listSub, { color: theme.textMuted }]}>
-                {`${profile.duelWinStreak} win streak · ${profile.sprintsPlayed} Sprints played`}
-              </Text>
-            </View>
-            <Text style={[styles.listVal, { color: theme.textPrimary }]}>
-              {`${profile.duelsPlayed} duels`}
-            </Text>
-          </View>
-
-          <View style={styles.listRow}>
-            <View style={styles.listLeft}>
-              <Text style={[styles.listTitle, { color: theme.textPrimary }]}>
-                Questions solved
-              </Text>
-              <Text style={[styles.listSub, { color: theme.textMuted }]}>
-                {profile.totalSolved > 0
-                  ? `${overallAcc}% accuracy overall`
-                  : 'Practice & Calc Blitz total'}
-              </Text>
-            </View>
-            <Text style={[styles.listVal, { color: theme.textPrimary }]}>
-              {`${lifetimeSolved} Qs`}
-            </Text>
-          </View>
-        </View>
-
-        {/* 7. Plan & Invite */}
-        <View
-          style={[
-            styles.listCard,
-            { backgroundColor: surface, borderColor: border },
-          ]}
-        >
-          <TouchableOpacity
-            activeOpacity={0.75}
-            onPress={() => {
-              hapticLight();
-              setPlanOpen(true);
-            }}
-            style={[
-              styles.listRow,
-              { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: divider },
-            ]}
-          >
-            <Text style={[styles.listTitle, { color: theme.textPrimary }]}>
-              {profile.isPro ? 'Pro Pass' : 'Free Plan'}
-            </Text>
-            <View style={styles.listRight}>
-              <Text style={[styles.listAction, { color: theme.textSecondary }]}>
-                View
-              </Text>
-              <ChevronRight size={14} color={theme.textMuted} strokeWidth={2} />
-            </View>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            activeOpacity={0.75}
-            onPress={handleReferralShare}
-            style={styles.listRow}
-          >
-            <View style={styles.listLeft}>
-              <Text style={[styles.listTitle, { color: theme.textPrimary }]}>
-                Invite 2 friends · 3 days Pro free
-              </Text>
-              <Text style={[styles.listSub, { color: theme.textMuted }]}>
-                {profile.isPro
-                  ? 'Unlocked via invites'
-                  : `${profile.referralsSent} invited · ${referralLeft} more to unlock`}
-              </Text>
-            </View>
-            <View style={styles.listRight}>
-              <Text style={[styles.listAction, { color: emerald }]}>
-                Share
-              </Text>
-              <ChevronRight size={14} color={emerald} strokeWidth={2} />
-            </View>
-          </TouchableOpacity>
         </View>
       </ScrollView>
 
@@ -898,7 +938,7 @@ export function ProfileScreen({
 
             {profile.mockHistory.length === 0 ? (
               <Text style={[styles.sheetEmpty, { color: theme.textMuted }]}>
-                No completed mocks yet. Start a 15m Mini Mock from Home to see scores here.
+                No completed mocks yet.
               </Text>
             ) : (
               profile.mockHistory.map((m, idx) => (
@@ -936,6 +976,90 @@ export function ProfileScreen({
                 </View>
               ))
             )}
+          </View>
+        </View>
+      </Modal>
+
+      {/* Full Activity Breakdown Sheet */}
+      <Modal
+        visible={activityDetailOpen}
+        transparent
+        animationType="slide"
+        statusBarTranslucent
+        onRequestClose={() => setActivityDetailOpen(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => setActivityDetailOpen(false)}
+          />
+          <View
+            style={[
+              styles.sheetCard,
+              {
+                backgroundColor: isDark ? '#121216' : '#F6F2EC',
+                borderColor: border,
+                paddingBottom: Math.max(insets.bottom, 16) + 12,
+              },
+            ]}
+          >
+            <View style={styles.sheetHeader}>
+              <Text style={[styles.sheetTitle, { color: theme.textPrimary }]}>
+                Activity summary
+              </Text>
+              <TouchableOpacity
+                onPress={() => setActivityDetailOpen(false)}
+                hitSlop={8}
+              >
+                <X size={18} color={theme.textSecondary} strokeWidth={2.2} />
+              </TouchableOpacity>
+            </View>
+
+            {[
+              {
+                title: 'Mocks & Tests',
+                sub: `Best ${formatScore50(profile.bestMockScore)}/50 · Avg ${mockAvgSec > 0 ? `${mockAvgSec}s/Q` : '—'}`,
+                val: `${profile.mocksCompleted} mocks`,
+              },
+              {
+                title: 'Revise & Leaks',
+                sub: `${reviseSnap.dueItems.length} waiting · ${profile.formulasMastered}/${TOTAL_FORMULAS} formulas`,
+                val: `${reviseSnap.clearedTotal} fixed`,
+              },
+              {
+                title: 'Rank & Sprints',
+                sub: `${profile.duelWinStreak}W streak · ${profile.sprintsPlayed} 9 PM Sprints`,
+                val: `${profile.duelsPlayed} duels`,
+              },
+              {
+                title: 'Total Grind',
+                sub: `${overallAcc}% accuracy across practice & mocks`,
+                val: `${lifetimeSolved} Qs`,
+              },
+            ].map((row, idx, arr) => (
+              <View
+                key={row.title}
+                style={[
+                  styles.mockRow,
+                  idx < arr.length - 1 && {
+                    borderBottomWidth: StyleSheet.hairlineWidth,
+                    borderBottomColor: divider,
+                  },
+                ]}
+              >
+                <View style={styles.mockLeft}>
+                  <Text style={[styles.listTitle, { color: theme.textPrimary }]}>
+                    {row.title}
+                  </Text>
+                  <Text style={[styles.listSub, { color: theme.textMuted }]}>
+                    {row.sub}
+                  </Text>
+                </View>
+                <Text style={[styles.detailVal, { color: theme.textPrimary }]}>
+                  {row.val}
+                </Text>
+              </View>
+            ))}
           </View>
         </View>
       </Modal>
@@ -1005,8 +1129,8 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
-    paddingHorizontal: 20,
-    gap: 16,
+    paddingHorizontal: 18,
+    gap: 14,
   },
 
   /* 1. Header */
@@ -1017,115 +1141,180 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 30,
-    letterSpacing: -0.8,
+    fontSize: 28,
+    letterSpacing: -0.7,
   },
   headerActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 18,
+    gap: 8,
   },
   iconBtn: {
-    padding: 4,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 
-  /* 2. Calm Hero Identity */
-  heroSection: {
-    gap: 16,
+  /* 2. Unified Centered Hero Player Card */
+  heroCard: {
+    borderRadius: 22,
+    borderWidth: 1,
+    paddingHorizontal: 16,
+    paddingTop: 14,
+    paddingBottom: 15,
+    gap: 13,
+    overflow: 'hidden',
+    position: 'relative',
   },
-  identityRow: {
-    flexDirection: 'row',
+  heroSpot: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+  },
+  heroCenter: {
     alignItems: 'center',
-    gap: 14,
-  },
-  identityText: {
-    flex: 1,
     gap: 2,
-    minWidth: 0,
+    zIndex: 2,
+  },
+  knightWrap: {
+    marginBottom: 4,
   },
   displayName: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 22,
+    fontSize: 21,
     letterSpacing: -0.5,
   },
   identityMeta: {
     fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontSize: 12.5,
+    fontSize: 12,
   },
   identityToday: {
     fontFamily: 'PlusJakartaSans_500Medium',
-    fontSize: 12,
+    fontSize: 11.5,
     fontVariant: ['tabular-nums'],
     marginTop: 1,
   },
+  ratingsStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingVertical: 11,
+    zIndex: 2,
+  },
+  scoreCol: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 1.5,
+    paddingHorizontal: 2,
+  },
+  vertRule: {
+    width: StyleSheet.hairlineWidth,
+    height: 32,
+  },
+  scoreVal: {
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontSize: 19,
+    letterSpacing: -0.5,
+    fontVariant: ['tabular-nums'],
+  },
+  scoreName: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 10,
+  },
+  scoreSub: {
+    fontFamily: 'PlusJakartaSans_500Medium',
+    fontSize: 9.5,
+    fontVariant: ['tabular-nums'],
+  },
   ctaWell: {
-    borderRadius: 16,
-    paddingBottom: 4,
+    borderRadius: 14,
+    paddingBottom: 3.5,
+    zIndex: 2,
   },
   ctaBtn: {
-    minHeight: 48,
-    borderRadius: 15,
+    minHeight: 42,
+    borderRadius: 13,
     borderWidth: 1,
     borderTopWidth: 1.5,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 7,
+    gap: 6,
   },
   ctaText: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 14,
+    fontSize: 13.5,
     letterSpacing: -0.1,
   },
 
-  /* 3. Clean Hairline 3-Column Score Strip */
-  scoresStrip: {
+  /* Sections */
+  section: {
+    gap: 8,
+  },
+  sectionHead: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    paddingVertical: 15,
+    justifyContent: 'space-between',
+    paddingHorizontal: 2,
   },
-  scoreCol: {
+  sectionKicker: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 10,
+    letterSpacing: 1.3,
+    marginLeft: 2,
+  },
+  sectionLink: {
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontSize: 11.5,
+  },
+
+  /* 3. Single-Row 4 Mini-Card Activity Strip */
+  activityRow: {
+    flexDirection: 'row',
+    gap: 7,
+  },
+  miniCard: {
     flex: 1,
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingVertical: 11,
+    paddingHorizontal: 6,
     alignItems: 'center',
     gap: 2,
-    paddingHorizontal: 4,
   },
-  vertRule: {
-    width: StyleSheet.hairlineWidth,
-    height: 36,
-  },
-  scoreVal: {
+  miniVal: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 22,
-    letterSpacing: -0.6,
+    fontSize: 17.5,
+    letterSpacing: -0.4,
     fontVariant: ['tabular-nums'],
   },
-  scoreName: {
+  miniLabel: {
     fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 10.5,
-  },
-  scoreSub: {
-    fontFamily: 'PlusJakartaSans_500Medium',
     fontSize: 10,
+  },
+  miniSub: {
+    fontFamily: 'PlusJakartaSans_500Medium',
+    fontSize: 9.5,
     fontVariant: ['tabular-nums'],
   },
 
-  /* Shared Minimal Card */
-  card: {
+  /* 4. Unified Progress Card */
+  progressCard: {
     borderRadius: 18,
     borderWidth: 1,
-    padding: 17,
-    gap: 12,
+    padding: 15,
+    gap: 10,
   },
   cardTitle: {
     fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 15,
+    fontSize: 14.5,
     letterSpacing: -0.2,
   },
-
-  /* 4. Progress Chart */
   trendHeader: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -1136,9 +1325,9 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 2,
   },
-  trendSubtitle: {
+  trendSub: {
     fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontSize: 12,
+    fontSize: 11.5,
     fontVariant: ['tabular-nums'],
   },
   rangeSwitch: {
@@ -1146,16 +1335,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
   },
-  rangeTab: {
-    paddingVertical: 2,
-  },
   rangeText: {
     fontFamily: 'PlusJakartaSans_700Bold',
     fontSize: 12,
     fontVariant: ['tabular-nums'],
   },
   chartBlock: {
-    gap: 4,
+    gap: 3,
   },
   axisRow: {
     flexDirection: 'row',
@@ -1163,32 +1349,19 @@ const styles = StyleSheet.create({
   },
   axisText: {
     fontFamily: 'PlusJakartaSans_500Medium',
-    fontSize: 10.5,
+    fontSize: 10,
     fontVariant: ['tabular-nums'],
   },
   chartEmpty: {
-    paddingVertical: 18,
+    paddingVertical: 16,
     alignItems: 'center',
   },
-  cardFooterRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+  masteryBlock: {
     borderTopWidth: StyleSheet.hairlineWidth,
-    paddingTop: 11,
+    paddingTop: 12,
+    gap: 8,
   },
-  cardFooterLabel: {
-    fontFamily: 'PlusJakartaSans_500Medium',
-    fontSize: 12.5,
-  },
-  cardFooterVal: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 13.5,
-    fontVariant: ['tabular-nums'],
-  },
-
-  /* 5. Syllabus Mastery */
-  masteryHeader: {
+  masteryTop: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -1196,25 +1369,25 @@ const styles = StyleSheet.create({
   },
   masteryLeft: {
     flex: 1,
-    gap: 2,
+    gap: 1,
   },
   masterySub: {
     fontFamily: 'PlusJakartaSans_500Medium',
-    fontSize: 12,
+    fontSize: 11.5,
     fontVariant: ['tabular-nums'],
   },
   masteryRight: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 3,
   },
-  masteryCount: {
+  masteryFrac: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 14,
+    fontSize: 13.5,
     fontVariant: ['tabular-nums'],
   },
   progressTrack: {
-    height: 6,
+    height: 5.5,
     borderRadius: 3,
     overflow: 'hidden',
   },
@@ -1223,14 +1396,7 @@ const styles = StyleSheet.create({
     borderRadius: 3,
   },
 
-  /* 6. Clean Grouped Activity List */
-  sectionKicker: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 10,
-    letterSpacing: 1.3,
-    marginBottom: -8,
-    marginLeft: 2,
-  },
+  /* 5. ACCOUNT List */
   listCard: {
     borderRadius: 18,
     borderWidth: 1,
@@ -1240,37 +1406,32 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
+    paddingHorizontal: 15,
+    paddingVertical: 13,
     gap: 12,
   },
   listLeft: {
     flex: 1,
-    gap: 2,
+    gap: 1.5,
     minWidth: 0,
   },
   listTitle: {
     fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontSize: 14,
+    fontSize: 13.5,
   },
   listSub: {
     fontFamily: 'PlusJakartaSans_500Medium',
-    fontSize: 11.5,
+    fontSize: 11,
     fontVariant: ['tabular-nums'],
   },
   listRight: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-  },
-  listVal: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 13.5,
-    fontVariant: ['tabular-nums'],
+    gap: 4,
   },
   listAction: {
     fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 12.5,
+    fontSize: 12,
   },
 
   /* Modals */
@@ -1285,7 +1446,7 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     paddingHorizontal: 20,
     paddingTop: 20,
-    gap: 6,
+    gap: 4,
   },
   sheetHeader: {
     flexDirection: 'row',
@@ -1306,7 +1467,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 13,
+    paddingVertical: 12,
     gap: 12,
   },
   mockLeft: {
@@ -1325,6 +1486,11 @@ const styles = StyleSheet.create({
   mockDelta: {
     fontFamily: 'PlusJakartaSans_700Bold',
     fontSize: 11,
+    fontVariant: ['tabular-nums'],
+  },
+  detailVal: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 13.5,
     fontVariant: ['tabular-nums'],
   },
   planBackdrop: {
