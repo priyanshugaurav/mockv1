@@ -263,7 +263,7 @@ export function GameLobbySheet({
             <ModeLaunchGrid
               onSelectMode={handlePickMode}
               theme={theme}
-              cardMinHeight={isCompact ? 110 : 124}
+              cardMinHeight={isCompact ? 122 : 144}
               compact={isCompact}
               showEyebrow={false}
               entranceAnims={cardAnims}
