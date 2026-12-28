@@ -11,6 +11,7 @@ export interface ReviseMistakeItem {
   stage: ReviewStage;
   timeSpentSec: number;
   targetSec: number;
+  missCount?: number;
   pickedOptionIndex?: number;
   patternTag: string;
   saved: boolean;
@@ -90,6 +91,7 @@ const SEEDED_DUE_ITEMS: {
   reason: MistakeReason;
   stage: ReviewStage;
   timeSpentSec: number;
+  missCount?: number;
   pickedOptionIndex?: number;
   patternTag: string;
 }[] = [
@@ -98,6 +100,7 @@ const SEEDED_DUE_ITEMS: {
     reason: 'wrong',
     stage: 'D1',
     timeSpentSec: 38,
+    missCount: 2,
     pickedOptionIndex: 0, // √2 + 1 (tan θ) vs correct √2 − 1 (cot θ)
     patternTag: 'Sign flip: tan θ vs cot θ',
   },
@@ -106,6 +109,7 @@ const SEEDED_DUE_ITEMS: {
     reason: 'wrong',
     stage: 'D1',
     timeSpentSec: 41,
+    missCount: 3,
     pickedOptionIndex: 3, // 50° vs correct 25°
     patternTag: 'Half-angle tangent property',
   },
@@ -113,14 +117,16 @@ const SEEDED_DUE_ITEMS: {
     questionId: 'pyq-si-1',
     reason: 'slow',
     stage: 'D3',
-    timeSpentSec: 64,
-    patternTag: 'CI–SI difference took 64s',
+    timeSpentSec: 68,
+    missCount: 1,
+    patternTag: 'CI–SI difference took 68s',
   },
   {
     questionId: 'pyq-alg-1',
     reason: 'wrong',
     stage: 'D1',
     timeSpentSec: 29,
+    missCount: 2,
     pickedOptionIndex: 2, // 125 vs correct 110 (forgot -3k)
     patternTag: 'Forgot subtracting 3k',
   },
@@ -129,6 +135,7 @@ const SEEDED_DUE_ITEMS: {
     reason: 'slow',
     stage: 'D3',
     timeSpentSec: 58,
+    missCount: 1,
     patternTag: 'Relative speed took 58s',
   },
   {
@@ -136,6 +143,7 @@ const SEEDED_DUE_ITEMS: {
     reason: 'wrong',
     stage: 'D7',
     timeSpentSec: 52,
+    missCount: 1,
     pickedOptionIndex: 1,
     patternTag: 'R² − r² factoring slip',
   },
@@ -144,6 +152,7 @@ const SEEDED_DUE_ITEMS: {
     reason: 'slow',
     stage: 'D7',
     timeSpentSec: 49,
+    missCount: 1,
     patternTag: 'Successive % took 49s',
   },
 ];
@@ -174,6 +183,7 @@ export function getReviseSnapshot(): {
       stage: seed.stage,
       timeSpentSec: seed.timeSpentSec,
       targetSec: q.avgSeconds,
+      missCount: seed.missCount,
       pickedOptionIndex: seed.pickedOptionIndex,
       patternTag: seed.patternTag,
       saved: savedSet.has(q.id),

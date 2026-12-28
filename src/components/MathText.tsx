@@ -176,6 +176,12 @@ function parseMathLineCached(raw: string, isMath: boolean): MathNode[] {
   return parsed;
 }
 
+const PLAIN_INLINE_RE = /^[A-Za-z0-9\s,.:;%°₹$'()\-−]+$/;
+
+function isPlainInlineMathToken(value: string): boolean {
+  return PLAIN_INLINE_RE.test(value);
+}
+
 /**
  * Pure React Native LaTeX-style mathematical renderer using STIX Two Text (or
  * Kalam notebook style for step scratchpads), recursive nested fractions/exponents,
@@ -221,18 +227,28 @@ export const MathText = React.memo(function MathText({
         ? lineHeight
         : Math.round(nodeFontSize * 1.38);
 
-    const getStyle = (isMath: boolean): TextStyle => ({
-      color,
-      fontFamily: isMath ? mathFont : proseFont,
-      fontSize: isMath ? Math.round(nodeFontSize * 1.06) : nodeFontSize,
-      lineHeight: nodeLineHeight,
-    });
+    const getStyle = (isMath: boolean, plainInline = false): TextStyle => {
+      const useProse = !isMath || (!forceMath && plainInline);
+      return {
+        color,
+        fontFamily: useProse ? proseFont : mathFont,
+        fontSize: useProse
+          ? nodeFontSize
+          : forceMath
+            ? Math.round(nodeFontSize * 1.04)
+            : nodeFontSize,
+        lineHeight: nodeLineHeight,
+        textAlignVertical: 'center',
+        includeFontPadding: false,
+      };
+    };
 
     return nodes.map((node, idx) => {
       const key = `${keyPrefix}-${idx}`;
 
       if (node.type === 'text') {
-        const textStyle = getStyle(node.isMath);
+        const plainInline = isPlainInlineMathToken(node.value);
+        const textStyle = getStyle(node.isMath, plainInline);
         // Avoid splitting short math/simple text into excessive Text views
         if (nodes.length === 1 || node.value.length <= 16) {
           return (

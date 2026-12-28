@@ -9,6 +9,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import {
   ArrowRight,
   Bookmark,
@@ -60,6 +61,14 @@ function titleCase(str: string): string {
     .replace(/\bSi\b/g, 'SI')
     .replace(/\bCi\b/g, 'CI')
     .replace(/\bDi\b/g, 'DI');
+}
+
+function formatDuration(sec: number): string {
+  const safe = Math.max(0, Math.round(sec));
+  if (safe < 60) return `${safe}s`;
+  const m = Math.floor(safe / 60);
+  const s = safe % 60;
+  return `${m}m ${String(s).padStart(2, '0')}s`;
 }
 
 /**
@@ -188,6 +197,8 @@ export function ReviseScreen({ theme, onDueCountChange }: ReviseScreenProps) {
     selectedTopic === 'ALL'
       ? `All chapters (${dueCount})`
       : `${titleCase(selectedTopic)}`;
+  const mistakeCount = filteredItems.length;
+  const totalSimilar = mistakeCount * 5;
 
   return (
     <View
@@ -195,7 +206,6 @@ export function ReviseScreen({ theme, onDueCountChange }: ReviseScreenProps) {
         styles.root,
         {
           paddingTop: Math.max(insets.top, 14) + 10,
-          paddingBottom: 12,
         },
       ]}
     >
@@ -393,20 +403,60 @@ export function ReviseScreen({ theme, onDueCountChange }: ReviseScreenProps) {
                       >
                         {numLabel}
                       </Text>
-                      <Text style={[styles.rowTopic, { color: theme.textSecondary }]}>
+                      <Text
+                        style={[styles.rowTopic, { color: theme.textSecondary }]}
+                        numberOfLines={1}
+                      >
                         {titleCase(q.topic)}
                       </Text>
                     </View>
 
                     <View style={styles.rowTopRight}>
+                      {item.missCount && item.missCount >= 2 ? (
+                        <Text
+                          style={[
+                            styles.metaMissChip,
+                            {
+                              color: crimson,
+                              backgroundColor: isDark
+                                ? 'rgba(200, 109, 99, 0.12)'
+                                : 'rgba(148, 76, 68, 0.1)',
+                            },
+                          ]}
+                        >
+                          {`${item.missCount}× missed`}
+                        </Text>
+                      ) : null}
+                      {item.timeSpentSec > 0 ? (
+                        <Text
+                          style={[
+                            styles.rowMetaTime,
+                            { color: isWrong ? theme.textMuted : amber },
+                          ]}
+                        >
+                          {formatDuration(item.timeSpentSec)}
+                        </Text>
+                      ) : null}
                       <Text
                         style={[
-                          styles.rowStatus,
-                          { color: isWrong ? crimson : amber },
+                          styles.stageChip,
+                          {
+                            color: theme.textMuted,
+                            backgroundColor: isDark
+                              ? 'rgba(255, 255, 255, 0.06)'
+                              : 'rgba(30, 27, 24, 0.06)',
+                          },
                         ]}
                       >
-                        {isWrong ? 'Wrong' : `${item.timeSpentSec}s`}
+                        {item.stage}
                       </Text>
+                      {isWrong ? (
+                        <Text
+                          style={[styles.rowStatus, { color: crimson }]}
+                        >
+                          Wrong
+                        </Text>
+                      ) : null}
                       <TouchableOpacity
                         onPress={() => {
                           hapticLight();
@@ -511,18 +561,60 @@ export function ReviseScreen({ theme, onDueCountChange }: ReviseScreenProps) {
         )}
       </ScrollView>
 
-      {/* 4. Minimal Pinned Bottom Action Button */}
-      {filteredItems.length > 0 ? (
-        <TouchableOpacity
-          activeOpacity={0.86}
-          onPress={handlePlayAll}
-          style={[styles.playAllBtn, { backgroundColor: ctaBg }]}
-        >
-          <Play size={13} color={ctaInk} fill={ctaInk} />
-          <Text style={[styles.playAllText, { color: ctaInk }]}>
-            {`Play All  ·  ${filteredItems.length * 5} Qs`}
-          </Text>
-        </TouchableOpacity>
+      {/* 4. Soft Bottom Gradient Fade + Floating Two-Line Cream CTA */}
+      {mistakeCount > 0 ? (
+        <>
+          <View style={styles.bottomFadeWrap} pointerEvents="none">
+            <Svg width="100%" height={108}>
+              <Defs>
+                <LinearGradient id="rvBottomFade" x1="0" y1="0" x2="0" y2="1">
+                  <Stop
+                    offset="0%"
+                    stopColor={isDark ? '#0A0A0C' : '#E7DED7'}
+                    stopOpacity="0"
+                  />
+                  <Stop
+                    offset="58%"
+                    stopColor={isDark ? '#0A0A0C' : '#E7DED7'}
+                    stopOpacity="0.85"
+                  />
+                  <Stop
+                    offset="100%"
+                    stopColor={isDark ? '#0A0A0C' : '#E7DED7'}
+                    stopOpacity="1"
+                  />
+                </LinearGradient>
+              </Defs>
+              <Rect
+                x="0"
+                y="0"
+                width="100%"
+                height="108"
+                fill="url(#rvBottomFade)"
+              />
+            </Svg>
+          </View>
+
+          <View style={styles.floatingCtaHost}>
+            <TouchableOpacity
+              activeOpacity={0.86}
+              onPress={handlePlayAll}
+              style={[styles.playAllBtn, { backgroundColor: ctaBg }]}
+            >
+              <View style={styles.playAllPrimaryRow}>
+                <Play size={13} color={ctaInk} fill={ctaInk} />
+                <Text style={[styles.playAllText, { color: ctaInk }]}>
+                  {`Fix All · ${totalSimilar} Qs`}
+                </Text>
+              </View>
+              <Text style={[styles.playAllSub, { color: ctaInk }]}>
+                {`${mistakeCount} ${
+                  mistakeCount === 1 ? 'mistake' : 'mistakes'
+                } × 5 similar`}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </>
       ) : null}
 
       {/* Minimal Chapter Picker Sheet */}
@@ -750,7 +842,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   listContent: {
-    paddingBottom: 6,
+    paddingBottom: 140,
   },
   listContentEmpty: {
     flexGrow: 1,
@@ -783,6 +875,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+    flex: 1,
+    minWidth: 0,
   },
   indexNum: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
@@ -801,7 +895,30 @@ const styles = StyleSheet.create({
   rowTopRight: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 7,
+  },
+  metaMissChip: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 9.5,
+    fontVariant: ['tabular-nums'],
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 5,
+    overflow: 'hidden',
+  },
+  rowMetaTime: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 10.5,
+    fontVariant: ['tabular-nums'],
+  },
+  stageChip: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 9.5,
+    fontVariant: ['tabular-nums'],
+    paddingHorizontal: 5.5,
+    paddingVertical: 2,
+    borderRadius: 5,
+    overflow: 'hidden',
   },
   rowStatus: {
     fontFamily: 'PlusJakartaSans_700Bold',
@@ -845,19 +962,45 @@ const styles = StyleSheet.create({
     fontSize: 11.5,
   },
 
-  /* Bottom Play All Button */
+  /* Soft Gradient Fade + Floating Bottom Two-Line CTA */
+  bottomFadeWrap: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: 108,
+    zIndex: 4,
+  },
+  floatingCtaHost: {
+    position: 'absolute',
+    left: 18,
+    right: 18,
+    bottom: 12,
+    zIndex: 6,
+  },
   playAllBtn: {
     width: '100%',
-    height: 52,
-    borderRadius: 15,
-    flexDirection: 'row',
+    minHeight: 56,
+    paddingVertical: 9,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    gap: 2,
+  },
+  playAllPrimaryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
   },
   playAllText: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
     fontSize: 15,
+    fontVariant: ['tabular-nums'],
+  },
+  playAllSub: {
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontSize: 11,
+    opacity: 0.6,
     fontVariant: ['tabular-nums'],
   },
 
