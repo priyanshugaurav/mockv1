@@ -12,8 +12,10 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Copy, KeyRound, Trophy, Users, X } from 'lucide-react-native';
 import {
+  getDivisionProgress,
   LAST_SPRINT_RESULTS,
   LeaderboardEntry,
+  RECENT_RANK_MATCHES,
   WEEKLY_LEADERBOARD_TOP,
 } from '../../data/rankData';
 import { ThemePalette } from '../../theme/colors';
@@ -584,6 +586,155 @@ export function GroupFightModal({
   );
 }
 
+interface MatchHistoryModalProps {
+  visible: boolean;
+  theme: ThemePalette;
+  liveRp: number;
+  onClose: () => void;
+}
+
+export function MatchHistoryModal({
+  visible,
+  theme,
+  liveRp,
+  onClose,
+}: MatchHistoryModalProps) {
+  const insets = useSafeAreaInsets();
+  const isDark = theme.isDark;
+  const accent = isDark ? '#3DA67A' : '#2A7A58';
+  const crimson = '#C86D63';
+  const surfaceBg = isDark ? '#0F0E12' : '#F3EEE7';
+  const cardBg = isDark ? '#17161B' : '#FAF8F4';
+  const borderColor = isDark ? '#28262F' : '#DFD7CE';
+  const div = getDivisionProgress(liveRp);
+
+  return (
+    <Modal
+      visible={visible}
+      transparent
+      animationType="slide"
+      onRequestClose={onClose}
+    >
+      <View style={styles.modalBackdrop}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
+        <View
+          style={[
+            styles.compactSheet,
+            {
+              backgroundColor: surfaceBg,
+              borderColor,
+              paddingBottom: Math.max(insets.bottom, 16) + 12,
+            },
+          ]}
+        >
+          <View style={[styles.handle, { backgroundColor: borderColor }]} />
+
+          <View style={styles.modalHeader}>
+            <View style={styles.modalTitleGroup}>
+              <Text style={[styles.modalEyebrow, { color: accent }]}>
+                MATCH HISTORY
+              </Text>
+              <Text style={[styles.modalTitle, { color: theme.textPrimary }]}>
+                Recent Form
+              </Text>
+              <Text style={[styles.modalSub, { color: theme.textMuted }]}>
+                4W · 1L across last 5 rated matches
+              </Text>
+            </View>
+            <TouchableOpacity
+              onPress={() => {
+                hapticLight();
+                onClose();
+              }}
+              style={[
+                styles.closeBtn,
+                { backgroundColor: cardBg, borderColor },
+              ]}
+              hitSlop={8}
+            >
+              <X size={16} color={theme.textPrimary} strokeWidth={2.2} />
+            </TouchableOpacity>
+          </View>
+
+          {/* Division progress summary */}
+          <View
+            style={[
+              styles.histDivCard,
+              { backgroundColor: cardBg, borderColor },
+            ]}
+          >
+            <View style={styles.histDivTop}>
+              <Text style={[styles.histDivTier, { color: accent }]}>
+                {div.currentLabel}
+              </Text>
+              <Text style={[styles.histDivRem, { color: theme.textMuted }]}>
+                {div.nextLabel === 'PEAK'
+                  ? 'Peak reached'
+                  : `${div.remaining} RP to ${div.nextLabel}`}
+              </Text>
+            </View>
+            <View
+              style={[
+                styles.histTrack,
+                {
+                  backgroundColor: isDark
+                    ? 'rgba(255,255,255,0.08)'
+                    : 'rgba(30,27,24,0.1)',
+                },
+              ]}
+            >
+              <View
+                style={[
+                  styles.histFill,
+                  {
+                    width: `${Math.round(div.progress * 100)}%`,
+                    backgroundColor: accent,
+                  },
+                ]}
+              />
+            </View>
+          </View>
+
+          <View style={styles.sheetScroll}>
+            {RECENT_RANK_MATCHES.map((m) => {
+              const isWin = m.result === 'W';
+              const tone = isWin ? accent : crimson;
+              return (
+                <View
+                  key={m.id}
+                  style={[
+                    styles.lbRow,
+                    { backgroundColor: cardBg, borderColor },
+                  ]}
+                >
+                  <Text style={[styles.histOutcome, { color: tone }]}>
+                    {isWin ? 'WIN' : 'LOSS'}
+                  </Text>
+                  <View style={styles.lbMeta}>
+                    <Text style={[styles.lbName, { color: theme.textPrimary }]}>
+                      {m.mode === '1v1'
+                        ? '1v1 Duel'
+                        : m.mode === 'Group'
+                          ? 'Group Fight'
+                          : '9 PM Sprint'}
+                    </Text>
+                    <Text style={[styles.lbTier, { color: theme.textMuted }]}>
+                      Rated match
+                    </Text>
+                  </View>
+                  <Text style={[styles.sprintRp, { color: tone }]}>
+                    {m.delta > 0 ? `+${m.delta} RP` : `−${Math.abs(m.delta)} RP`}
+                  </Text>
+                </View>
+              );
+            })}
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
 const styles = StyleSheet.create({
   modalBackdrop: {
     flex: 1,
@@ -827,5 +978,44 @@ const styles = StyleSheet.create({
     fontFamily: 'PlusJakartaSans_800ExtraBold',
     fontSize: 14,
     letterSpacing: 0.2,
+  },
+  histDivCard: {
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    gap: 8,
+    marginBottom: 10,
+  },
+  histDivTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  histDivTier: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 10.5,
+    letterSpacing: 1.1,
+  },
+  histDivRem: {
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontSize: 11,
+    fontVariant: ['tabular-nums'],
+  },
+  histTrack: {
+    width: '100%',
+    height: 3.5,
+    borderRadius: 2,
+    overflow: 'hidden',
+  },
+  histFill: {
+    height: '100%',
+    borderRadius: 2,
+  },
+  histOutcome: {
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontSize: 10.5,
+    letterSpacing: 0.9,
+    width: 40,
   },
 });
