@@ -52,6 +52,7 @@ import {
 } from './src/components/TopicsBottomSheet';
 import { PracticeScreen } from './src/screens/PracticeScreen';
 import { CalcBlitzScreen } from './src/screens/CalcBlitzScreen';
+import { SkipOrSolveScreen } from './src/screens/SkipOrSolveScreen';
 import { FeedScreen } from './src/screens/FeedScreen';
 import { PracticeSplash } from './src/components/PracticeSplash';
 import {
@@ -720,6 +721,8 @@ function HomeScreen() {
         >
           {activeMode.id === 'calc-blitz' ? (
             <CalcBlitzScreen theme={theme} onExit={handleExitPractice} />
+          ) : activeMode.id === 'skip-or-solve' ? (
+            <SkipOrSolveScreen theme={theme} onExit={handleExitPractice} />
           ) : (
             <PracticeScreen
               theme={theme}
