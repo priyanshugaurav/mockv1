@@ -347,11 +347,11 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   gridHost: {
-    paddingHorizontal: 18,
-    paddingTop: 16,
-    paddingBottom: 6,
+    paddingHorizontal: 20,
+    paddingTop: 20,
+    paddingBottom: 12,
     alignItems: 'center',
-    gap: 14,
+    gap: 18,
   },
   footerHint: {
     fontFamily: 'PlusJakartaSans_500Medium',

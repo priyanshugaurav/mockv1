@@ -565,6 +565,7 @@ function ModeCard({
                   <Text
                     style={[
                       styles.cardTitle,
+                      mode.isPrimary && styles.heroTitle,
                       compact && styles.cardTitleCompact,
                       { color: palette.title },
                     ]}
@@ -574,6 +575,17 @@ function ModeCard({
                   >
                     {mode.title}
                   </Text>
+                  {mode.subtitle ? (
+                    <Text
+                      style={[
+                        styles.subtitleText,
+                        { color: palette.subtitle },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {mode.subtitle}
+                    </Text>
+                  ) : null}
 
                   <View
                     style={[
@@ -643,10 +655,10 @@ export function ModeLaunchGrid({
   const rapidMockMode = PRACTICE_MODES[3];
   const calcBlitzMode = PRACTICE_MODES[4];
 
-  const heroHeight = compact ? 96 : 112;
-  const practiceHeight = compact ? 76 : 86;
-  const mockHeight = compact ? 108 : cardMinHeight;
-  const blitzHeight = compact ? 82 : 92;
+  const heroHeight = compact ? 124 : 146;
+  const practiceHeight = compact ? 88 : 102;
+  const mockHeight = compact ? 118 : Math.max(cardMinHeight, 136);
+  const blitzHeight = compact ? 92 : 106;
 
   return (
     <View style={[styles.sectionWrap, compact && styles.sectionWrapCompact]}>
@@ -666,7 +678,7 @@ export function ModeLaunchGrid({
           theme={theme}
           cardMinHeight={heroHeight}
           compact={compact}
-          layout="horizontal"
+          layout="square"
           entranceAnim={entranceAnims?.[0]}
           onPress={() => onSelectMode(rankedMode)}
         />
@@ -744,19 +756,19 @@ const styles = StyleSheet.create({
   sectionWrap: {
     width: '100%',
     maxWidth: 420,
-    gap: 16,
+    gap: 20,
   },
   sectionWrapCompact: {
-    gap: 12,
+    gap: 14,
   },
   categoryGroup: {
-    gap: 9,
+    gap: 11,
   },
   categoryHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 3,
+    paddingHorizontal: 4,
   },
   sectionEyebrow: {
     fontFamily: 'PlusJakartaSans_700Bold',
@@ -772,10 +784,10 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'stretch',
-    gap: 11,
+    gap: 12,
   },
   rowCompact: {
-    gap: 9,
+    gap: 10,
   },
   cardSlot: {
     flex: 1,
@@ -784,32 +796,32 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   keyWell: {
-    borderRadius: 22,
-    paddingBottom: 5,
+    borderRadius: 26,
+    paddingBottom: 5.5,
   },
   keyWellCompact: {
-    borderRadius: 19,
-    paddingBottom: 4,
+    borderRadius: 22,
+    paddingBottom: 4.5,
   },
   card: {
     width: '100%',
-    borderRadius: 21,
+    borderRadius: 25,
     borderWidth: 1,
     borderTopWidth: 1.5,
-    paddingHorizontal: 15,
-    paddingVertical: 14,
+    paddingHorizontal: 18,
+    paddingVertical: 17,
     justifyContent: 'space-between',
     overflow: 'hidden',
     position: 'relative',
   },
   cardHorizontal: {
     justifyContent: 'center',
-    paddingVertical: 13,
+    paddingVertical: 16,
   },
   cardCompact: {
-    borderRadius: 18,
-    paddingHorizontal: 13,
-    paddingVertical: 11,
+    borderRadius: 21,
+    paddingHorizontal: 15,
+    paddingVertical: 13,
   },
   horizontalInner: {
     flexDirection: 'row',
