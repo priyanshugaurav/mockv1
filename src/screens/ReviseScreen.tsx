@@ -40,8 +40,6 @@ import {
   SimilarReelItem,
 } from '../utils/similarQuestionGenerator';
 
-const OPTION_LETTERS = ['A', 'B', 'C', 'D'] as const;
-
 type ReasonFilter = 'all' | 'wrong' | 'slow';
 
 interface ReviseScreenProps {
@@ -77,7 +75,7 @@ function formatDuration(sec: number): string {
  * Ultra-minimal Mistakes screen:
  * - Clean editorial header ("Mistakes" + quiet count subtitle + "Saved" pill)
  * - Single sleek Chapter dropdown + subtle All/Wrong/Slow switcher (no pill soup)
- * - Calm, flat numbered cards with pure typographic hierarchy and zero box-soup
+ * - Two-zone tonal specimen cards (prompt-first upper canvas, quiet action footer)
  * - Tactile inverted cream "Fix All" button floating over a soft bottom fade
  * - Knight mascot reserved intentionally for the "All clear" empty state
  */
@@ -201,27 +199,27 @@ export function ReviseScreen({ theme, onDueCountChange }: ReviseScreenProps) {
   const ctaBevel = isDark ? '#FFFFFF' : '#4E4743';
   const ctaInk = isDark ? '#141215' : '#FAF8F4';
   const cardSurface = isDark
-    ? 'rgba(20, 19, 24, 0.56)'
-    : 'rgba(255, 253, 250, 0.86)';
-  const cardSurfacePressed = isDark
-    ? 'rgba(28, 27, 34, 0.72)'
-    : 'rgba(255, 255, 255, 0.96)';
+    ? 'rgba(21, 20, 26, 0.72)'
+    : 'rgba(255, 253, 250, 0.9)';
+  const cardBodyPressed = isDark
+    ? 'rgba(255, 255, 255, 0.035)'
+    : 'rgba(30, 27, 24, 0.03)';
   const cardBorder = isDark
-    ? 'rgba(255, 255, 255, 0.068)'
+    ? 'rgba(255, 255, 255, 0.07)'
     : 'rgba(30, 27, 24, 0.085)';
+  const footerBg = isDark
+    ? 'rgba(255, 255, 255, 0.028)'
+    : 'rgba(30, 27, 24, 0.035)';
+  const footerBgPressed = isDark
+    ? 'rgba(255, 255, 255, 0.065)'
+    : 'rgba(30, 27, 24, 0.07)';
+  const footerDivider = isDark
+    ? 'rgba(255, 255, 255, 0.055)'
+    : 'rgba(30, 27, 24, 0.065)';
   const savedTint = isDark ? '#B99259' : '#946B2E';
   const unsavedTint = isDark
     ? 'rgba(247, 245, 242, 0.24)'
     : 'rgba(30, 27, 24, 0.24)';
-  const simBg = isDark
-    ? 'rgba(247, 245, 242, 0.045)'
-    : 'rgba(30, 27, 24, 0.04)';
-  const simBgPressed = isDark
-    ? 'rgba(247, 245, 242, 0.1)'
-    : 'rgba(30, 27, 24, 0.08)';
-  const simBorder = isDark
-    ? 'rgba(247, 245, 242, 0.12)'
-    : 'rgba(30, 27, 24, 0.12)';
   const ctaTranslateY = ctaPress.interpolate({
     inputRange: [0, 1],
     outputRange: [0, 4],
@@ -401,74 +399,36 @@ export function ReviseScreen({ theme, onDueCountChange }: ReviseScreenProps) {
             {filteredItems.map((item, idx) => {
               const q = item.question;
               const isWrong = item.reason === 'wrong';
-              const pickedIdx =
-                typeof item.pickedOptionIndex === 'number' &&
-                item.pickedOptionIndex !== q.correctIndex
-                  ? item.pickedOptionIndex
-                  : (q.correctIndex + 1) % 4;
               const numLabel = String(idx + 1).padStart(2, '0');
 
               return (
-                <Pressable
+                <View
                   key={item.question.id}
-                  onPress={() => handleOpenWalkthrough(filteredItems, idx)}
-                  style={({ pressed }) => [
+                  style={[
                     styles.itemCard,
                     {
-                      backgroundColor: pressed ? cardSurfacePressed : cardSurface,
+                      backgroundColor: cardSurface,
                       borderColor: cardBorder,
                     },
                   ]}
                 >
-                  {/* Line 1: Pure typographic index + Topic | quiet metadata + Bookmark */}
-                  <View style={styles.rowTop}>
-                    <View style={styles.rowTopLeft}>
+                  {/* Upper Zone: Quiet uppercase kicker + unobstructed question */}
+                  <Pressable
+                    onPress={() => handleOpenWalkthrough(filteredItems, idx)}
+                    style={({ pressed }) => [
+                      styles.cardBody,
+                      pressed && { backgroundColor: cardBodyPressed },
+                    ]}
+                  >
+                    <View style={styles.kickerRow}>
                       <Text
-                        style={[styles.indexNum, { color: theme.textMuted }]}
-                      >
-                        {numLabel}
-                      </Text>
-                      <Text
-                        style={[styles.rowTopic, { color: theme.textSecondary }]}
+                        style={[styles.kickerText, { color: theme.textMuted }]}
                         numberOfLines={1}
                       >
-                        {titleCase(q.topic)}
+                        <Text style={styles.kickerIndex}>{numLabel}</Text>
+                        {`  ·  ${q.topic.toUpperCase()}`}
                       </Text>
-                    </View>
 
-                    <View style={styles.rowTopRight}>
-                      <Text
-                        style={[styles.rowMetaPlain, { color: theme.textMuted }]}
-                        numberOfLines={1}
-                      >
-                        {item.missCount && item.missCount >= 2 ? (
-                          <>
-                            <Text style={{ color: crimson }}>
-                              {`${item.missCount}× missed`}
-                            </Text>
-                            {' · '}
-                          </>
-                        ) : null}
-                        {item.timeSpentSec > 0 ? (
-                          <>
-                            <Text
-                              style={{ color: isWrong ? theme.textMuted : amber }}
-                            >
-                              {formatDuration(item.timeSpentSec)}
-                            </Text>
-                            {' · '}
-                          </>
-                        ) : null}
-                        {item.stage}
-                      </Text>
-                      <Text
-                        style={[
-                          styles.rowStatus,
-                          { color: isWrong ? crimson : amber },
-                        ]}
-                      >
-                        {isWrong ? 'Wrong' : 'Slow'}
-                      </Text>
                       <TouchableOpacity
                         onPress={() => {
                           hapticLight();
@@ -477,105 +437,102 @@ export function ReviseScreen({ theme, onDueCountChange }: ReviseScreenProps) {
                         hitSlop={10}
                       >
                         <Bookmark
-                          size={13}
+                          size={13.5}
                           color={item.saved ? savedTint : unsavedTint}
                           fill={item.saved ? savedTint : 'none'}
                           strokeWidth={1.9}
                         />
                       </TouchableOpacity>
                     </View>
-                  </View>
 
-                  {/* Line 2: Clean readable prompt with generous vertical air */}
-                  <View style={styles.promptBlock}>
                     <MathText
                       text={q.prompt.ENG}
                       color={theme.textPrimary}
-                      fontSize={15.5}
-                      lineHeight={23.5}
+                      fontSize={16}
+                      lineHeight={24}
                     />
-                  </View>
+                  </Pressable>
 
-                  {/* Line 3: Whisper-quiet inline delta (no divider, no boxes) + ghost "5 Similar →" */}
-                  <View style={styles.rowBottom}>
-                    <View style={styles.diffRow}>
-                      {isWrong ? (
-                        <>
-                          <View style={[styles.diffPair, styles.diffPairWrong]}>
-                            <Text style={[styles.diffLetter, { color: crimson }]}>
-                              {OPTION_LETTERS[pickedIdx]}
+                  {/* Lower Zone: Recessed quiet tonal strip (diagnostics + 5 Similar →) */}
+                  <View
+                    style={[
+                      styles.cardFooter,
+                      {
+                        backgroundColor: footerBg,
+                        borderTopColor: footerDivider,
+                      },
+                    ]}
+                  >
+                    <Pressable
+                      onPress={() => handleOpenWalkthrough(filteredItems, idx)}
+                      style={({ pressed }) => [
+                        styles.footerMeta,
+                        pressed && { backgroundColor: footerBgPressed },
+                      ]}
+                    >
+                      <View
+                        style={[
+                          styles.footerDot,
+                          { backgroundColor: isWrong ? crimson : amber },
+                        ]}
+                      />
+                      <Text
+                        style={[
+                          styles.footerMetaText,
+                          { color: theme.textMuted },
+                        ]}
+                        numberOfLines={1}
+                      >
+                        <Text style={{ color: isWrong ? crimson : amber }}>
+                          {isWrong ? 'Wrong' : 'Slow'}
+                        </Text>
+                        {item.missCount && item.missCount >= 2 ? (
+                          <>
+                            {' · '}
+                            <Text style={{ color: crimson }}>
+                              {`${item.missCount}× missed`}
                             </Text>
-                            <MathText
-                              text={q.options[pickedIdx]}
-                              color={crimson}
-                              fontSize={12.5}
-                              lineHeight={18}
-                              mathMode
-                            />
-                          </View>
-                          <ArrowRight
-                            size={11}
-                            color={theme.textMuted}
-                            strokeWidth={2}
-                            style={styles.diffArrowIcon}
-                          />
-                          <View style={styles.diffPair}>
-                            <Text style={[styles.diffLetter, { color: emerald }]}>
-                              {OPTION_LETTERS[q.correctIndex]}
+                          </>
+                        ) : null}
+                        {item.timeSpentSec > 0 ? (
+                          <>
+                            {' · '}
+                            <Text
+                              style={{
+                                color: isWrong ? theme.textMuted : amber,
+                              }}
+                            >
+                              {formatDuration(item.timeSpentSec)}
                             </Text>
-                            <MathText
-                              text={q.options[q.correctIndex]}
-                              color={emerald}
-                              fontSize={12.5}
-                              lineHeight={18}
-                              mathMode
-                            />
-                          </View>
-                        </>
-                      ) : (
-                        <>
-                          <Text style={[styles.diffTime, { color: amber }]}>
-                            {formatDuration(item.timeSpentSec)}
-                          </Text>
-                          <ArrowRight
-                            size={11}
-                            color={theme.textMuted}
-                            strokeWidth={2}
-                            style={styles.diffArrowIcon}
-                          />
-                          <Text style={[styles.diffTime, { color: emerald }]}>
-                            {`~${q.topperSeconds}s`}
-                          </Text>
-                        </>
-                      )}
-                    </View>
+                          </>
+                        ) : null}
+                        {` · ${item.stage}`}
+                      </Text>
+                    </Pressable>
 
                     <Pressable
                       onPress={() => handleSolveSimilarFive(item)}
                       style={({ pressed }) => [
-                        styles.similarBtn,
-                        {
-                          backgroundColor: pressed ? simBgPressed : simBg,
-                          borderColor: simBorder,
-                        },
+                        styles.footerAction,
+                        pressed && { backgroundColor: footerBgPressed },
                       ]}
                     >
                       <Text
                         style={[
-                          styles.similarBtnText,
+                          styles.footerActionText,
                           { color: theme.textPrimary },
                         ]}
                       >
                         5 Similar
                       </Text>
                       <ArrowRight
-                        size={11}
+                        size={12}
                         color={theme.textSecondary}
                         strokeWidth={2.2}
                       />
                     </Pressable>
                   </View>
-                </Pressable>
+                </View>
               );
             })}
           </View>
@@ -927,113 +884,83 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     justifyContent: 'center',
   },
-  /* Calm Flat Minimal Cards */
+  /* Two-Zone Tonal Minimal Specimen Cards */
   cardsList: {
-    gap: 10,
+    gap: 12,
   },
   groupSurface: {
-    borderRadius: 16,
+    borderRadius: 18,
     borderWidth: 1,
     overflow: 'hidden',
   },
   itemCard: {
-    borderRadius: 16,
+    borderRadius: 18,
     borderWidth: 1,
-    paddingHorizontal: 16,
-    paddingTop: 14,
-    paddingBottom: 13,
+    overflow: 'hidden',
   },
-  promptBlock: {
-    marginTop: 11,
-    marginBottom: 14,
-    paddingRight: 2,
+  cardBody: {
+    paddingHorizontal: 17,
+    paddingTop: 15,
+    paddingBottom: 17,
+    gap: 11,
   },
-  rowTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-  },
-  rowTopLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    flex: 1,
-    minWidth: 0,
-  },
-  indexNum: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontSize: 11,
-    fontVariant: ['tabular-nums'],
-    letterSpacing: 0.3,
-  },
-  rowTopic: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontSize: 11.5,
-    letterSpacing: 0.1,
-    flexShrink: 1,
-  },
-  rowTopRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 9,
-  },
-  rowMetaPlain: {
-    fontFamily: 'PlusJakartaSans_500Medium',
-    fontSize: 10.5,
-    fontVariant: ['tabular-nums'],
-  },
-  rowStatus: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontSize: 10.5,
-    opacity: 0.9,
-  },
-  rowBottom: {
+  kickerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 12,
   },
-  diffRow: {
+  kickerText: {
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontSize: 10,
+    letterSpacing: 1,
+    fontVariant: ['tabular-nums'],
+    flex: 1,
+    minWidth: 0,
+  },
+  kickerIndex: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontVariant: ['tabular-nums'],
+  },
+  cardFooter: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    justifyContent: 'space-between',
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  footerMeta: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 6,
+    gap: 7,
+    paddingLeft: 17,
+    paddingRight: 10,
+    paddingVertical: 11,
+    minWidth: 0,
   },
-  diffPair: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
+  footerDot: {
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
+    opacity: 0.9,
   },
-  diffPairWrong: {
-    opacity: 0.8,
-  },
-  diffLetter: {
-    fontFamily: 'PlusJakartaSans_700Bold',
+  footerMetaText: {
+    fontFamily: 'PlusJakartaSans_500Medium',
     fontSize: 11,
     fontVariant: ['tabular-nums'],
+    flexShrink: 1,
   },
-  diffTime: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontSize: 12,
-    fontVariant: ['tabular-nums'],
-  },
-  diffArrowIcon: {
-    opacity: 0.55,
-  },
-  similarBtn: {
+  footerAction: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4.5,
-    paddingHorizontal: 11,
-    paddingVertical: 5.5,
-    borderRadius: 999,
-    borderWidth: 1,
+    gap: 5,
+    paddingLeft: 14,
+    paddingRight: 17,
+    paddingVertical: 11,
   },
-  similarBtnText: {
+  footerActionText: {
     fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontSize: 11.5,
+    fontSize: 12,
   },
 
   /* Soft Gradient Fade + Floating Bottom Two-Line CTA */
