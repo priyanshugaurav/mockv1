@@ -74,25 +74,6 @@ function formatClock(sec: number): string {
   return `${m}:${String(s).padStart(2, '0')}`;
 }
 
-function shortDateStamp(): string {
-  const d = new Date();
-  const months = [
-    'JAN',
-    'FEB',
-    'MAR',
-    'APR',
-    'MAY',
-    'JUN',
-    'JUL',
-    'AUG',
-    'SEP',
-    'OCT',
-    'NOV',
-    'DEC',
-  ];
-  return `${d.getDate()} ${months[d.getMonth()]}`;
-}
-
 /**
  * Dramatic, symmetrical Calc Blitz Victory Poster Card uniting the Knight
  * spotlight, Braun 3×3 calculator motif, giant hero score, and 3 physical
@@ -129,13 +110,8 @@ export const CalcBlitzShareCard = React.memo(function CalcBlitzShareCard({
   const spotMid = isDark ? '#151318' : '#F3EDE5';
   const spotEdge = isDark ? '#0D0C10' : '#E8E0D4';
 
-  const cardBorder = data.isNewPb
-    ? isDark
-      ? 'rgba(62, 179, 112, 0.45)'
-      : 'rgba(46, 125, 79, 0.36)'
-    : isDark
-      ? 'rgba(240, 173, 58, 0.28)'
-      : 'rgba(201, 123, 14, 0.26)';
+  const cardLedge = isDark ? '#070609' : '#C9BFB2';
+  const cardBorder = isDark ? '#2B2932' : '#DDD5C9';
 
   const keyWellBg = isDark ? '#0A090D' : '#CFC6B9';
   const keyFaceBg = isDark ? '#1B1920' : '#FCFBF8';
@@ -186,14 +162,17 @@ export const CalcBlitzShareCard = React.memo(function CalcBlitzShareCard({
   return (
     <View
       collapsable={false}
-      style={[
-        styles.cardOuter,
-        {
-          backgroundColor: spotEdge,
-          borderColor: cardBorder,
-        },
-      ]}
+      style={[styles.cardWell, { backgroundColor: cardLedge }]}
     >
+      <View
+        style={[
+          styles.cardOuter,
+          {
+            backgroundColor: spotEdge,
+            borderColor: cardBorder,
+          },
+        ]}
+      >
       {/* Dramatic warm brass/emerald radial spotlight behind the Knight */}
       <Svg
         width="100%"
@@ -412,26 +391,60 @@ export const CalcBlitzShareCard = React.memo(function CalcBlitzShareCard({
         ))}
       </View>
 
-      {/* Quiet PB & Date Footer */}
-      <View style={styles.posterFooter}>
+      {/* Subtle integrated card footer: PB + quiet XP badge (no dangling strip outside) */}
+      <View
+        style={[
+          styles.posterFooter,
+          {
+            borderTopColor: isDark
+              ? 'rgba(255, 255, 255, 0.07)'
+              : 'rgba(30, 27, 24, 0.08)',
+          },
+        ]}
+      >
         <Text style={[styles.pbFooterText, { color: inkSecondary }]}>
           {pbSummary}
         </Text>
-        <Text style={[styles.dateFooterText, { color: inkMuted }]}>
-          {shortDateStamp()}
-        </Text>
+        <View
+          style={[
+            styles.xpChip,
+            {
+              backgroundColor: isDark
+                ? 'rgba(255, 255, 255, 0.055)'
+                : 'rgba(30, 27, 24, 0.055)',
+            },
+          ]}
+        >
+          <Text
+            style={[
+              styles.xpChipText,
+              { color: data.leveledUp ? emerald : inkPrimary },
+            ]}
+          >
+            +{data.xpEarned} XP
+          </Text>
+          <Text style={[styles.xpChipDot, { color: inkMuted }]}>·</Text>
+          <Text style={[styles.xpChipLv, { color: inkMuted }]}>
+            LV {data.level}
+          </Text>
+        </View>
+      </View>
       </View>
     </View>
   );
 });
 
 const styles = StyleSheet.create({
-  cardOuter: {
+  cardWell: {
     borderRadius: 28,
+    paddingBottom: 5,
+  },
+  cardOuter: {
+    borderRadius: 26,
     borderWidth: 1,
     paddingHorizontal: 20,
-    paddingTop: 18,
-    paddingBottom: 18,
+    paddingTop: 20,
+    paddingBottom: 16,
     alignItems: 'center',
     overflow: 'hidden',
     position: 'relative',
@@ -558,8 +571,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 4,
-    marginTop: 14,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: 13,
+    paddingHorizontal: 2,
+    marginTop: 16,
     zIndex: 3,
   },
   pbFooterText: {
@@ -567,10 +582,26 @@ const styles = StyleSheet.create({
     fontSize: 11.5,
     fontVariant: ['tabular-nums'],
   },
-  dateFooterText: {
+  xpChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  xpChipText: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 10.5,
+    fontVariant: ['tabular-nums'],
+  },
+  xpChipDot: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 10,
+  },
+  xpChipLv: {
     fontFamily: 'PlusJakartaSans_600SemiBold',
     fontSize: 10.5,
-    letterSpacing: 0.8,
     fontVariant: ['tabular-nums'],
   },
 });

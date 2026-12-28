@@ -51,10 +51,7 @@ import {
   X,
   Zap,
 } from 'lucide-react-native';
-import {
-  CalcBlitzShareCard,
-  getBlitzVerdict,
-} from '../components/CalcBlitzShareCard';
+import { CalcBlitzShareCard } from '../components/CalcBlitzShareCard';
 import { CharacterMascot } from '../components/CharacterMascot';
 import {
   CALC_CATEGORIES,
@@ -702,7 +699,6 @@ export function CalcBlitzScreen({
   const [streak, setStreak] = useState(0);
   const [lastPopText, setLastPopText] = useState('');
   const [result, setResult] = useState<CalcBlitzRunSummary | null>(null);
-  const [rollNumber, setRollNumber] = useState(0);
   const [duelHintVisible, setDuelHintVisible] = useState(false);
   const [isSharing, setIsSharing] = useState(false);
 
@@ -726,13 +722,6 @@ export function CalcBlitzScreen({
   const ctaPressSV = useSharedValue(0);
   const sharePressSV = useSharedValue(0);
   const duelPressSV = useSharedValue(0);
-  const resRingScale = useSharedValue(0.45);
-  const resRingOpacity = useSharedValue(0);
-  const resKnightScale = useSharedValue(1);
-  const resStampScale = useSharedValue(1);
-  const resStampOpacity = useSharedValue(1);
-  const resCardScale = useSharedValue(1);
-  const resXpFill = useSharedValue(0);
   const timerProgress = useSharedValue(1);
   const inputShakeX = useSharedValue(0);
   const inputScale = useSharedValue(1);
@@ -849,7 +838,6 @@ export function CalcBlitzScreen({
       leveledUp: recorded.leveledUp,
     });
     setDuelHintVisible(false);
-    setRollNumber(0);
     setPhase('result');
 
     if (recorded.isNewPb || totalSolved >= 8) {
@@ -1249,121 +1237,6 @@ export function CalcBlitzScreen({
     transform: [{ translateY: duelPressSV.value * 3 }],
   }));
 
-  const resCardStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: resCardScale.value }],
-  }));
-
-  const resRingStyle = useAnimatedStyle(() => ({
-    opacity: resRingOpacity.value,
-    transform: [{ scale: resRingScale.value }],
-  }));
-
-  const resKnightStyle = useAnimatedStyle(() => ({
-    transform: [
-      { translateY: mascotFloatY.value },
-      { scale: resKnightScale.value },
-    ],
-  }));
-
-  const resStampStyle = useAnimatedStyle(() => ({
-    opacity: resStampOpacity.value,
-    transform: [{ scale: resStampScale.value }],
-  }));
-
-  const resXpStyle = useAnimatedStyle(() => ({
-    transform: [{ scaleX: resXpFill.value }],
-  }));
-
-  // 5-stage dopamine victory choreography on entering Result screen
-  useEffect(() => {
-    if (phase !== 'result' || !result) return;
-    const isInfRes = result.durationSec === 'infinite';
-    const targetVal = isInfRes ? result.solved : result.qpm;
-    const targetXpProg = Math.max(0.05, getBlitzLevelInfo(stats.xp).progress);
-
-    resCardScale.set(0.94);
-    resCardScale.set(
-      withSpring(1, { damping: 16, stiffness: 260, mass: 0.75 })
-    );
-
-    resRingScale.set(0.42);
-    resRingOpacity.set(0.85);
-    resRingScale.set(
-      withTiming(1.62, { duration: 640, easing: Easing.out(Easing.cubic) })
-    );
-    resRingOpacity.set(
-      withDelay(
-        80,
-        withTiming(0, { duration: 560, easing: Easing.out(Easing.quad) })
-      )
-    );
-
-    resKnightScale.set(0.62);
-    resKnightScale.set(
-      withSpring(1, { damping: 11, stiffness: 260, mass: 0.7 })
-    );
-
-    resStampOpacity.set(0);
-    resStampScale.set(1.48);
-    resStampOpacity.set(
-      withDelay(240, withTiming(1, { duration: 120, easing: Easing.out(Easing.quad) }))
-    );
-    resStampScale.set(
-      withDelay(
-        240,
-        withSpring(1, { damping: 13, stiffness: 320, mass: 0.65 })
-      )
-    );
-
-    resXpFill.set(0);
-    resXpFill.set(
-      withDelay(
-        340,
-        withTiming(targetXpProg, {
-          duration: 520,
-          easing: Easing.bezier(0.22, 1, 0.36, 1),
-        })
-      )
-    );
-
-    if (targetVal <= 0) {
-      return;
-    }
-
-    let rafId = 0;
-    const durationMs = 420;
-    const startTs = Date.now();
-    let landed = false;
-
-    const tick = () => {
-      const t = Math.min(1, (Date.now() - startTs) / durationMs);
-      const eased = 1 - Math.pow(1 - t, 3);
-      const next = Math.round(eased * targetVal);
-      setRollNumber(next);
-      if (t < 1) {
-        rafId = requestAnimationFrame(tick);
-      } else if (!landed) {
-        landed = true;
-        setRollNumber(targetVal);
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-      }
-    };
-
-    rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
-  }, [
-    phase,
-    resCardScale,
-    resKnightScale,
-    resRingOpacity,
-    resRingScale,
-    resStampOpacity,
-    resStampScale,
-    resXpFill,
-    result,
-    stats.xp,
-  ]);
-
   const progressBarStyle = useAnimatedStyle(() => ({
     transform: [{ scaleX: timerProgress.value }],
     backgroundColor: interpolateColor(
@@ -1698,104 +1571,11 @@ export function CalcBlitzScreen({
       result.durationSec === 'infinite'
         ? Math.max(stats.bestInfiniteStreak, curMetric)
         : Math.max(stats.bestQpmByDuration[result.durationSec] ?? 0, curMetric);
-    const delta = curMetric - result.prevPb;
-    const pbUnit = isInfResult ? 'streak' : 'Q/min';
-
     const headlineText = result.isNewPb
       ? isInfResult
         ? 'Best Streak!'
         : 'New Record'
       : 'Run Complete';
-    const sublineText = result.isNewPb
-      ? result.prevPb > 0
-        ? `Beat your previous ${result.prevPb} ${pbUnit} by +${delta}`
-        : `First ${isInfResult ? 'endless' : `${result.durationSec}s`} mark locked in`
-      : activePb > curMetric
-        ? `${activePb - curMetric} ${pbUnit} shy of your best`
-        : activePb > 0
-          ? `Matched your personal best`
-          : 'Solve a few to set your first PB';
-
-    const verdictLabel = getBlitzVerdict(
-      result.qpm,
-      isInfResult,
-      result.solved,
-      result.isNewPb
-    );
-    const victoryAccent = result.isNewPb ? emerald : amber;
-
-    const victoryKnightNode = (
-      <View style={styles.victoryKnightBox}>
-        <Animated.View
-          pointerEvents="none"
-          style={[
-            styles.victoryShockRing,
-            { borderColor: victoryAccent },
-            resRingStyle,
-          ]}
-        />
-        <Svg
-          width={118}
-          height={18}
-          viewBox="0 0 118 18"
-          style={styles.victoryFloorShadow}
-          pointerEvents="none"
-        >
-          <Ellipse
-            cx={59}
-            cy={9}
-            rx={42}
-            ry={6.5}
-            fill={theme.isDark ? '#050407' : '#C2B6A7'}
-            opacity={theme.isDark ? 0.68 : 0.45}
-          />
-        </Svg>
-        <Animated.View style={resKnightStyle}>
-          <CharacterMascot size={118} />
-        </Animated.View>
-      </View>
-    );
-
-    const victoryHeroNode = (
-      <View style={styles.victoryNumRow}>
-        <Text style={[styles.victoryBigNum, { color: theme.textPrimary }]}>
-          {rollNumber}
-        </Text>
-        <Text style={[styles.victoryBigUnit, { color: theme.textSecondary }]}>
-          {isInfResult ? 'solved' : 'Q/min'}
-        </Text>
-      </View>
-    );
-
-    const victoryStampNode = (
-      <Animated.View
-        style={[
-          styles.victoryStamp,
-          {
-            backgroundColor: result.isNewPb
-              ? theme.isDark
-                ? 'rgba(62, 179, 112, 0.16)'
-                : 'rgba(46, 125, 79, 0.12)'
-              : theme.isDark
-                ? 'rgba(240, 173, 58, 0.14)'
-                : 'rgba(201, 123, 14, 0.1)',
-            borderColor: victoryAccent,
-          },
-          resStampStyle,
-        ]}
-      >
-        {result.isNewPb ? (
-          <Trophy size={12} color={victoryAccent} strokeWidth={2.5} />
-        ) : result.qpm >= 38 ? (
-          <Flame size={12} color={victoryAccent} strokeWidth={2.5} />
-        ) : (
-          <Zap size={11.5} color={victoryAccent} fill={victoryAccent} strokeWidth={2} />
-        )}
-        <Text style={[styles.victoryStampText, { color: victoryAccent }]}>
-          {verdictLabel}
-        </Text>
-      </Animated.View>
-    );
 
     return (
       <View
@@ -1854,70 +1634,39 @@ export function CalcBlitzScreen({
           </Pressable>
         </View>
 
-        {/* Centerpiece: Dramatic Dopamine Victory Poster (Knight + Braun Keys + Rolling Stat) */}
+        {/* Centerpiece: Crisp Physical Collectible Victory Card (instant render, zero gimmick animation) */}
         <View style={styles.flexStage}>
-          <Animated.View style={resCardStyle}>
-            <ViewShot
-              ref={shareCardRef}
-              options={{ format: 'png', quality: 1, result: 'tmpfile' }}
-              style={styles.shareCaptureWrap}
-            >
-              <CalcBlitzShareCard
-                theme={theme}
-                data={{
-                  focusLabel: FOCUS_DISPLAY[result.category].label,
-                  durationSec: result.durationSec,
-                  elapsedSec: result.elapsedSec,
-                  solved: result.solved,
-                  score: result.score,
-                  qpm: result.qpm,
-                  accuracy: result.accuracy,
-                  bestCombo: result.bestCombo,
-                  isNewPb: result.isNewPb,
-                  prevPb: result.prevPb,
-                  activePb,
-                  totalSolvedLifetime: stats.totalSolved,
-                  dailyStreak: stats.dailyStreak,
-                  xpEarned: result.xpEarned,
-                  level: levelInfo.level,
-                  levelProgress: levelInfo.progress,
-                  leveledUp: result.leveledUp,
-                }}
-                displayedHeroValue={rollNumber}
-                knightWrap={victoryKnightNode}
-                heroSlot={victoryHeroNode}
-                stampSlot={victoryStampNode}
-              />
-            </ViewShot>
-          </Animated.View>
-
-          {/* Animated XP sweep bar beneath the poster */}
-          <View style={styles.xpFootOutside}>
-            <View style={styles.xpFootTop}>
-              <Text style={[styles.xpFootGain, { color: amber }]}>
-                +{result.xpEarned} XP
-                {result.leveledUp ? ` · Level ${levelInfo.level}!` : ''}
-              </Text>
-              <Text style={[styles.xpFootMeta, { color: theme.textMuted }]}>
-                LV {levelInfo.level} · {sublineText}
-              </Text>
-            </View>
-            <View style={[styles.xpRailTrack, { backgroundColor: theme.track }]}>
-              <Animated.View
-                style={[
-                  styles.xpRailFill,
-                  {
-                    backgroundColor: result.leveledUp ? emerald : amber,
-                    transformOrigin: 'left',
-                  },
-                  resXpStyle,
-                ]}
-              />
-            </View>
-          </View>
+          <ViewShot
+            ref={shareCardRef}
+            options={{ format: 'png', quality: 1, result: 'tmpfile' }}
+            style={styles.shareCaptureWrap}
+          >
+            <CalcBlitzShareCard
+              theme={theme}
+              data={{
+                focusLabel: FOCUS_DISPLAY[result.category].label,
+                durationSec: result.durationSec,
+                elapsedSec: result.elapsedSec,
+                solved: result.solved,
+                score: result.score,
+                qpm: result.qpm,
+                accuracy: result.accuracy,
+                bestCombo: result.bestCombo,
+                isNewPb: result.isNewPb,
+                prevPb: result.prevPb,
+                activePb,
+                totalSolvedLifetime: stats.totalSolved,
+                dailyStreak: stats.dailyStreak,
+                xpEarned: result.xpEarned,
+                level: levelInfo.level,
+                levelProgress: levelInfo.progress,
+                leveledUp: result.leveledUp,
+              }}
+            />
+          </ViewShot>
 
           {duelHintVisible ? (
-            <Text style={[styles.duelToastText, { color: amber }]}>
+            <Text style={[styles.duelToastText, { color: theme.textMuted }]}>
               1v1 Calc Duels coming soon — share your card to flex for now
             </Text>
           ) : null}
