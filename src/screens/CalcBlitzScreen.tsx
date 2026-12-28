@@ -1573,8 +1573,6 @@ export function CalcBlitzScreen({
         : Math.max(stats.bestQpmByDuration[result.durationSec] ?? 0, curMetric);
     const delta = curMetric - result.prevPb;
     const pbUnit = isInfResult ? 'streak' : 'Q/min';
-    const pbRatio =
-      activePb > 0 ? Math.min(1, Math.max(0.06, curMetric / activePb)) : 0.06;
 
     const headlineText = result.isNewPb
       ? isInfResult
@@ -1590,16 +1588,6 @@ export function CalcBlitzScreen({
         : activePb > 0
           ? `Matched your personal best`
           : 'Solve a few to set your first PB';
-
-    const pbDeltaLabel = result.isNewPb
-      ? result.prevPb > 0
-        ? `+${delta} NEW`
-        : 'FIRST PB'
-      : activePb === curMetric && activePb > 0
-        ? 'TIED PB'
-        : activePb > curMetric
-          ? `−${activePb - curMetric} to beat`
-          : '—';
 
     return (
       <View
@@ -1654,10 +1642,10 @@ export function CalcBlitzScreen({
           </Pressable>
         </View>
 
-        {/* Balanced Centerpiece: Headline + Flex Poster + Personal Best Card */}
+        {/* Single Unified Flex Poster Card (includes PB + Streak + XP) */}
         <View style={styles.flexStage}>
           <View style={styles.resultIntro}>
-            <Text style={[styles.resultTitle, { color: theme.textPrimary }]}>
+            <Text style={[styles.resultTitle, { color: amber }]}>
               {headlineText}
             </Text>
             <Text
@@ -1687,6 +1675,10 @@ export function CalcBlitzScreen({
                 accuracy: result.accuracy,
                 bestCombo: result.bestCombo,
                 isNewPb: result.isNewPb,
+                prevPb: result.prevPb,
+                activePb,
+                totalSolvedLifetime: stats.totalSolved,
+                dailyStreak: stats.dailyStreak,
                 xpEarned: result.xpEarned,
                 level: levelInfo.level,
                 levelProgress: levelInfo.progress,
@@ -1694,78 +1686,6 @@ export function CalcBlitzScreen({
               }}
             />
           </ViewShot>
-
-          {/* Personal Best comparison strip (outside exported PNG) */}
-          <View
-            style={[
-              styles.pbCompareCard,
-              {
-                backgroundColor: theme.surface,
-                borderColor: result.isNewPb
-                  ? theme.isDark
-                    ? 'rgba(60, 163, 104, 0.34)'
-                    : 'rgba(46, 125, 79, 0.28)'
-                  : theme.border,
-              },
-            ]}
-          >
-            <View style={styles.pbCompareTop}>
-              <View style={styles.pbLabelRow}>
-                <Trophy
-                  size={13.5}
-                  color={result.isNewPb ? emerald : amber}
-                  strokeWidth={2.3}
-                />
-                <Text style={[styles.pbCompareEyebrow, { color: theme.textMuted }]}>
-                  {isInfResult
-                    ? 'ENDLESS BEST'
-                    : `${result.durationSec}S PERSONAL BEST`}
-                </Text>
-              </View>
-              <Text
-                style={[
-                  styles.pbDeltaText,
-                  {
-                    color: result.isNewPb
-                      ? emerald
-                      : activePb === curMetric && activePb > 0
-                        ? amber
-                        : theme.textMuted,
-                  },
-                ]}
-              >
-                {pbDeltaLabel}
-              </Text>
-            </View>
-
-            <View style={styles.pbValueRow}>
-              <Text style={[styles.pbMainValue, { color: theme.textPrimary }]}>
-                {activePb > 0 ? activePb : '—'}
-              </Text>
-              <Text style={[styles.pbMainUnit, { color: theme.textSecondary }]}>
-                {pbUnit}
-              </Text>
-              <View style={styles.pbAllTimeRight}>
-                <Text style={[styles.pbAllTimeText, { color: theme.textMuted }]}>
-                  {stats.totalSolved} total · {stats.dailyStreak}d streak
-                </Text>
-              </View>
-            </View>
-
-            <View
-              style={[styles.pbBarTrack, { backgroundColor: theme.track }]}
-            >
-              <View
-                style={[
-                  styles.pbBarFill,
-                  {
-                    width: `${Math.round(pbRatio * 100)}%`,
-                    backgroundColor: result.isNewPb ? emerald : amber,
-                  },
-                ]}
-              />
-            </View>
-          </View>
 
           {duelHintVisible ? (
             <Text style={[styles.duelToastText, { color: amber }]}>
@@ -2232,7 +2152,7 @@ const styles = StyleSheet.create({
   },
   launchMark: {
     position: 'absolute',
-    right: -10,
+    right: -24,
     top: -12,
   },
   launchLeft: {
@@ -2567,68 +2487,6 @@ const styles = StyleSheet.create({
   },
   shareCaptureWrap: {
     borderRadius: 24,
-  },
-  pbCompareCard: {
-    borderRadius: 18,
-    borderWidth: 1,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    gap: 8,
-  },
-  pbCompareTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  pbLabelRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  pbCompareEyebrow: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 10,
-    letterSpacing: 1.2,
-  },
-  pbDeltaText: {
-    fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 11,
-    letterSpacing: 0.3,
-    fontVariant: ['tabular-nums'],
-  },
-  pbValueRow: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: 6,
-  },
-  pbMainValue: {
-    fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 24,
-    letterSpacing: -0.6,
-    fontVariant: ['tabular-nums'],
-  },
-  pbMainUnit: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontSize: 12.5,
-  },
-  pbAllTimeRight: {
-    flex: 1,
-    alignItems: 'flex-end',
-  },
-  pbAllTimeText: {
-    fontFamily: 'PlusJakartaSans_500Medium',
-    fontSize: 11.5,
-    fontVariant: ['tabular-nums'],
-  },
-  pbBarTrack: {
-    height: 4,
-    borderRadius: 2,
-    overflow: 'hidden',
-    width: '100%',
-  },
-  pbBarFill: {
-    height: '100%',
-    borderRadius: 2,
   },
   duelToastText: {
     fontFamily: 'PlusJakartaSans_600SemiBold',

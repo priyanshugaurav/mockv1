@@ -27,6 +27,10 @@ export interface CalcBlitzFlexData {
   accuracy: number;
   bestCombo: number;
   isNewPb: boolean;
+  prevPb: number;
+  activePb: number;
+  totalSolvedLifetime: number;
+  dailyStreak: number;
   xpEarned: number;
   level: number;
   levelProgress: number;
@@ -94,12 +98,6 @@ export const CalcBlitzShareCard = React.memo(function CalcBlitzShareCard({
 
   const amber = isDark ? '#E8A530' : '#C97B0E';
   const emerald = isDark ? '#3CA368' : '#2E7D4F';
-  const emeraldBg = isDark
-    ? 'rgba(60, 163, 104, 0.18)'
-    : 'rgba(46, 125, 79, 0.12)';
-  const amberSoft = isDark
-    ? 'rgba(232, 165, 48, 0.14)'
-    : 'rgba(201, 123, 14, 0.1)';
   const hairline = isDark
     ? 'rgba(255, 255, 255, 0.085)'
     : 'rgba(30, 27, 24, 0.1)';
@@ -118,6 +116,43 @@ export const CalcBlitzShareCard = React.memo(function CalcBlitzShareCard({
   const modeTag = isInf
     ? `∞ · ${data.focusLabel.toUpperCase()}`
     : `${data.durationSec}S · ${data.focusLabel.toUpperCase()}`;
+
+  const curMetric = isInf ? data.bestCombo : data.qpm;
+  const delta = curMetric - data.prevPb;
+  const pbUnit = isInf ? 'streak' : 'Q/min';
+  const pbRatio =
+    data.activePb > 0
+      ? Math.min(1, Math.max(0.06, curMetric / data.activePb))
+      : 0.06;
+
+  const isTied = !data.isNewPb && data.activePb > 0 && curMetric === data.activePb;
+  const pbDeltaText = data.isNewPb
+    ? data.prevPb > 0
+      ? `+${delta} NEW`
+      : 'FIRST PB'
+    : isTied
+      ? 'TIED PB'
+      : data.activePb > curMetric
+        ? `−${data.activePb - curMetric} to beat`
+        : '—';
+
+  const topPillLabel = data.isNewPb
+    ? isInf
+      ? 'BEST STREAK'
+      : 'NEW PB'
+    : isTied
+      ? 'TIED PB'
+      : data.activePb > 0
+        ? `PB ${data.activePb}${isInf ? '' : '/m'}`
+        : `LV ${data.level}`;
+
+  const topPillColor = data.isNewPb ? emerald : amber;
+  const topPillBg = isDark ? '#1A1820' : '#F6F1EA';
+  const topPillBorder = data.isNewPb
+    ? emerald
+    : isDark
+      ? 'rgba(232, 165, 48, 0.42)'
+      : 'rgba(201, 123, 14, 0.36)';
 
   const stats = isInf
     ? [
@@ -184,10 +219,10 @@ export const CalcBlitzShareCard = React.memo(function CalcBlitzShareCard({
         pointerEvents="none"
       />
 
-      {/* Signature tilted Braun 3×3 key matrix softly etched in top-right */}
+      {/* Signature tilted Braun 3×3 key matrix positioned cleanly behind mid-right (zero pill collision) */}
       <Svg
-        width={126}
-        height={126}
+        width={118}
+        height={118}
         viewBox="0 0 96 96"
         style={styles.braunCornerMark}
         pointerEvents="none"
@@ -207,26 +242,26 @@ export const CalcBlitzShareCard = React.memo(function CalcBlitzShareCard({
                     height={17.5}
                     rx={4.5}
                     fill={isCenter ? amber : inkPrimary}
-                    fillOpacity={isCenter ? (isDark ? 0.2 : 0.16) : 0.045}
+                    fillOpacity={isCenter ? (isDark ? 0.14 : 0.12) : 0.035}
                     stroke={isCenter ? amber : inkPrimary}
-                    strokeOpacity={isCenter ? 0.42 : 0.08}
+                    strokeOpacity={isCenter ? 0.28 : 0.065}
                     strokeWidth={1}
                   />
                   {isCenter ? (
                     <Path
                       d={`M${x + 5.5} ${y + 8.75} H${x + 12} M${x + 8.75} ${y + 5.5} V${y + 12}`}
                       stroke={amber}
-                      strokeOpacity={0.78}
-                      strokeWidth={1.5}
+                      strokeOpacity={0.5}
+                      strokeWidth={1.4}
                       strokeLinecap="round"
                     />
                   ) : (
                     <Circle
                       cx={x + 8.75}
                       cy={y + 8.75}
-                      r={1.6}
+                      r={1.5}
                       fill={inkPrimary}
-                      fillOpacity={0.14}
+                      fillOpacity={0.1}
                     />
                   )}
                 </G>
@@ -236,7 +271,7 @@ export const CalcBlitzShareCard = React.memo(function CalcBlitzShareCard({
         </G>
       </Svg>
 
-      {/* Header Row: Mode tag + PB / Level pill */}
+      {/* Header Row: Mode tag + solid opaque PB pill (no overlap with watermark) */}
       <View style={styles.topRow}>
         <View style={styles.brandRow}>
           <View style={[styles.brandDot, { backgroundColor: amber }]} />
@@ -249,38 +284,21 @@ export const CalcBlitzShareCard = React.memo(function CalcBlitzShareCard({
           </Text>
         </View>
 
-        {data.isNewPb ? (
-          <View
-            style={[
-              styles.badgePill,
-              { backgroundColor: emeraldBg, borderColor: emerald },
-            ]}
-          >
-            <Trophy size={10.5} color={emerald} strokeWidth={2.5} />
-            <Text style={[styles.badgeText, { color: emerald }]}>
-              {isInf ? 'BEST' : 'NEW PB'}
-            </Text>
-          </View>
-        ) : (
-          <View
-            style={[
-              styles.badgePill,
-              {
-                backgroundColor: amberSoft,
-                borderColor: isDark
-                  ? 'rgba(232, 165, 48, 0.34)'
-                  : 'rgba(201, 123, 14, 0.28)',
-              },
-            ]}
-          >
-            {isInf ? (
-              <InfinityIcon size={11} color={amber} strokeWidth={2.4} />
-            ) : null}
-            <Text style={[styles.badgeText, { color: amber }]}>
-              LV {data.level}
-            </Text>
-          </View>
-        )}
+        <View
+          style={[
+            styles.badgePill,
+            { backgroundColor: topPillBg, borderColor: topPillBorder },
+          ]}
+        >
+          {data.isNewPb || data.activePb > 0 ? (
+            <Trophy size={10.5} color={topPillColor} strokeWidth={2.5} />
+          ) : isInf ? (
+            <InfinityIcon size={11} color={topPillColor} strokeWidth={2.4} />
+          ) : null}
+          <Text style={[styles.badgeText, { color: topPillColor }]}>
+            {topPillLabel}
+          </Text>
+        </View>
       </View>
 
       {/* Hero Centerpiece: Giant Flex Stat + Grounded Knight Mascot */}
@@ -349,7 +367,52 @@ export const CalcBlitzShareCard = React.memo(function CalcBlitzShareCard({
         ))}
       </View>
 
-      {/* Authentic Footer Stamp: XP progress + Date */}
+      {/* Integrated Personal Best Chase Band (inside the single flex card) */}
+      <View style={[styles.pbBand, { borderTopColor: hairline }]}>
+        <View style={styles.pbBandTop}>
+          <View style={styles.pbBandLeft}>
+            <Trophy
+              size={13}
+              color={data.isNewPb ? emerald : amber}
+              strokeWidth={2.3}
+            />
+            <Text style={[styles.pbEyebrow, { color: inkMuted }]}>
+              {isInf ? 'ENDLESS BEST' : `${data.durationSec}S BEST`}
+            </Text>
+            <Text style={[styles.pbValueInline, { color: inkPrimary }]}>
+              {data.activePb > 0 ? data.activePb : '—'}
+            </Text>
+            <Text style={[styles.pbUnitInline, { color: inkSecondary }]}>
+              {pbUnit}
+            </Text>
+          </View>
+
+          <Text
+            style={[
+              styles.pbDelta,
+              {
+                color: data.isNewPb ? emerald : isTied ? amber : inkMuted,
+              },
+            ]}
+          >
+            {pbDeltaText}
+          </Text>
+        </View>
+
+        <View style={[styles.pbBarTrack, { backgroundColor: theme.track }]}>
+          <View
+            style={[
+              styles.pbBarFill,
+              {
+                width: `${Math.round(pbRatio * 100)}%`,
+                backgroundColor: data.isNewPb ? emerald : amber,
+              },
+            ]}
+          />
+        </View>
+      </View>
+
+      {/* Authentic Footer Stamp: XP progress + lifetime stats + date */}
       <View style={[styles.footerStrip, { borderTopColor: hairline }]}>
         <View style={styles.xpFooterLeft}>
           <Text style={[styles.xpText, { color: amber }]}>
@@ -369,7 +432,7 @@ export const CalcBlitzShareCard = React.memo(function CalcBlitzShareCard({
           <Text
             style={[
               styles.lvFooterText,
-              { color: data.leveledUp ? emerald : inkMuted },
+              { color: data.leveledUp ? emerald : inkSecondary },
             ]}
           >
             {data.leveledUp ? `LV ${data.level} UP!` : `LV ${data.level}`}
@@ -377,7 +440,7 @@ export const CalcBlitzShareCard = React.memo(function CalcBlitzShareCard({
         </View>
 
         <Text style={[styles.dateStamp, { color: inkMuted }]}>
-          {shortDateStamp()}
+          {data.totalSolvedLifetime} solved · {shortDateStamp()}
         </Text>
       </View>
     </View>
@@ -393,8 +456,8 @@ const styles = StyleSheet.create({
   },
   braunCornerMark: {
     position: 'absolute',
-    right: -18,
-    top: -16,
+    right: -20,
+    top: 52,
   },
   topRow: {
     flexDirection: 'row',
@@ -513,6 +576,56 @@ const styles = StyleSheet.create({
     fontSize: 19,
     letterSpacing: -0.4,
     fontVariant: ['tabular-nums'],
+  },
+  pbBand: {
+    paddingHorizontal: 20,
+    paddingVertical: 15,
+    gap: 9,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    zIndex: 2,
+  },
+  pbBandTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  pbBandLeft: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 6,
+  },
+  pbEyebrow: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 10,
+    letterSpacing: 1.15,
+    marginRight: 2,
+  },
+  pbValueInline: {
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontSize: 17,
+    letterSpacing: -0.4,
+    fontVariant: ['tabular-nums'],
+  },
+  pbUnitInline: {
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontSize: 11.5,
+  },
+  pbDelta: {
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontSize: 10.5,
+    letterSpacing: 0.4,
+    fontVariant: ['tabular-nums'],
+  },
+  pbBarTrack: {
+    height: 4,
+    borderRadius: 2,
+    overflow: 'hidden',
+    width: '100%',
+  },
+  pbBarFill: {
+    height: '100%',
+    borderRadius: 2,
   },
   footerStrip: {
     flexDirection: 'row',
