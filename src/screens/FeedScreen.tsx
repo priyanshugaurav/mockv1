@@ -23,6 +23,7 @@ interface FeedScreenProps {
   onOpenTopics: () => void;
   liveElo: number;
   onDeltaElo: (delta: number) => void;
+  onExit?: () => void;
 }
 
 type FeedStage = 'chooser' | 'joining' | 'session';
@@ -44,6 +45,7 @@ export const FeedScreen = React.memo(function FeedScreen({
   onOpenTopics,
   liveElo,
   onDeltaElo,
+  onExit,
 }: FeedScreenProps) {
   const [stage, setStage] = useState<FeedStage>('chooser');
   const [sessionKind, setSessionKind] = useState<FeedSessionKind>('solo');
@@ -107,6 +109,7 @@ export const FeedScreen = React.memo(function FeedScreen({
           onToggleTheme={onToggleTheme}
           onOpenTopics={onOpenTopics}
           onSelectMode={handleSelectMode}
+          onExit={onExit}
         />
       </View>
 

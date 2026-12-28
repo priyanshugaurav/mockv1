@@ -17,7 +17,7 @@ import Svg, {
   RadialGradient,
   Stop,
 } from 'react-native-svg';
-import { ArrowRight, User } from 'lucide-react-native';
+import { ArrowLeft, ArrowRight, User } from 'lucide-react-native';
 import { CharacterMascot } from './CharacterMascot';
 import { MoonIcon, SunIcon } from './icons/NavIcons';
 import { PeerAvatarStack } from './PeerChatSheet';
@@ -39,6 +39,7 @@ interface FeedModeChooserProps {
   onToggleTheme: () => void;
   onOpenTopics: () => void;
   onSelectMode: (kind: FeedSessionKind) => void;
+  onExit?: () => void;
 }
 
 /**
@@ -286,6 +287,7 @@ export const FeedModeChooser = React.memo(function FeedModeChooser({
   onToggleTheme,
   onOpenTopics,
   onSelectMode,
+  onExit,
 }: FeedModeChooserProps) {
   const insets = useSafeAreaInsets();
   const { height: screenHeight } = useWindowDimensions();
@@ -342,9 +344,20 @@ export const FeedModeChooser = React.memo(function FeedModeChooser({
       >
         {/* Minimal airy header matching Calc Blitz */}
         <View style={styles.headerRow}>
-          <Text style={[styles.brandText, { color: theme.textPrimary }]}>
-            Practice
-          </Text>
+          <View style={styles.headerLeft}>
+            {onExit ? (
+              <ScaleButton
+                style={styles.bareBackBtn}
+                onPress={onExit}
+                accessibilityLabel="Back to Home"
+              >
+                <ArrowLeft size={19} color={theme.textPrimary} strokeWidth={2.2} />
+              </ScaleButton>
+            ) : null}
+            <Text style={[styles.brandText, { color: theme.textPrimary }]}>
+              Practice
+            </Text>
+          </View>
 
           <View style={styles.headerRight}>
             <ScaleButton
@@ -536,6 +549,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     height: 38,
+  },
+  headerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  bareBackBtn: {
+    height: 36,
+    paddingRight: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   brandText: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',

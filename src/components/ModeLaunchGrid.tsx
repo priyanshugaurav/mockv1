@@ -13,7 +13,7 @@ import { ThemePalette } from '../theme/colors';
 
 export type PracticeModeId =
   | 'mini-mock'
-  | 'skip-or-solve'
+  | 'practice'
   | 'calc-blitz'
   | 'sprint-9pm';
 
@@ -37,11 +37,11 @@ export const PRACTICE_MODES: PracticeModeCardMeta[] = [
     isPrimary: true,
   },
   {
-    id: 'skip-or-solve',
-    title: 'Skip-or-Solve',
-    eyebrow: '5S TRAP DRILL',
-    ctaLabel: 'Play',
-    kicker: '5S TRAP DRILL · REFLEX',
+    id: 'practice',
+    title: 'Practice',
+    eyebrow: 'SOLO & GROUP',
+    ctaLabel: 'Open',
+    kicker: 'SOLO & GROUP · PYQ FEED',
   },
   {
     id: 'calc-blitz',
@@ -84,29 +84,29 @@ function getKeycapPalette(
   if (id === 'mini-mock') {
     return dark
       ? {
-          bg: '#EFECE6',
-          ledge: '#B7AEA0',
-          border: '#E2DBD0',
-          bevel: '#FFFFFF',
-          title: '#141215',
-          eyebrow: '#6C655D',
-          pillBg: '#181619',
-          pillLedge: '#080709',
-          pillBorder: '#2A272C',
-          pillText: '#FAF8F4',
-        }
+        bg: '#EFECE6',
+        ledge: '#B7AEA0',
+        border: '#E2DBD0',
+        bevel: '#FFFFFF',
+        title: '#141215',
+        eyebrow: '#6C655D',
+        pillBg: '#181619',
+        pillLedge: '#080709',
+        pillBorder: '#2A272C',
+        pillText: '#FAF8F4',
+      }
       : {
-          bg: '#1E1B18',
-          ledge: '#090807',
-          border: '#2D2926',
-          bevel: '#3F3A36',
-          title: '#FAF8F4',
-          eyebrow: '#A8A29E',
-          pillBg: '#FAF8F4',
-          pillLedge: '#C7BEB2',
-          pillBorder: '#FFFFFF',
-          pillText: '#1E1B18',
-        };
+        bg: '#1E1B18',
+        ledge: '#090807',
+        border: '#2D2926',
+        bevel: '#3F3A36',
+        title: '#FAF8F4',
+        eyebrow: '#A8A29E',
+        pillBg: '#FAF8F4',
+        pillLedge: '#C7BEB2',
+        pillBorder: '#FFFFFF',
+        pillText: '#1E1B18',
+      };
   }
 
   // Unified matte editorial keycap surface for the 3 secondary modes
@@ -285,7 +285,7 @@ function CardMark({
     );
   }
 
-  if (id === 'skip-or-solve') {
+  if (id === 'practice') {
     const ink = theme.isDark ? '#F7F5F2' : '#1E1B18';
     return (
       <Svg
@@ -295,32 +295,51 @@ function CardMark({
         style={styles.markTopRight}
         pointerEvents="none"
       >
-        {/* Minimal orthogonal decision cross-hair (Skip × / Solve ✓) */}
-        <Line
-          x1={24}
-          y1={56}
-          x2={72}
-          y2={8}
-          stroke={ink}
-          strokeOpacity={0.1}
-          strokeWidth={1.1}
-        />
-        <Path
-          d="M34 18 L42 26 M42 18 L34 26"
-          stroke={ink}
-          strokeOpacity={0.2}
-          strokeWidth={1.7}
-          strokeLinecap="round"
-        />
-        <Path
-          d="M55 43 L59.5 47.5 L68 38"
-          stroke={ink}
-          strokeOpacity={0.32}
-          strokeWidth={1.8}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          fill="none"
-        />
+        {/* Minimal stacked practice cards mark */}
+        <G rotation={-8} origin="56, 36">
+          <Rect
+            x={34}
+            y={12}
+            width={34}
+            height={42}
+            rx={6}
+            fill="none"
+            stroke={ink}
+            strokeOpacity={0.14}
+            strokeWidth={1.3}
+          />
+          <Rect
+            x={42}
+            y={18}
+            width={34}
+            height={42}
+            rx={6}
+            fill={theme.isDark ? '#1D1C22' : '#F7F3ED'}
+            stroke={ink}
+            strokeOpacity={0.26}
+            strokeWidth={1.4}
+          />
+          <Line
+            x1={49}
+            y1={30}
+            x2={69}
+            y2={30}
+            stroke={theme.accentCrimson}
+            strokeOpacity={0.68}
+            strokeWidth={1.8}
+            strokeLinecap="round"
+          />
+          <Line
+            x1={49}
+            y1={38}
+            x2={65}
+            y2={38}
+            stroke={ink}
+            strokeOpacity={0.2}
+            strokeWidth={1.5}
+            strokeLinecap="round"
+          />
+        </G>
       </Svg>
     );
   }
@@ -475,22 +494,22 @@ function ModeCard({
 
   const entranceStyle = entranceAnim
     ? {
-        opacity: entranceAnim,
-        transform: [
-          {
-            translateY: entranceAnim.interpolate({
-              inputRange: [0, 1],
-              outputRange: [24, 0],
-            }),
-          },
-          {
-            scale: entranceAnim.interpolate({
-              inputRange: [0, 1],
-              outputRange: [0.93, 1],
-            }),
-          },
-        ],
-      }
+      opacity: entranceAnim,
+      transform: [
+        {
+          translateY: entranceAnim.interpolate({
+            inputRange: [0, 1],
+            outputRange: [24, 0],
+          }),
+        },
+        {
+          scale: entranceAnim.interpolate({
+            inputRange: [0, 1],
+            outputRange: [0.93, 1],
+          }),
+        },
+      ],
+    }
     : undefined;
 
   return (

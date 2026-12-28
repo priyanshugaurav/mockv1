@@ -18,7 +18,6 @@ import Svg, {
   Stop,
 } from 'react-native-svg';
 import {
-  FeedIcon,
   HomeIcon,
   MistakesIcon,
   ShieldIcon,
@@ -26,7 +25,7 @@ import {
 } from './icons/NavIcons';
 import { ThemePalette } from '../theme/colors';
 
-export type TabId = 'home' | 'feed' | 'rank' | 'mistakes' | 'profile';
+export type TabId = 'home' | 'rank' | 'mistakes' | 'profile';
 
 interface TabItem {
   id: TabId;
@@ -46,19 +45,6 @@ const TABS: TabItem[] = [
     label: 'HOME',
     renderIcon: ({ color, size, filled, cutoutColor }) => (
       <HomeIcon
-        color={color}
-        size={size}
-        strokeWidth={1.85}
-        filled={filled}
-        cutoutColor={cutoutColor}
-      />
-    ),
-  },
-  {
-    id: 'feed',
-    label: 'FEED',
-    renderIcon: ({ color, size, filled, cutoutColor }) => (
-      <FeedIcon
         color={color}
         size={size}
         strokeWidth={1.85}

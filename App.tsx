@@ -52,7 +52,6 @@ import {
 } from './src/components/TopicsBottomSheet';
 import { PracticeScreen } from './src/screens/PracticeScreen';
 import { CalcBlitzScreen } from './src/screens/CalcBlitzScreen';
-import { SkipOrSolveScreen } from './src/screens/SkipOrSolveScreen';
 import { FeedScreen } from './src/screens/FeedScreen';
 import { PracticeSplash } from './src/components/PracticeSplash';
 import {
@@ -89,7 +88,6 @@ function HomeScreen() {
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
   const [isDark, setIsDark] = useState(true);
   const [activeTab, setActiveTab] = useState<TabId>('home');
-  const [feedMounted, setFeedMounted] = useState(false);
   const [activeMode, setActiveMode] = useState<PracticeModeCardMeta>(
     PRACTICE_MODES[0]
   );
@@ -116,10 +114,8 @@ function HomeScreen() {
   const [eloPopScale] = useState(() => new Animated.Value(1));
   const [homeExitAnim] = useState(() => new Animated.Value(1));
   const [handoffAnim] = useState(() => new Animated.Value(0));
-  const [feedTabAnim] = useState(() => new Animated.Value(0));
 
   const theme = isDark ? DARK_THEME : LIGHT_THEME;
-  const isFeedTab = activeTab === 'feed';
 
   useEffect(() => {
     setStatusBarStyle(isDark ? 'light' : 'dark', true);
@@ -150,7 +146,7 @@ function HomeScreen() {
   }, [topAnim, heroAnim, lowerAnim]);
 
   // Pause idle mascot float whenever Home isn't visible
-  const isHomeVisible = showHome && !showPractice && !isFeedTab;
+  const isHomeVisible = showHome && !showPractice;
   useEffect(() => {
     if (!isHomeVisible) {
       mascotFloat.stopAnimation();
@@ -402,38 +398,9 @@ function HomeScreen() {
     setTopicsSheetOpen(false);
   }, []);
 
-  // Pre-warm FEED tab cleanly after Home finishes settling
-  useEffect(() => {
-    if (feedMounted) return;
-    const timer = setTimeout(() => {
-      setFeedMounted(true);
-    }, 520);
-    return () => clearTimeout(timer);
-  }, [feedMounted]);
-
-  const handleTabChange = useCallback(
-    (tab: TabId) => {
-      const target = tab === 'feed' ? 1 : 0;
-      const animateSlide = () => {
-        feedTabAnim.stopAnimation();
-        Animated.timing(feedTabAnim, {
-          toValue: target,
-          duration: 155,
-          easing: Easing.out(Easing.cubic),
-          useNativeDriver: true,
-        }).start();
-      };
-
-      setActiveTab(tab);
-      if (tab === 'feed' && !feedMounted) {
-        setFeedMounted(true);
-        requestAnimationFrame(animateSlide);
-        return;
-      }
-      animateSlide();
-    },
-    [feedMounted, feedTabAnim]
-  );
+  const handleTabChange = useCallback((tab: TabId) => {
+    setActiveTab(tab);
+  }, []);
 
   const handleSetSelectedSubTopics = useCallback((selectedIds: string[]) => {
     const allowed = new Set(selectedIds);
@@ -463,32 +430,6 @@ function HomeScreen() {
     outputRange: [screenWidth, 0],
   });
 
-  const homeTabStyle = {
-    transform: [
-      {
-        translateX: feedTabAnim.interpolate({
-          inputRange: [0, 1],
-          outputRange: [0, -screenWidth],
-        }),
-      },
-    ],
-  };
-
-  const feedTabStyle = {
-    transform: [
-      {
-        translateX: feedTabAnim.interpolate({
-          inputRange: [0, 1],
-          outputRange: [screenWidth, 0],
-        }),
-      },
-    ],
-  };
-
-  const feedEdgeBorder = isDark
-    ? 'rgba(255, 255, 255, 0.08)'
-    : 'rgba(30, 27, 24, 0.08)';
-
   return (
     <View
       style={[
@@ -512,17 +453,15 @@ function HomeScreen() {
             },
           ]}
         >
-          {/* Main tab stage above persistent 5-tab navigation */}
+          {/* Main tab stage above persistent 4-tab navigation */}
           <View style={styles.tabStage}>
-            <Animated.View
-              pointerEvents={isFeedTab ? 'none' : 'auto'}
+            <View
               style={[
                 StyleSheet.absoluteFill,
                 styles.homeTabPane,
                 {
                   paddingTop: Math.max(insets.top, 16) + 4,
                 },
-                homeTabStyle,
               ]}
             >
 
@@ -669,33 +608,7 @@ function HomeScreen() {
               isActive={isHomeVisible}
             />
           </Animated.View>
-            </Animated.View>
-
-            {/* FEED Tab: Relaxed MCQ Reel Practice (pre-warmed Instagram-style slide) */}
-            {feedMounted ? (
-              <Animated.View
-                pointerEvents={isFeedTab ? 'auto' : 'none'}
-                style={[
-                  StyleSheet.absoluteFill,
-                  styles.feedTabPane,
-                  { borderLeftColor: feedEdgeBorder },
-                  feedTabStyle,
-                ]}
-              >
-                <FeedScreen
-                  theme={theme}
-                  isDark={isDark}
-                  onToggleTheme={handleToggleTheme}
-                  language={selectedLang}
-                  onLanguageChange={setSelectedLang}
-                  chapters={chapters}
-                  topicCount={selectedCount}
-                  onOpenTopics={handleOpenTopicsSheet}
-                  liveElo={displayedElo}
-                  onDeltaElo={handleDeltaElo}
-                />
-              </Animated.View>
-            ) : null}
+            </View>
           </View>
 
           {/* 4. Hairline-Notch 5-Tab Bottom Navigation (shares single Home background) */}
@@ -721,8 +634,20 @@ function HomeScreen() {
         >
           {activeMode.id === 'calc-blitz' ? (
             <CalcBlitzScreen theme={theme} onExit={handleExitPractice} />
-          ) : activeMode.id === 'skip-or-solve' ? (
-            <SkipOrSolveScreen theme={theme} onExit={handleExitPractice} />
+          ) : activeMode.id === 'practice' ? (
+            <FeedScreen
+              theme={theme}
+              isDark={isDark}
+              onToggleTheme={handleToggleTheme}
+              language={selectedLang}
+              onLanguageChange={setSelectedLang}
+              chapters={chapters}
+              topicCount={selectedCount}
+              onOpenTopics={handleOpenTopicsSheet}
+              liveElo={displayedElo}
+              onDeltaElo={handleDeltaElo}
+              onExit={handleExitPractice}
+            />
           ) : (
             <PracticeScreen
               theme={theme}
