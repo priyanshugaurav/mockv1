@@ -1,16 +1,24 @@
-import React, { useState } from 'react';
-import {
-  Animated,
-  Easing,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import React, { useCallback, useEffect, useId } from 'react';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withRepeat,
+  withSequence,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
+import Svg, {
+  Circle,
+  Defs,
+  Ellipse,
+  RadialGradient,
+  Stop,
+} from 'react-native-svg';
 import { ArrowRight, User } from 'lucide-react-native';
 import { CharacterMascot } from './CharacterMascot';
-import { getFeedAccentColor } from './FeedBackdrop';
 import { MoonIcon, SunIcon } from './icons/NavIcons';
 import { PeerAvatarStack } from './PeerChatSheet';
 import { ScaleButton } from './ScaleButton';
@@ -33,82 +41,243 @@ interface FeedModeChooserProps {
   onSelectMode: (kind: FeedSessionKind) => void;
 }
 
-const EASE_OUT = Easing.out(Easing.cubic);
+/**
+ * Pure radial-lit Knight medallion matching Calc Blitz & Home's DottedStatsRing:
+ * soft RadialGradient stage, grounded floor shadow ellipse, crisp circular
+ * track & terracotta accent arc with glowing tip dot.
+ */
+const PracticeMedallion = React.memo(function PracticeMedallion({
+  theme,
+  size,
+  accentColor,
+  children,
+}: {
+  theme: ThemePalette;
+  size: number;
+  accentColor: string;
+  children: React.ReactNode;
+}) {
+  const rawUid = useId();
+  const gradId = `pracGlow-${rawUid.replace(/[^a-zA-Z0-9]/g, '')}`;
+  const center = size / 2;
+  const strokeWidth = 4;
+  const radius = center - strokeWidth - 5;
+  const medallionRadius = radius - 7;
+  const circumference = 2 * Math.PI * radius;
+  const progress = 0.72;
+  const strokeDashoffset = circumference * (1 - progress);
 
-interface TactileCardProps {
+  const tipAngle = progress * 2 * Math.PI - Math.PI / 2;
+  const tipX = center + radius * Math.cos(tipAngle);
+  const tipY = center + radius * Math.sin(tipAngle);
+
+  return (
+    <View
+      style={{
+        width: size,
+        height: size,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      <Svg
+        width={size}
+        height={size}
+        style={StyleSheet.absoluteFill}
+        pointerEvents="none"
+      >
+        <Defs>
+          <RadialGradient id={gradId} cx="50%" cy="46%" r="55%">
+            <Stop
+              offset="0%"
+              stopColor={theme.medallionCenter}
+              stopOpacity="1"
+            />
+            <Stop
+              offset="100%"
+              stopColor={theme.medallionEdge}
+              stopOpacity="1"
+            />
+          </RadialGradient>
+        </Defs>
+
+        <Circle
+          cx={center}
+          cy={center}
+          r={medallionRadius}
+          fill={`url(#${gradId})`}
+          stroke={theme.border}
+          strokeWidth={1}
+        />
+
+        <Ellipse
+          cx={center}
+          cy={center + medallionRadius * 0.62}
+          rx={medallionRadius * 0.38}
+          ry={Math.max(4, medallionRadius * 0.085)}
+          fill={theme.isDark ? '#060508' : '#C9BFB2'}
+          opacity={theme.isDark ? 0.62 : 0.42}
+        />
+
+        <Circle
+          cx={center}
+          cy={center}
+          r={radius}
+          fill="none"
+          stroke={theme.track}
+          strokeWidth={strokeWidth}
+        />
+
+        <Circle
+          cx={center}
+          cy={center}
+          r={radius}
+          fill="none"
+          stroke={accentColor}
+          strokeWidth={strokeWidth}
+          strokeDasharray={`${circumference}`}
+          strokeDashoffset={`${strokeDashoffset}`}
+          strokeLinecap="round"
+          transform={`rotate(-90 ${center} ${center})`}
+        />
+
+        <Circle
+          cx={tipX}
+          cy={tipY}
+          r={strokeWidth * 1.9}
+          fill={accentColor}
+          opacity={0.18}
+        />
+        <Circle cx={tipX} cy={tipY} r={strokeWidth * 0.95} fill={accentColor} />
+      </Svg>
+
+      {children}
+    </View>
+  );
+});
+
+/**
+ * Subtle concentric live-room pulse rings softly clipped inside the top-right
+ * corner of the Study Group keycap card (mirroring Calc Blitz's etched mark).
+ */
+const RoomSignalMark = React.memo(function RoomSignalMark({
+  ink,
+  accent,
+}: {
+  ink: string;
+  accent: string;
+}) {
+  return (
+    <Svg
+      width={112}
+      height={112}
+      viewBox="0 0 112 112"
+      style={styles.roomMark}
+      pointerEvents="none"
+    >
+      <Circle
+        cx={78}
+        cy={34}
+        r={52}
+        fill="none"
+        stroke={ink}
+        strokeOpacity={0.055}
+        strokeWidth={1.2}
+      />
+      <Circle
+        cx={78}
+        cy={34}
+        r={35}
+        fill="none"
+        stroke={ink}
+        strokeOpacity={0.075}
+        strokeWidth={1.2}
+      />
+      <Circle
+        cx={78}
+        cy={34}
+        r={18}
+        fill={accent}
+        fillOpacity={0.08}
+        stroke={accent}
+        strokeOpacity={0.22}
+        strokeWidth={1.2}
+      />
+    </Svg>
+  );
+});
+
+interface KeycapCardProps {
   children: React.ReactNode;
   bg: string;
   ledge: string;
   border: string;
-  bevel: string;
-  padding?: 'hero' | 'compact';
+  variant: 'hero' | 'compact';
   onPress: () => void;
   accessibilityLabel: string;
 }
 
-function TactileCard({
+const KeycapCard = React.memo(function KeycapCard({
   children,
   bg,
   ledge,
   border,
-  bevel,
-  padding = 'hero',
+  variant,
   onPress,
   accessibilityLabel,
-}: TactileCardProps) {
-  const [pressAnim] = useState(() => new Animated.Value(0));
+}: KeycapCardProps) {
+  const pressSV = useSharedValue(0);
+  const depth = variant === 'hero' ? 4.5 : 3.5;
 
-  const translateY = pressAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0, 3],
-  });
+  const faceStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: pressSV.value * depth }],
+  }));
+
+  const handlePressIn = useCallback(() => {
+    pressSV.set(withTiming(1, { duration: 42 }));
+  }, [pressSV]);
+
+  const handlePressOut = useCallback(() => {
+    pressSV.set(withSpring(0, { damping: 18, stiffness: 420 }));
+  }, [pressSV]);
+
+  const handlePress = useCallback(() => {
+    hapticLight();
+    onPress();
+  }, [onPress]);
 
   return (
-    <View style={[styles.cardWell, { backgroundColor: ledge }]}>
-      <Animated.View style={{ transform: [{ translateY }] }}>
-        <Pressable
+    <Pressable
+      onPressIn={handlePressIn}
+      onPressOut={handlePressOut}
+      onPress={handlePress}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+    >
+      <View
+        style={[
+          variant === 'hero' ? styles.heroWell : styles.compactWell,
+          { backgroundColor: ledge },
+        ]}
+      >
+        <Animated.View
           style={[
-            padding === 'hero' ? styles.heroCard : styles.compactCard,
-            {
-              backgroundColor: bg,
-              borderColor: border,
-              borderTopColor: bevel,
-            },
+            variant === 'hero' ? styles.heroFace : styles.compactFace,
+            { backgroundColor: bg, borderColor: border },
+            faceStyle,
           ]}
-          onPressIn={() => {
-            Animated.timing(pressAnim, {
-              toValue: 1,
-              duration: 40,
-              easing: EASE_OUT,
-              useNativeDriver: true,
-            }).start();
-          }}
-          onPressOut={() => {
-            Animated.timing(pressAnim, {
-              toValue: 0,
-              duration: 110,
-              easing: EASE_OUT,
-              useNativeDriver: true,
-            }).start();
-          }}
-          onPress={() => {
-            hapticLight();
-            onPress();
-          }}
-          accessibilityRole="button"
-          accessibilityLabel={accessibilityLabel}
         >
           {children}
-        </Pressable>
-      </Animated.View>
-    </View>
+        </Animated.View>
+      </View>
+    </Pressable>
   );
-}
+});
 
 /**
- * Editorial, pill-free entry hub on the FEED tab contrasting a featured
- * Study Group room card (142 live rooms, 1,840+ studying) against a calm
- * compact Solo Practice strip.
+ * Practice mode entry hub unified with Calc Blitz & Home's visual language:
+ * pure radial-lit Knight medallion + grounded 3D physical keyWell cards
+ * (inverted hero Study Group card + calm matte Solo Practice card).
  */
 export const FeedModeChooser = React.memo(function FeedModeChooser({
   theme,
@@ -119,32 +288,59 @@ export const FeedModeChooser = React.memo(function FeedModeChooser({
   onSelectMode,
 }: FeedModeChooserProps) {
   const insets = useSafeAreaInsets();
-  const accent = getFeedAccentColor(isDark);
+  const { height: screenHeight } = useWindowDimensions();
+  const isCompact = screenHeight < 710;
+  const mascotFloatY = useSharedValue(0);
 
-  const groupBg = isDark ? '#16171A' : '#FAF8F4';
-  const groupLedge = isDark ? '#070709' : '#CBC3B8';
-  const groupBorder = isDark
-    ? 'rgba(91, 174, 126, 0.24)'
-    : 'rgba(46, 107, 76, 0.22)';
-  const groupBevel = isDark ? '#32343A' : '#FFFFFF';
+  useEffect(() => {
+    mascotFloatY.set(
+      withRepeat(
+        withSequence(
+          withTiming(-4, { duration: 1800, easing: Easing.inOut(Easing.sin) }),
+          withTiming(0, { duration: 1800, easing: Easing.inOut(Easing.sin) })
+        ),
+        -1,
+        true
+      )
+    );
+  }, [mascotFloatY]);
 
-  const soloBg = isDark ? '#131317' : '#F3EFE9';
-  const soloLedge = isDark ? '#070709' : '#CBC3B8';
-  const soloBorder = isDark ? '#25252B' : '#DCD4C9';
-  const soloBevel = isDark ? '#2F2F37' : '#FAF8F4';
+  const mascotFloatStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: mascotFloatY.value }],
+  }));
 
-  const mutedInk = isDark ? '#96938D' : '#66615B';
+  const accent = theme.accentCrimson;
+
+  // Featured Study Group: inverted warm parchment (Dark) / obsidian ink (Light)
+  const groupBg = isDark ? '#EFECE6' : '#1E1B18';
+  const groupLedge = isDark ? '#B7AEA0' : '#090807';
+  const groupBorder = isDark ? '#E2DBD0' : '#2D2926';
+  const groupInk = isDark ? '#141215' : '#FAF8F4';
+  const groupMuted = isDark ? '#6C655D' : '#A8A29E';
+  const groupDivider = isDark
+    ? 'rgba(20, 18, 21, 0.1)'
+    : 'rgba(250, 248, 244, 0.12)';
+  const joinPillBg = isDark ? '#181619' : '#FAF8F4';
+  const joinPillText = isDark ? '#FAF8F4' : '#1E1B18';
+
+  // Secondary Solo Practice: matte editorial keycap matching Calc Blitz keys
+  const soloBg = isDark ? '#1D1C22' : '#FAF8F4';
+  const soloLedge = isDark ? '#0B0A0E' : '#CBC2B6';
+  const soloBorder = isDark ? '#2E2C36' : '#DDD5C9';
+  const soloMuted = theme.textSecondary;
+
+  const heroRingSize = isCompact ? 150 : 176;
+  const mascotSize = Math.round(heroRingSize * 0.66);
 
   return (
     <View style={styles.root}>
-
       <View
         style={[
           styles.inner,
-          { paddingTop: Math.max(insets.top, 14) + 6 },
+          { paddingTop: Math.max(insets.top, 12) + 6 },
         ]}
       >
-        {/* Bare Editorial Header (no floating pills) */}
+        {/* Minimal airy header matching Calc Blitz */}
         <View style={styles.headerRow}>
           <Text style={[styles.brandText, { color: theme.textPrimary }]}>
             Practice
@@ -156,7 +352,9 @@ export const FeedModeChooser = React.memo(function FeedModeChooser({
               onPress={onOpenTopics}
               accessibilityLabel="Filter Maths Topics"
             >
-              <Text style={[styles.bareActionText, { color: mutedInk }]}>
+              <Text
+                style={[styles.bareActionText, { color: theme.textSecondary }]}
+              >
                 {topicCount} Topics
               </Text>
             </ScaleButton>
@@ -175,35 +373,44 @@ export const FeedModeChooser = React.memo(function FeedModeChooser({
           </View>
         </View>
 
-        {/* Centered Mascot Hero with Live Platform Pulse */}
-        <View style={styles.heroBlock}>
-          <CharacterMascot size={102} />
-
-          <Text style={[styles.heroTitle, { color: theme.textPrimary }]}>
-            How do you want to drill?
-          </Text>
+        {/* Centered Pure Home/Calc-Blitz Knight Medallion */}
+        <View style={styles.heroStage}>
+          <PracticeMedallion
+            theme={theme}
+            size={heroRingSize}
+            accentColor={accent}
+          >
+            <Animated.View style={mascotFloatStyle}>
+              <CharacterMascot size={mascotSize} />
+            </Animated.View>
+          </PracticeMedallion>
 
           <View style={styles.liveCountLine}>
             <View style={[styles.liveDot, { backgroundColor: accent }]} />
-            <Text style={[styles.liveCountText, { color: mutedInk }]}>
+            <Text style={[styles.liveCountText, { color: theme.textSecondary }]}>
               {ACTIVE_STUDYING_COUNT.toLocaleString('en-US')}+ studying across{' '}
               {LIVE_ROOMS_COUNT} live rooms
             </Text>
           </View>
+
+          <Text style={[styles.heroTitle, { color: theme.textPrimary }]}>
+            How do you want to drill?
+          </Text>
         </View>
 
-        {/* Asymmetric Two-Choice Stack: Featured Study Group + Calm Solo Strip */}
+        {/* Grounded 3D Physical Keycap Deck */}
         <View style={styles.cardsStack}>
-          {/* Featured Card: Study Group */}
-          <TactileCard
+          {/* Featured Inverted Card: Study Group */}
+          <KeycapCard
             bg={groupBg}
             ledge={groupLedge}
             border={groupBorder}
-            bevel={groupBevel}
-            padding="hero"
+            variant="hero"
             onPress={() => onSelectMode('group')}
             accessibilityLabel="Join Study Group Room 142 with 12 others"
           >
+            <RoomSignalMark ink={groupInk} accent={accent} />
+
             <View style={styles.groupTopRow}>
               <PeerAvatarStack
                 theme={theme}
@@ -213,17 +420,17 @@ export const FeedModeChooser = React.memo(function FeedModeChooser({
 
               <View style={styles.liveRoomMeta}>
                 <View style={[styles.liveDot, { backgroundColor: accent }]} />
-                <Text style={[styles.liveRoomLabel, { color: mutedInk }]}>
+                <Text style={[styles.liveRoomLabel, { color: groupMuted }]}>
                   {LIVE_ROOMS_COUNT} live rooms
                 </Text>
               </View>
             </View>
 
             <View style={styles.groupBody}>
-              <Text style={[styles.groupTitle, { color: theme.textPrimary }]}>
+              <Text style={[styles.groupTitle, { color: groupInk }]}>
                 Study Group
               </Text>
-              <Text style={[styles.groupDesc, { color: mutedInk }]}>
+              <Text style={[styles.groupDesc, { color: groupMuted }]}>
                 Join {GROUP_OTHER_PEERS} others solving live · share questions
                 in chat
               </Text>
@@ -232,72 +439,82 @@ export const FeedModeChooser = React.memo(function FeedModeChooser({
             <View
               style={[
                 styles.groupFooter,
-                {
-                  borderTopColor: isDark
-                    ? 'rgba(255,255,255,0.07)'
-                    : 'rgba(30,27,24,0.08)',
-                },
+                { borderTopColor: groupDivider },
               ]}
             >
-              <Text style={[styles.roomTagText, { color: mutedInk }]}>
+              <Text style={[styles.roomTagText, { color: groupMuted }]}>
                 Room #{GROUP_ROOM_NUMBER} open
               </Text>
 
-              <View style={[styles.joinCta, { backgroundColor: accent }]}>
-                <Text
-                  style={[
-                    styles.joinCtaText,
-                    { color: isDark ? '#0B0F0D' : '#FFFFFF' },
-                  ]}
-                >
+              <View style={[styles.joinCta, { backgroundColor: joinPillBg }]}>
+                <Text style={[styles.joinCtaText, { color: joinPillText }]}>
                   Join Room
                 </Text>
-                <ArrowRight
-                  size={13.5}
-                  color={isDark ? '#0B0F0D' : '#FFFFFF'}
-                  strokeWidth={2.6}
-                />
+                <ArrowRight size={13.5} color={joinPillText} strokeWidth={2.6} />
               </View>
             </View>
-          </TactileCard>
+          </KeycapCard>
 
-          {/* Compact Secondary Card: Solo Practice */}
-          <TactileCard
+          {/* Compact Matte 3D Card: Solo Practice */}
+          <KeycapCard
             bg={soloBg}
             ledge={soloLedge}
             border={soloBorder}
-            bevel={soloBevel}
-            padding="compact"
+            variant="compact"
             onPress={() => onSelectMode('solo')}
             accessibilityLabel="Start Solo Practice"
           >
             <View style={styles.soloLeft}>
-              <User
-                size={19}
-                color={theme.textSecondary}
-                strokeWidth={2}
-              />
+              <View
+                style={[
+                  styles.soloIconWell,
+                  {
+                    backgroundColor: isDark
+                      ? 'rgba(255, 255, 255, 0.05)'
+                      : 'rgba(30, 27, 24, 0.055)',
+                    borderColor: isDark
+                      ? 'rgba(255, 255, 255, 0.08)'
+                      : 'rgba(30, 27, 24, 0.08)',
+                  },
+                ]}
+              >
+                <User size={17} color={theme.textPrimary} strokeWidth={2.1} />
+              </View>
+
               <View style={styles.soloTextCol}>
                 <Text style={[styles.soloTitle, { color: theme.textPrimary }]}>
                   Solo Practice
                 </Text>
-                <Text style={[styles.soloDesc, { color: mutedInk }]}>
+                <Text style={[styles.soloDesc, { color: soloMuted }]}>
                   Own pace · {topicCount} topics ready
                 </Text>
               </View>
             </View>
 
             <View style={styles.soloAction}>
-              <Text style={[styles.soloActionText, { color: theme.textSecondary }]}>
+              <Text
+                style={[styles.soloActionText, { color: theme.textSecondary }]}
+              >
                 Start
               </Text>
-              <ArrowRight
-                size={15}
-                color={theme.textSecondary}
-                strokeWidth={2.2}
-              />
+              <View
+                style={[
+                  styles.soloArrowCircle,
+                  {
+                    backgroundColor: isDark
+                      ? 'rgba(255, 255, 255, 0.07)'
+                      : 'rgba(30, 27, 24, 0.06)',
+                  },
+                ]}
+              >
+                <ArrowRight
+                  size={15}
+                  color={theme.textPrimary}
+                  strokeWidth={2.3}
+                />
+              </View>
             </View>
-          </TactileCard>
+          </KeycapCard>
         </View>
       </View>
     </View>
@@ -311,20 +528,19 @@ const styles = StyleSheet.create({
   },
   inner: {
     flex: 1,
-    paddingHorizontal: 20,
-    paddingBottom: 22,
-    justifyContent: 'space-between',
+    paddingHorizontal: 22,
+    paddingBottom: 18,
   },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    height: 36,
+    height: 38,
   },
   brandText: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 21,
-    letterSpacing: -0.5,
+    fontSize: 22,
+    letterSpacing: -0.6,
   },
   headerRight: {
     flexDirection: 'row',
@@ -344,23 +560,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  heroBlock: {
+
+  // PURE KNIGHT MEDALLION HERO
+  heroStage: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 10,
-    marginVertical: 6,
-  },
-  heroTitle: {
-    fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 27,
-    letterSpacing: -0.75,
-    textAlign: 'center',
-    marginTop: 4,
+    paddingBottom: 6,
   },
   liveCountLine: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    marginTop: 14,
   },
   liveDot: {
     width: 6,
@@ -369,34 +581,54 @@ const styles = StyleSheet.create({
   },
   liveCountText: {
     fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontSize: 13,
+    fontSize: 12,
+    letterSpacing: -0.1,
     fontVariant: ['tabular-nums'],
   },
+  heroTitle: {
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontSize: 26,
+    letterSpacing: -0.75,
+    textAlign: 'center',
+    marginTop: 4,
+  },
+
+  // GROUNDED 3D KEYCAP DECK
   cardsStack: {
     gap: 12,
   },
-  cardWell: {
+  heroWell: {
+    width: '100%',
+    borderRadius: 23,
+    paddingBottom: 5,
+  },
+  heroFace: {
     width: '100%',
     borderRadius: 21,
-    paddingBottom: 3.5,
+    borderWidth: 1,
+    paddingHorizontal: 19,
+    paddingTop: 18,
+    paddingBottom: 15,
+    gap: 14,
+    overflow: 'hidden',
+    position: 'relative',
   },
-  heroCard: {
+  roomMark: {
+    position: 'absolute',
+    right: -14,
+    top: -12,
+  },
+  compactWell: {
     width: '100%',
     borderRadius: 20,
-    borderWidth: 1,
-    borderTopWidth: 1.5,
-    paddingHorizontal: 18,
-    paddingTop: 18,
-    paddingBottom: 14,
-    gap: 16,
+    paddingBottom: 4,
   },
-  compactCard: {
+  compactFace: {
     width: '100%',
-    borderRadius: 19,
+    borderRadius: 18,
     borderWidth: 1,
-    borderTopWidth: 1.25,
-    paddingHorizontal: 18,
-    paddingVertical: 16,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -406,6 +638,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    zIndex: 2,
   },
   liveRoomMeta: {
     flexDirection: 'row',
@@ -418,24 +651,26 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   groupBody: {
-    gap: 4,
+    gap: 3,
+    zIndex: 2,
   },
   groupTitle: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 23,
+    fontSize: 22,
     letterSpacing: -0.5,
   },
   groupDesc: {
     fontFamily: 'PlusJakartaSans_500Medium',
-    fontSize: 13.5,
-    lineHeight: 19,
+    fontSize: 13,
+    lineHeight: 18,
   },
   groupFooter: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    borderTopWidth: 1,
-    paddingTop: 13,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: 12,
+    zIndex: 2,
   },
   roomTagText: {
     fontFamily: 'PlusJakartaSans_600SemiBold',
@@ -458,31 +693,46 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 13,
+    gap: 12,
     minWidth: 0,
+  },
+  soloIconWell: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   soloTextCol: {
     flex: 1,
-    gap: 2,
+    gap: 1.5,
     minWidth: 0,
   },
   soloTitle: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 17.5,
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontSize: 16.5,
     letterSpacing: -0.3,
   },
   soloDesc: {
     fontFamily: 'PlusJakartaSans_500Medium',
-    fontSize: 12.5,
+    fontSize: 12,
     fontVariant: ['tabular-nums'],
   },
   soloAction: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 7,
   },
   soloActionText: {
     fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 13,
+    fontSize: 12.5,
+  },
+  soloArrowCircle: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });
