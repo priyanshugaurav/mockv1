@@ -24,6 +24,7 @@ interface FeedScreenProps {
   liveElo: number;
   onDeltaElo: (delta: number) => void;
   onExit?: () => void;
+  startInGroupRoom?: boolean;
 }
 
 type FeedStage = 'chooser' | 'joining' | 'session';
@@ -46,11 +47,16 @@ export const FeedScreen = React.memo(function FeedScreen({
   liveElo,
   onDeltaElo,
   onExit,
+  startInGroupRoom = false,
 }: FeedScreenProps) {
-  const [stage, setStage] = useState<FeedStage>('chooser');
-  const [sessionKind, setSessionKind] = useState<FeedSessionKind>('solo');
-  const [sessionMounted, setSessionMounted] = useState(false);
-  const [sessionFade] = useState(() => new Animated.Value(0));
+  const [stage, setStage] = useState<FeedStage>(
+    startInGroupRoom ? 'session' : 'chooser'
+  );
+  const [sessionKind, setSessionKind] = useState<FeedSessionKind>(
+    startInGroupRoom ? 'group' : 'solo'
+  );
+  const [sessionMounted, setSessionMounted] = useState(startInGroupRoom);
+  const [sessionFade] = useState(() => new Animated.Value(startInGroupRoom ? 1 : 0));
 
   const handleSelectMode = useCallback(
     (kind: FeedSessionKind) => {
@@ -75,6 +81,10 @@ export const FeedScreen = React.memo(function FeedScreen({
   }, [sessionFade]);
 
   const handleBackToChooser = useCallback(() => {
+    if (startInGroupRoom && onExit) {
+      onExit();
+      return;
+    }
     // Flip stage immediately so chooser (already mounted underneath) takes input
     // with zero blank flash or cold-mount stall while Practice slides out
     setStage('chooser');
@@ -85,7 +95,7 @@ export const FeedScreen = React.memo(function FeedScreen({
       easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
     }).start();
-  }, [sessionFade]);
+  }, [onExit, sessionFade, startInGroupRoom]);
 
   const sessionSlideX = sessionFade.interpolate({
     inputRange: [0, 1],

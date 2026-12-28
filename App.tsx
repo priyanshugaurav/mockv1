@@ -54,6 +54,11 @@ import { PracticeScreen } from './src/screens/PracticeScreen';
 import { CalcBlitzScreen } from './src/screens/CalcBlitzScreen';
 import { MiniMockScreen } from './src/screens/MiniMockScreen';
 import { FeedScreen } from './src/screens/FeedScreen';
+import { RankScreen } from './src/screens/RankScreen';
+import {
+  MatchmakingKind,
+  MatchmakingOverlay,
+} from './src/components/rank/MatchmakingOverlay';
 import { getMistakeLedgerCount } from './src/utils/mistakeLedgerStore';
 import { PracticeSplash } from './src/components/PracticeSplash';
 import {
@@ -108,6 +113,11 @@ function HomeScreen() {
   const [showPractice, setShowPractice] = useState(false);
   const [splashVisible, setSplashVisible] = useState(false);
   const [practiceTouchReady, setPracticeTouchReady] = useState(false);
+  const [directStudyRoom, setDirectStudyRoom] = useState(false);
+  const [matchmaking, setMatchmaking] = useState<{
+    kind: MatchmakingKind;
+    roomCode?: string;
+  } | null>(null);
 
   // Staggered waterfall entrance + living character float + micro-interaction springs
   const [topAnim] = useState(() => new Animated.Value(0));
@@ -326,6 +336,7 @@ function HomeScreen() {
 
   const handleExitPractice = useCallback(() => {
     setPracticeTouchReady(false);
+    setDirectStudyRoom(false);
     setShowHome(true);
     homeExitAnim.setValue(0);
 
@@ -348,6 +359,52 @@ function HomeScreen() {
       }
     });
   }, [handoffAnim, homeExitAnim]);
+
+  const handleStartDuel = useCallback(() => {
+    setMatchmaking({ kind: 'duel-1v1' });
+  }, []);
+
+  const handleStartGroupFight = useCallback((roomCode?: string) => {
+    setMatchmaking({ kind: 'group-fight', roomCode });
+  }, []);
+
+  const handleMatchmakingComplete = useCallback(() => {
+    const kind = matchmaking?.kind;
+    const code = matchmaking?.roomCode;
+    setMatchmaking(null);
+    setDirectStudyRoom(false);
+    handleStartPractice({
+      id: 'ranked-drill',
+      title:
+        kind === 'duel-1v1'
+          ? '1v1 Duel'
+          : code
+            ? `Room ${code}`
+            : 'Group Fight',
+      eyebrow: kind === 'duel-1v1' ? '±RP · K=32' : '±RP · K=28',
+      ctaLabel: 'Play',
+      kicker:
+        kind === 'duel-1v1'
+          ? '1V1 DUEL · K=32 RATED'
+          : '10-PLAYER FIGHT · K=28 RATED',
+    });
+  }, [handleStartPractice, matchmaking]);
+
+  const handleEnterSprint = useCallback(() => {
+    setDirectStudyRoom(false);
+    handleStartPractice({
+      id: 'mini-mock',
+      title: '9 PM Sprint',
+      eyebrow: 'NIGHTLY DROP · K=36',
+      ctaLabel: 'Enter',
+      kicker: 'LIVE ARENA · 25 Qs · K=36',
+    });
+  }, [handleStartPractice]);
+
+  const handleEnterStudyRoom = useCallback(() => {
+    setDirectStudyRoom(true);
+    handleStartPractice(PRACTICE_MODES[1]);
+  }, [handleStartPractice]);
 
   const handleDeltaElo = useCallback((delta: number) => {
     setEloDelta((prev) => prev + delta);
@@ -458,14 +515,16 @@ function HomeScreen() {
             },
           ]}
         >
-          {/* Main tab stage above persistent 4-tab navigation */}
+          {/* Main tab stage above persistent bottom navigation */}
           <View style={styles.tabStage}>
             <View
+              pointerEvents={activeTab === 'rank' ? 'none' : 'auto'}
               style={[
                 StyleSheet.absoluteFill,
                 styles.homeTabPane,
                 {
                   paddingTop: Math.max(insets.top, 16) + 4,
+                  opacity: activeTab === 'rank' ? 0 : 1,
                 },
               ]}
             >
@@ -614,6 +673,20 @@ function HomeScreen() {
             />
           </Animated.View>
             </View>
+
+            {activeTab === 'rank' ? (
+              <View style={StyleSheet.absoluteFill}>
+                <RankScreen
+                  theme={theme}
+                  liveRp={displayedElo}
+                  todayDelta={24 + eloDelta}
+                  onStartDuel={handleStartDuel}
+                  onStartGroupFight={handleStartGroupFight}
+                  onEnterSprint={handleEnterSprint}
+                  onEnterStudyRoom={handleEnterStudyRoom}
+                />
+              </View>
+            ) : null}
           </View>
 
           {/* 4. Hairline-Notch 5-Tab Bottom Navigation (shares single Home background) */}
@@ -653,6 +726,7 @@ function HomeScreen() {
             />
           ) : activeMode.id === 'practice' ? (
             <FeedScreen
+              key={directStudyRoom ? 'study-room-142' : 'free-practice'}
               theme={theme}
               isDark={isDark}
               onToggleTheme={handleToggleTheme}
@@ -664,6 +738,7 @@ function HomeScreen() {
               liveElo={displayedElo}
               onDeltaElo={handleDeltaElo}
               onExit={handleExitPractice}
+              startInGroupRoom={directStudyRoom}
             />
           ) : (
             <PracticeScreen
@@ -697,6 +772,18 @@ function HomeScreen() {
         />
       ) : null}
 
+      {/* Full-screen 5s matchmaking overlay (hides bottom nav bar) */}
+      {matchmaking ? (
+        <MatchmakingOverlay
+          kind={matchmaking.kind}
+          roomCode={matchmaking.roomCode}
+          theme={theme}
+          userRp={displayedElo}
+          onMatched={handleMatchmakingComplete}
+          onCancel={() => setMatchmaking(null)}
+        />
+      ) : null}
+
       {/* Tactile Arena Lobby Bottom Sheet */}
       <GameLobbySheet
         visible={lobbyOpen}
@@ -704,7 +791,10 @@ function HomeScreen() {
         topicCount={selectedCount}
         language={selectedLang}
         liveElo={displayedElo}
-        onSelectMode={handleStartPractice}
+        onSelectMode={(mode) => {
+          setDirectStudyRoom(false);
+          handleStartPractice(mode);
+        }}
         onClose={() => setLobbyOpen(false)}
       />
 
