@@ -311,23 +311,23 @@ export const FeedModeChooser = React.memo(function FeedModeChooser({
 
   const accent = theme.accentCrimson;
 
-  // Featured Study Group: inverted warm parchment (Dark) / obsidian ink (Light)
-  const groupBg = isDark ? '#EFECE6' : '#1E1B18';
-  const groupLedge = isDark ? '#B7AEA0' : '#090807';
-  const groupBorder = isDark ? '#E2DBD0' : '#2D2926';
-  const groupInk = isDark ? '#141215' : '#FAF8F4';
-  const groupMuted = isDark ? '#6C655D' : '#A8A29E';
+  // Featured Study Group: matte obsidian card (calm dark minimalism) with crisp inverted Join Room pill
+  const groupBg = isDark ? '#1D1C22' : '#FAF8F4';
+  const groupLedge = isDark ? '#0B0A0E' : '#CBC2B6';
+  const groupBorder = isDark ? '#2E2C36' : '#DDD5C9';
+  const groupInk = theme.textPrimary;
+  const groupMuted = theme.textSecondary;
   const groupDivider = isDark
-    ? 'rgba(20, 18, 21, 0.1)'
-    : 'rgba(250, 248, 244, 0.12)';
-  const joinPillBg = isDark ? '#181619' : '#FAF8F4';
-  const joinPillText = isDark ? '#FAF8F4' : '#1E1B18';
+    ? 'rgba(255, 255, 255, 0.08)'
+    : 'rgba(30, 27, 24, 0.08)';
+  const joinPillBg = isDark ? '#EFECE6' : '#1E1B18';
+  const joinPillText = isDark ? '#141215' : '#FAF8F4';
 
-  // Secondary Solo Practice: matte editorial keycap matching Calc Blitz keys
-  const soloBg = isDark ? '#1D1C22' : '#FAF8F4';
-  const soloLedge = isDark ? '#0B0A0E' : '#CBC2B6';
-  const soloBorder = isDark ? '#2E2C36' : '#DDD5C9';
-  const soloMuted = theme.textSecondary;
+  // Secondary Solo Practice: quieter recessed matte keycap
+  const soloBg = isDark ? '#15141A' : '#F3EFE9';
+  const soloLedge = isDark ? '#0A090D' : '#CFC6BA';
+  const soloBorder = isDark ? '#27252E' : '#DDD5C9';
+  const soloMuted = theme.textMuted;
 
   const heroRingSize = isCompact ? 150 : 176;
   const mascotSize = Math.round(heroRingSize * 0.66);
