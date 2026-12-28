@@ -1687,6 +1687,31 @@ export function CalcBlitzScreen({
             />
           </ViewShot>
 
+          {/* Quiet borderless XP rail beneath the card */}
+          <View style={styles.xpFootOutside}>
+            <View style={styles.xpFootTop}>
+              <Text style={[styles.xpFootGain, { color: amber }]}>
+                +{result.xpEarned} XP
+                {result.leveledUp ? ` · Level ${levelInfo.level}!` : ''}
+              </Text>
+              <Text style={[styles.xpFootMeta, { color: theme.textMuted }]}>
+                LV {levelInfo.level} · {stats.totalSolved} total
+                {stats.dailyStreak > 0 ? ` · ${stats.dailyStreak}d` : ''}
+              </Text>
+            </View>
+            <View style={[styles.xpRailTrack, { backgroundColor: theme.track }]}>
+              <View
+                style={[
+                  styles.xpRailFill,
+                  {
+                    width: `${Math.max(5, Math.round(levelInfo.progress * 100))}%`,
+                    backgroundColor: result.leveledUp ? emerald : amber,
+                  },
+                ]}
+              />
+            </View>
+          </View>
+
           {duelHintVisible ? (
             <Text style={[styles.duelToastText, { color: amber }]}>
               1v1 Calc Duels coming soon — share your card to flex for now
@@ -2486,7 +2511,37 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   shareCaptureWrap: {
-    borderRadius: 24,
+    borderRadius: 26,
+  },
+  xpFootOutside: {
+    paddingHorizontal: 4,
+    paddingTop: 2,
+    gap: 8,
+  },
+  xpFootTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  xpFootGain: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 12,
+    fontVariant: ['tabular-nums'],
+  },
+  xpFootMeta: {
+    fontFamily: 'PlusJakartaSans_500Medium',
+    fontSize: 12,
+    fontVariant: ['tabular-nums'],
+  },
+  xpRailTrack: {
+    height: 3,
+    borderRadius: 2,
+    overflow: 'hidden',
+    width: '100%',
+  },
+  xpRailFill: {
+    height: '100%',
+    borderRadius: 2,
   },
   duelToastText: {
     fontFamily: 'PlusJakartaSans_600SemiBold',
