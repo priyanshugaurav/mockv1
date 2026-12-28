@@ -183,6 +183,64 @@ export const LIVE_ARENA_FEED: {
   },
 ];
 
+export interface MatchHistoryItem {
+  id: string;
+  mode: '1v1 Duel' | 'Group Fight' | '9 PM Sprint';
+  opponent: string;
+  score: string;
+  rpDelta: number;
+  whenLabel: string;
+  outcome: 'W' | 'L' | 'P';
+}
+
+export const MATCH_HISTORY_SEED: MatchHistoryItem[] = [
+  {
+    id: 'mh-1',
+    mode: '1v1 Duel',
+    opponent: 'vs Aarav K. (Ghost)',
+    score: '8/10 · 22s avg',
+    rpDelta: 18,
+    whenLabel: '2h ago',
+    outcome: 'W',
+  },
+  {
+    id: 'mh-2',
+    mode: 'Group Fight',
+    opponent: '10-player room · #2',
+    score: '17/20 · 24s avg',
+    rpDelta: 14,
+    whenLabel: '5h ago',
+    outcome: 'W',
+  },
+  {
+    id: 'mh-3',
+    mode: '9 PM Sprint',
+    opponent: 'Rank #19 · 21:00 IST',
+    score: '18/25 · 8m 38s',
+    rpDelta: 12,
+    whenLabel: 'Yesterday',
+    outcome: 'W',
+  },
+  {
+    id: 'mh-4',
+    mode: '1v1 Duel',
+    opponent: 'vs Diya S.',
+    score: '6/10 · 29s avg',
+    rpDelta: -11,
+    whenLabel: 'Yesterday',
+    outcome: 'L',
+  },
+  {
+    id: 'mh-5',
+    mode: 'Group Fight',
+    opponent: 'Room #K7P2M4 · #1',
+    score: '19/20 · 19s avg',
+    rpDelta: 22,
+    whenLabel: '2d ago',
+    outcome: 'W',
+  },
+];
+
 export function getTierBadgeLabel(rp: number): string {
   if (rp >= 1800) return 'PLATINUM II';
   if (rp >= 1650) return 'PLATINUM I';
@@ -197,47 +255,6 @@ export function getWeeklyLeagueRank(rp: number): number {
   const delta = Math.round((rp - 1420) / 14);
   return Math.max(4, Math.min(99, 48 - delta));
 }
-
-const TIER_BANDS = [
-  { min: 0, max: 1350, label: 'SILVER II', nextLabel: 'GOLD IV' },
-  { min: 1350, max: 1450, label: 'GOLD IV', nextLabel: 'GOLD III' },
-  { min: 1450, max: 1500, label: 'GOLD III', nextLabel: 'GOLD II' },
-  { min: 1500, max: 1575, label: 'GOLD II', nextLabel: 'GOLD I' },
-  { min: 1575, max: 1650, label: 'GOLD I', nextLabel: 'PLATINUM I' },
-  { min: 1650, max: 1800, label: 'PLATINUM I', nextLabel: 'PLATINUM II' },
-  { min: 1800, max: 2000, label: 'PLATINUM II', nextLabel: 'PEAK' },
-] as const;
-
-export function getDivisionProgress(rp: number): {
-  currentLabel: string;
-  nextLabel: string;
-  remaining: number;
-  progress: number;
-} {
-  const band =
-    TIER_BANDS.find((b) => rp >= b.min && rp < b.max) ??
-    TIER_BANDS[TIER_BANDS.length - 1];
-  const span = Math.max(1, band.max - band.min);
-  return {
-    currentLabel: band.label,
-    nextLabel: band.nextLabel,
-    remaining: Math.max(0, band.max - rp),
-    progress: Math.max(0.06, Math.min(1, (rp - band.min) / span)),
-  };
-}
-
-export const RECENT_RANK_MATCHES: {
-  id: string;
-  result: 'W' | 'L';
-  mode: string;
-  delta: number;
-}[] = [
-  { id: 'm1', result: 'W', mode: '1v1', delta: 18 },
-  { id: 'm2', result: 'W', mode: 'Group', delta: 14 },
-  { id: 'm3', result: 'L', mode: '1v1', delta: -9 },
-  { id: 'm4', result: 'W', mode: 'Sprint', delta: 21 },
-  { id: 'm5', result: 'W', mode: '1v1', delta: 16 },
-];
 
 export type SprintWindowState = 'upcoming' | 'live' | 'results';
 
