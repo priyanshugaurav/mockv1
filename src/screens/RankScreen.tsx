@@ -12,23 +12,17 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, {
+  Circle,
   Defs,
   Ellipse,
-  Line,
+  G,
   LinearGradient,
+  Path,
   RadialGradient,
   Rect,
   Stop,
 } from 'react-native-svg';
-import {
-  ArrowRight,
-  Bell,
-  Check,
-  ChevronRight,
-  Crown,
-  Swords,
-  Users,
-} from 'lucide-react-native';
+import { ArrowRight, Bell, Check, ChevronRight } from 'lucide-react-native';
 import { CharacterMascot } from '../components/CharacterMascot';
 import {
   getSprintClockState,
@@ -63,38 +57,35 @@ interface RankScreenProps {
   onEnterStudyRoom: () => void;
 }
 
-const ROOM_PEER_INITIALS = [
-  { ch: 'A', bg: '#2F4D3E' },
-  { ch: 'M', bg: '#5C3A33' },
-  { ch: 'R', bg: '#2E3F54' },
-  { ch: 'S', bg: '#5A4A2F' },
-] as const;
+function getRankColor(rank: number, isDark: boolean): string {
+  if (rank === 1) return '#D9A441';
+  if (rank === 2) return isDark ? '#B9C0C8' : '#7E858E';
+  if (rank === 3) return '#C07A55';
+  return isDark ? '#78716C' : '#8A837C';
+}
 
-const GROUP_SLOT_COUNT = 10;
-const GROUP_FILLED_SLOTS = 7;
-
-function SectionSpecHeader({
+function SectionRuleHeader({
   label,
   readout,
-  accentColor,
   onPressReadout,
+  accentColor,
   theme,
 }: {
   label: string;
   readout?: string;
-  accentColor?: string;
   onPressReadout?: () => void;
+  accentColor?: string;
   theme: ThemePalette;
 }) {
-  const ruleColor = theme.isDark
-    ? 'rgba(255, 255, 255, 0.08)'
-    : 'rgba(30, 27, 24, 0.09)';
+  const line = theme.isDark
+    ? 'rgba(255, 255, 255, 0.07)'
+    : 'rgba(30, 27, 24, 0.08)';
   return (
     <View style={styles.sectionHeaderRow}>
       <Text style={[styles.sectionEyebrow, { color: theme.textMuted }]}>
         {label}
       </Text>
-      <View style={[styles.sectionRule, { backgroundColor: ruleColor }]} />
+      <View style={[styles.sectionRule, { backgroundColor: line }]} />
       {readout ? (
         onPressReadout ? (
           <TouchableOpacity
@@ -135,17 +126,17 @@ function SectionSpecHeader({
 }
 
 /**
- * Tactile 3D Braun hardware pressable shell matching Pick a Mode.
+ * Clean sculpted PBT keycap shell matching Pick a Mode.
  */
-function KeycapPressShell({
+function KeycapCard({
   bgTop,
   bgBottom,
   ledge,
   border,
   bevel,
-  style,
   radius = 22,
-  ledgeHeight = 5,
+  ledgeHeight = 4.5,
+  style,
   onPress,
   isDark,
   children,
@@ -155,18 +146,18 @@ function KeycapPressShell({
   ledge: string;
   border: string;
   bevel: string;
-  style?: object;
   radius?: number;
   ledgeHeight?: number;
+  style?: object;
   onPress?: () => void;
   isDark: boolean;
   children: React.ReactNode;
 }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
-  const gradId = `rk2-surf-${uid}`;
+  const gradId = `rkm-surf-${uid}`;
   const [press] = useState(() => new Animated.Value(0));
 
-  const handleIn = () => {
+  const pressIn = () => {
     if (!onPress) return;
     hapticLight();
     Animated.timing(press, {
@@ -176,7 +167,7 @@ function KeycapPressShell({
       useNativeDriver: true,
     }).start();
   };
-  const handleOut = () => {
+  const pressOut = () => {
     if (!onPress) return;
     Animated.spring(press, {
       toValue: 0,
@@ -188,14 +179,14 @@ function KeycapPressShell({
 
   const translateY = press.interpolate({
     inputRange: [0, 1],
-    outputRange: [0, Math.min(4, ledgeHeight - 1)],
+    outputRange: [0, Math.min(3.8, ledgeHeight - 0.8)],
   });
   const scale = press.interpolate({
     inputRange: [0, 1],
-    outputRange: [1, 0.985],
+    outputRange: [1, 0.986],
   });
 
-  const inner = (
+  const body = (
     <>
       <Svg style={StyleSheet.absoluteFill} pointerEvents="none">
         <Defs>
@@ -209,7 +200,7 @@ function KeycapPressShell({
       <Image
         source={RUG_TEXTURE}
         resizeMode="cover"
-        style={[StyleSheet.absoluteFill, { opacity: isDark ? 0.036 : 0.022 }]}
+        style={[StyleSheet.absoluteFill, { opacity: isDark ? 0.032 : 0.02 }]}
         pointerEvents="none"
       />
       {children}
@@ -225,336 +216,156 @@ function KeycapPressShell({
       }}
     >
       <Animated.View style={{ transform: [{ translateY }, { scale }] }}>
-        {onPress ? (
-          <Pressable
-            onPressIn={handleIn}
-            onPressOut={handleOut}
-            onPress={() => {
-              hapticMedium();
-              onPress();
-            }}
-            style={[
-              styles.cardBase,
-              {
-                borderRadius: radius,
-                borderColor: border,
-                borderTopColor: bevel,
-              },
-              style,
-            ]}
-          >
-            {inner}
-          </Pressable>
-        ) : (
-          <View
-            style={[
-              styles.cardBase,
-              {
-                borderRadius: radius,
-                borderColor: border,
-                borderTopColor: bevel,
-              },
-              style,
-            ]}
-          >
-            {inner}
-          </View>
-        )}
+        <Pressable
+          onPressIn={pressIn}
+          onPressOut={pressOut}
+          onPress={
+            onPress
+              ? () => {
+                  hapticMedium();
+                  onPress();
+                }
+              : undefined
+          }
+          style={[
+            styles.cardBase,
+            {
+              borderRadius: radius,
+              borderColor: border,
+              borderTopColor: bevel,
+            },
+            style,
+          ]}
+        >
+          {body}
+        </Pressable>
       </Animated.View>
     </View>
   );
 }
 
-/**
- * Centerpiece Multiplayer Arena Stage:
- * Moody spotlighted tactical floor with the Knight standing ready, flanked by
- * live rival medallions and subtle breathing hover so RANK opens like a real
- * competitive game lobby rather than a list of flat banners.
- */
-function ArenaHeroStage({
-  isDark,
-  liveRp,
-  tierLabel,
-  onlineCount,
-  accent,
-  emerald,
-  mascotFloat,
-  pulseOpacity,
-  textPrimary,
-  textMuted,
-}: {
-  isDark: boolean;
-  liveRp: number;
-  tierLabel: string;
-  onlineCount: number;
-  accent: string;
-  emerald: string;
-  mascotFloat: Animated.Value;
-  pulseOpacity: Animated.AnimatedInterpolation<number>;
-  textPrimary: string;
-  textMuted: string;
-}) {
+/** Minimal right-shifted twin keycaps for 1v1 Duel */
+function DuelMark({ isDark, accent }: { isDark: boolean; accent: string }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
-  const spotId = `ar-spot-${uid}`;
-  const gridStroke = isDark
-    ? 'rgba(244, 240, 232, 0.045)'
-    : 'rgba(30, 27, 24, 0.05)';
-  const ringStroke = isDark
-    ? 'rgba(244, 240, 232, 0.14)'
-    : 'rgba(30, 27, 24, 0.14)';
-
+  const glowId = `rkm-dl-${uid}`;
+  const ink = isDark ? '#F7F5F2' : '#1E1B18';
   return (
-    <View style={styles.arenaStage}>
-      <Svg
-        width="100%"
-        height={176}
-        viewBox="0 0 360 176"
-        style={StyleSheet.absoluteFill}
-        pointerEvents="none"
-      >
-        <Defs>
-          <RadialGradient id={spotId} cx="50%" cy="56%" rx="48%" ry="46%">
-            <Stop
-              offset="0%"
-              stopColor={accent}
-              stopOpacity={isDark ? '0.2' : '0.12'}
-            />
-            <Stop
-              offset="62%"
-              stopColor={isDark ? '#1A171E' : '#DED4C8'}
-              stopOpacity={isDark ? '0.22' : '0.16'}
-            />
-            <Stop offset="100%" stopColor={accent} stopOpacity="0" />
-          </RadialGradient>
-        </Defs>
-        <Rect x="0" y="0" width="360" height="176" fill={`url(#${spotId})`} />
-
-        {/* Subtle tactical arena crosshairs & isometric floor lines */}
-        <Line x1="180" y1="8" x2="180" y2="168" stroke={gridStroke} strokeWidth="1" />
-        <Line x1="20" y1="126" x2="340" y2="126" stroke={gridStroke} strokeWidth="1" />
-        <Ellipse
-          cx="180"
-          cy="132"
-          rx="128"
-          ry="28"
+    <Svg
+      width={62}
+      height={58}
+      viewBox="0 0 62 58"
+      style={styles.cardMark}
+      pointerEvents="none"
+    >
+      <Defs>
+        <RadialGradient id={glowId} cx="62%" cy="46%" rx="55%" ry="55%">
+          <Stop offset="0%" stopColor={accent} stopOpacity="0.2" />
+          <Stop offset="100%" stopColor={accent} stopOpacity="0" />
+        </RadialGradient>
+      </Defs>
+      <Rect x="0" y="0" width="62" height="58" fill={`url(#${glowId})`} />
+      <G rotation={-10} origin="34, 30">
+        <Rect x={10} y={24} width={17} height={17} rx={4.5} fill={ink} fillOpacity={0.08} />
+        <Rect
+          x={10}
+          y={22}
+          width={17}
+          height={17}
+          rx={4.5}
+          fill={ink}
+          fillOpacity={isDark ? 0.1 : 0.06}
+          stroke={ink}
+          strokeOpacity={0.18}
+          strokeWidth={1}
+        />
+        <Circle cx={18.5} cy={30.5} r={1.8} fill={ink} fillOpacity={0.28} />
+        <Rect x={32} y={16} width={17} height={17} rx={4.5} fill={accent} fillOpacity={0.28} />
+        <Rect
+          x={32}
+          y={14}
+          width={17}
+          height={17}
+          rx={4.5}
+          fill={accent}
+          fillOpacity={isDark ? 0.34 : 0.24}
+          stroke={accent}
+          strokeOpacity={0.72}
+          strokeWidth={1}
+        />
+        <Path
+          d="M37.5 25.5 L43.5 19.5 M40.2 19.5 H43.5 V22.8"
+          stroke={accent}
+          strokeWidth={1.5}
+          strokeLinecap="round"
+          strokeLinejoin="round"
           fill="none"
-          stroke={gridStroke}
-          strokeWidth="1"
-          strokeDasharray="4 6"
         />
-        <Ellipse
-          cx="180"
-          cy="132"
-          rx="84"
-          ry="18"
-          fill={isDark ? 'rgba(0,0,0,0.28)' : 'rgba(30,27,24,0.06)'}
-          stroke={ringStroke}
-          strokeWidth="1"
-        />
-        <Ellipse
-          cx="180"
-          cy="132"
-          rx="48"
-          ry="10"
-          fill={isDark ? '#050507' : '#C7BCB0'}
-          fillOpacity={isDark ? 0.65 : 0.45}
-        />
-      </Svg>
-
-      {/* Live players pill top-center */}
-      <View
-        style={[
-          styles.arenaLivePill,
-          {
-            backgroundColor: isDark
-              ? 'rgba(18, 17, 22, 0.88)'
-              : 'rgba(250, 248, 244, 0.9)',
-            borderColor: isDark
-              ? 'rgba(79, 179, 128, 0.34)'
-              : 'rgba(46, 125, 79, 0.28)',
-          },
-        ]}
-      >
-        <Animated.View
-          style={[
-            styles.liveDot,
-            { backgroundColor: emerald, opacity: pulseOpacity },
-          ]}
-        />
-        <Text style={[styles.arenaLiveText, { color: emerald }]}>
-          {`${onlineCount} IN ARENA`}
-        </Text>
-      </View>
-
-      {/* Three-slot multiplayer lobby stage: Rival L · Knight Center · Rival R */}
-      <View style={styles.stageSlots}>
-        {/* Left Rival Slot */}
-        <View style={styles.rivalSlot}>
-          <View
-            style={[
-              styles.rivalMedallion,
-              {
-                backgroundColor: isDark ? '#191820' : '#F6F1EA',
-                borderColor: isDark ? '#322F3D' : '#D9CFC2',
-              },
-            ]}
-          >
-            <Text style={[styles.rivalInitial, { color: '#D9A441' }]}>R</Text>
-          </View>
-          <Text style={[styles.rivalName, { color: textPrimary }]} numberOfLines={1}>
-            Raghav
-          </Text>
-          <Text style={[styles.rivalRp, { color: textMuted }]}>1,846 RP</Text>
-        </View>
-
-        {/* Center: Player Knight */}
-        <View style={styles.playerCenterSlot}>
-          <Animated.View style={{ transform: [{ translateY: mascotFloat }] }}>
-            <CharacterMascot size={108} />
-          </Animated.View>
-          <View
-            style={[
-              styles.playerTag,
-              {
-                backgroundColor: isDark ? '#F4F0E8' : '#1E1B18',
-              },
-            ]}
-          >
-            <Text
-              style={[
-                styles.playerTagText,
-                { color: isDark ? '#141215' : '#FAF8F4' },
-              ]}
-            >
-              {`${tierLabel} · ${liveRp.toLocaleString('en-US')}`}
-            </Text>
-          </View>
-        </View>
-
-        {/* Right Rival Slot */}
-        <View style={styles.rivalSlot}>
-          <View
-            style={[
-              styles.rivalMedallion,
-              {
-                backgroundColor: isDark ? '#191820' : '#F6F1EA',
-                borderColor: isDark ? '#322F3D' : '#D9CFC2',
-              },
-            ]}
-          >
-            <Text style={[styles.rivalInitial, { color: '#B9C0C8' }]}>A</Text>
-          </View>
-          <Text style={[styles.rivalName, { color: textPrimary }]} numberOfLines={1}>
-            Ananya
-          </Text>
-          <Text style={[styles.rivalRp, { color: textMuted }]}>1,794 RP</Text>
-        </View>
-      </View>
-    </View>
+      </G>
+    </Svg>
   );
 }
 
-/**
- * 3-step visual Championship Podium replacing a flat top-3 text list.
- */
-function SeasonPodium({
-  isDark,
-  textPrimary,
-  textMuted,
-}: {
-  isDark: boolean;
-  textPrimary: string;
-  textMuted: string;
-}) {
-  const first = WEEKLY_LEADERBOARD_TOP[0];
-  const second = WEEKLY_LEADERBOARD_TOP[1];
-  const third = WEEKLY_LEADERBOARD_TOP[2];
-
-  const columns = [
-    {
-      entry: second,
-      color: isDark ? '#B9C0C8' : '#7E858E',
-      stepHeight: 54,
-      initial: 'A',
-      isFirst: false,
-    },
-    {
-      entry: first,
-      color: '#D9A441',
-      stepHeight: 74,
-      initial: 'R',
-      isFirst: true,
-    },
-    {
-      entry: third,
-      color: '#C07A55',
-      stepHeight: 42,
-      initial: 'K',
-      isFirst: false,
-    },
+/** Minimal right-shifted 2x2 squad keycaps for Group Fight */
+function GroupMark({ isDark, accent }: { isDark: boolean; accent: string }) {
+  const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
+  const glowId = `rkm-gp-${uid}`;
+  const ink = isDark ? '#F7F5F2' : '#1E1B18';
+  const nodes = [
+    { x: 14, y: 15, active: false },
+    { x: 32, y: 15, active: true },
+    { x: 14, y: 32, active: false },
+    { x: 32, y: 32, active: false },
   ];
-
   return (
-    <View style={styles.podiumRow}>
-      {columns.map((col) => (
-        <View key={col.entry.handle} style={styles.podiumCol}>
-          {col.isFirst ? (
-            <Crown
-              size={14}
-              color={col.color}
-              strokeWidth={2.4}
-              style={styles.podiumCrown}
+    <Svg
+      width={62}
+      height={58}
+      viewBox="0 0 62 58"
+      style={styles.cardMark}
+      pointerEvents="none"
+    >
+      <Defs>
+        <RadialGradient id={glowId} cx="62%" cy="46%" rx="55%" ry="55%">
+          <Stop offset="0%" stopColor={accent} stopOpacity="0.2" />
+          <Stop offset="100%" stopColor={accent} stopOpacity="0" />
+        </RadialGradient>
+      </Defs>
+      <Rect x="0" y="0" width="62" height="58" fill={`url(#${glowId})`} />
+      <G rotation={-10} origin="32, 30">
+        {nodes.map((n, i) => (
+          <G key={`gm-${i}`}>
+            <Rect
+              x={n.x}
+              y={n.y + 1.8}
+              width={13.5}
+              height={12.5}
+              rx={3.6}
+              fill={n.active ? accent : ink}
+              fillOpacity={n.active ? 0.28 : 0.08}
             />
-          ) : (
-            <View style={styles.podiumCrownSpacer} />
-          )}
-
-          <View
-            style={[
-              styles.podiumAvatar,
-              col.isFirst && styles.podiumAvatarFirst,
-              {
-                backgroundColor: isDark ? '#1B1A22' : '#FFFFFF',
-                borderColor: col.color,
-              },
-            ]}
-          >
-            <Text style={[styles.podiumInitial, { color: col.color }]}>
-              {col.initial}
-            </Text>
-          </View>
-
-          <Text
-            style={[styles.podiumName, { color: textPrimary }]}
-            numberOfLines={1}
-          >
-            {col.entry.name.split(' ')[0]}
-          </Text>
-          <Text style={[styles.podiumRp, { color: textMuted }]}>
-            {col.entry.rp.toLocaleString('en-US')}
-          </Text>
-
-          <View
-            style={[
-              styles.podiumBlock,
-              {
-                height: col.stepHeight,
-                backgroundColor: isDark ? '#1A1920' : '#EAE2D7',
-                borderColor: col.isFirst
-                  ? 'rgba(217, 164, 65, 0.36)'
-                  : isDark
-                    ? '#2A2833'
-                    : '#D5CBBF',
-              },
-            ]}
-          >
-            <Text style={[styles.podiumRankNum, { color: col.color }]}>
-              {col.entry.rank}
-            </Text>
-          </View>
-        </View>
-      ))}
-    </View>
+            <Rect
+              x={n.x}
+              y={n.y}
+              width={13.5}
+              height={12.5}
+              rx={3.6}
+              fill={n.active ? accent : ink}
+              fillOpacity={n.active ? (isDark ? 0.34 : 0.24) : isDark ? 0.09 : 0.06}
+              stroke={n.active ? accent : ink}
+              strokeOpacity={n.active ? 0.72 : 0.16}
+              strokeWidth={1}
+            />
+            <Circle
+              cx={n.x + 6.75}
+              cy={n.y + 6.25}
+              r={n.active ? 1.9 : 1.4}
+              fill={n.active ? accent : ink}
+              fillOpacity={n.active ? 0.95 : 0.24}
+            />
+          </G>
+        ))}
+      </G>
+    </Svg>
   );
 }
 
@@ -569,6 +380,8 @@ export function RankScreen({
 }: RankScreenProps) {
   const insets = useSafeAreaInsets();
   const isDark = theme.isDark;
+  const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
+  const heroSpotId = `rkm-spot-${uid}`;
 
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [reminded, setReminded] = useState(() => loadSprintReminderEnabled());
@@ -603,14 +416,14 @@ export function RankScreen({
     const fLoop = Animated.loop(
       Animated.sequence([
         Animated.timing(mascotFloat, {
-          toValue: -5,
-          duration: 1800,
+          toValue: -4,
+          duration: 1900,
           easing: Easing.inOut(Easing.sin),
           useNativeDriver: true,
         }),
         Animated.timing(mascotFloat, {
           toValue: 0,
-          duration: 1800,
+          duration: 1900,
           easing: Easing.inOut(Easing.sin),
           useNativeDriver: true,
         }),
@@ -633,23 +446,23 @@ export function RankScreen({
   const resetLabel = getSundayResetLabel(nowMs);
   const tierLabel = getTierBadgeLabel(liveRp);
   const leagueRank = getWeeklyLeagueRank(liveRp);
-  const arenaOnlineCount = 340 + (Math.floor(nowMs / 10000) % 9);
+  const top3 = WEEKLY_LEADERBOARD_TOP.slice(0, 3);
 
   const bg = isDark ? '#0A0A0C' : '#E7DED7';
-  const darkTop = isDark ? '#1E1D24' : '#FCF9F4';
-  const darkBot = isDark ? '#15141A' : '#EFE9E0';
-  const darkLedge = isDark ? '#070709' : '#C9C0B3';
-  const darkBorder = isDark ? '#2B2934' : '#DCD3C6';
-  const darkBevel = isDark ? '#43404F' : '#FFFFFF';
+  const darkTop = isDark ? '#1D1C22' : '#FCF9F4';
+  const darkBot = isDark ? '#141318' : '#EFE9E0';
+  const darkLedge = isDark ? '#060608' : '#C9C0B3';
+  const darkBorder = isDark ? '#2B2933' : '#DCD3C6';
+  const darkBevel = isDark ? '#403D4C' : '#FFFFFF';
 
   const heroTop = isDark ? '#F6F2EA' : '#262320';
-  const heroBot = isDark ? '#EBE4D8' : '#181614';
-  const heroLedge = isDark ? '#ADA291' : '#090807';
-  const heroBorder = isDark ? '#E1D9CC' : '#332E2B';
+  const heroBot = isDark ? '#ECE6DA' : '#181614';
+  const heroLedge = isDark ? '#AFA494' : '#090807';
+  const heroBorder = isDark ? '#E2DACD' : '#332E2B';
   const heroBevel = isDark ? '#FFFFFF' : '#4E4743';
-  const heroTitleInk = isDark ? '#141215' : '#FAF8F4';
-  const heroSubInk = isDark ? '#5C544B' : '#B8B0A6';
-  const heroAccent = isDark ? '#A64D42' : '#DF8B80';
+  const heroInk = isDark ? '#141215' : '#FAF8F4';
+  const heroSub = isDark ? '#5F574E' : '#B8B0A6';
+  const heroAccent = isDark ? '#A34A3F' : '#DF8B80';
 
   const emerald = isDark ? '#4FB380' : '#2E7D4F';
   const crimson = isDark ? '#CC6D62' : '#9E473D';
@@ -658,9 +471,7 @@ export function RankScreen({
   const deltaPositive = todayDelta >= 0;
   const deltaText = `${deltaPositive ? '+' : '−'}${Math.abs(todayDelta)} today`;
 
-  const promoProgress = Math.max(0.12, Math.min(1, (100 - leagueRank) / 90));
-
-  const handleSprintCta = () => {
+  const handleSprintPress = () => {
     if (sprintClock.windowState === 'live') {
       hapticMedium();
       onEnterSprint();
@@ -682,7 +493,7 @@ export function RankScreen({
       <Image
         source={RUG_TEXTURE}
         resizeMode="cover"
-        style={[StyleSheet.absoluteFill, { opacity: isDark ? 0.032 : 0.02 }]}
+        style={[StyleSheet.absoluteFill, { opacity: isDark ? 0.03 : 0.018 }]}
         pointerEvents="none"
       />
 
@@ -691,42 +502,16 @@ export function RankScreen({
         contentContainerStyle={[
           styles.scrollContent,
           {
-            paddingTop: Math.max(insets.top, 14) + 6,
+            paddingTop: Math.max(insets.top, 14) + 8,
             paddingBottom: Math.max(insets.bottom, 12) + 112,
           },
         ]}
       >
-        {/* 1. Compact Game HUD Header */}
-        <View style={styles.hudHeader}>
-          <View style={styles.hudLeft}>
-            <Text style={[styles.headerTitle, { color: theme.textPrimary }]}>
-              RANK
-            </Text>
-            <View
-              style={[
-                styles.deltaBadge,
-                {
-                  backgroundColor: deltaPositive
-                    ? isDark
-                      ? 'rgba(79, 179, 128, 0.14)'
-                      : 'rgba(46, 125, 79, 0.12)'
-                    : isDark
-                      ? 'rgba(204, 109, 98, 0.14)'
-                      : 'rgba(158, 71, 61, 0.12)',
-                },
-              ]}
-            >
-              <Text
-                style={[
-                  styles.deltaBadgeText,
-                  { color: deltaPositive ? emerald : crimson },
-                ]}
-              >
-                {deltaText}
-              </Text>
-            </View>
-          </View>
-
+        {/* 1. Minimal Top Bar: RANK + Weekly pill */}
+        <View style={styles.headerRow}>
+          <Text style={[styles.headerTitle, { color: theme.textPrimary }]}>
+            RANK
+          </Text>
           <TouchableOpacity
             onPress={() => {
               hapticLight();
@@ -736,118 +521,118 @@ export function RankScreen({
             style={[
               styles.weeklyPill,
               {
-                backgroundColor: isDark ? '#17161B' : '#FAF8F4',
+                backgroundColor: isDark ? '#151419' : '#FAF8F4',
                 borderColor: darkBorder,
               },
             ]}
           >
             <View style={[styles.weeklyDot, { backgroundColor: amber }]} />
             <Text style={[styles.weeklyText, { color: theme.textPrimary }]}>
-              {`Weekly · #${leagueRank}`}
+              Weekly
             </Text>
           </TouchableOpacity>
         </View>
 
-        {/* Sub-HUD League & Reset Line */}
-        <View style={styles.subHudLine}>
-          <Text style={[styles.subHudText, { color: theme.textSecondary }]}>
-            {`${tierLabel} · ${liveRp.toLocaleString('en-US')} RP`}
+        {/* 2. Pure Hero: Centered Knight + Big Tabular RP */}
+        <View style={styles.heroBlock}>
+          <Svg
+            width={260}
+            height={170}
+            viewBox="0 0 260 170"
+            style={styles.heroSpot}
+            pointerEvents="none"
+          >
+            <Defs>
+              <RadialGradient id={heroSpotId} cx="50%" cy="54%" rx="48%" ry="46%">
+                <Stop
+                  offset="0%"
+                  stopColor={isDark ? '#F4F0E8' : '#1E1B18'}
+                  stopOpacity={isDark ? '0.075' : '0.05'}
+                />
+                <Stop
+                  offset="100%"
+                  stopColor={isDark ? '#F4F0E8' : '#1E1B18'}
+                  stopOpacity="0"
+                />
+              </RadialGradient>
+            </Defs>
+            <Rect
+              x="0"
+              y="0"
+              width="260"
+              height="170"
+              fill={`url(#${heroSpotId})`}
+            />
+            <Ellipse
+              cx="130"
+              cy="142"
+              rx="42"
+              ry="7"
+              fill={isDark ? '#030305' : '#C2B7AA'}
+              fillOpacity={isDark ? 0.72 : 0.45}
+            />
+          </Svg>
+
+          <Animated.View style={{ transform: [{ translateY: mascotFloat }] }}>
+            <CharacterMascot size={126} />
+          </Animated.View>
+
+          <Text style={[styles.heroTier, { color: theme.textSecondary }]}>
+            {`${tierLabel}  ·  #${leagueRank} WEEKLY`}
           </Text>
-          <Text style={[styles.subHudReset, { color: theme.textMuted }]}>
+
+          <View style={styles.heroRpRow}>
+            <Text style={[styles.heroRpValue, { color: theme.textPrimary }]}>
+              {liveRp.toLocaleString('en-US')}
+            </Text>
+            <Text style={[styles.heroRpUnit, { color: theme.textMuted }]}>
+              RP
+            </Text>
+          </View>
+
+          <Text style={[styles.heroMetaLine, { color: theme.textMuted }]}>
+            <Text style={{ color: deltaPositive ? emerald : crimson }}>
+              {deltaText}
+            </Text>
+            {'  ·  '}
             {resetLabel}
           </Text>
         </View>
 
-        {/* 2. Living Multiplayer Arena Stage (Knight vs Live Rivals) */}
-        <ArenaHeroStage
-          isDark={isDark}
-          liveRp={liveRp}
-          tierLabel={tierLabel}
-          onlineCount={arenaOnlineCount}
-          accent={crimson}
-          emerald={emerald}
-          mascotFloat={mascotFloat}
-          pulseOpacity={pulseOpacity}
-          textPrimary={theme.textPrimary}
-          textMuted={theme.textMuted}
-        />
-
-        {/* 3. LIVE ARENA — Perforated Cream Tournament Ticket (9 PM Sprint) */}
+        {/* 3. LIVE ARENA — Clean #F4F0E8 Cream Hero Card */}
         <View style={styles.section}>
-          <SectionSpecHeader
+          <SectionRuleHeader
             label="LIVE ARENA"
-            readout={sprintClock.windowState === 'live' ? 'LIVE NOW' : '21:00 IST'}
+            readout={sprintClock.windowState === 'live' ? 'LIVE' : '21:00 IST'}
             accentColor={sprintClock.windowState === 'live' ? emerald : crimson}
             theme={theme}
           />
-          <KeycapPressShell
+          <KeycapCard
             bgTop={heroTop}
             bgBottom={heroBot}
             ledge={heroLedge}
             border={heroBorder}
             bevel={heroBevel}
             radius={22}
-            ledgeHeight={6}
-            style={styles.ticketCard}
+            ledgeHeight={5}
+            style={styles.sprintCard}
             isDark={isDark}
-            onPress={handleSprintCta}
+            onPress={handleSprintPress}
           >
-            {/* Perforated ticket notches */}
-            <View
-              style={[styles.ticketNotchLeft, { backgroundColor: bg }]}
-              pointerEvents="none"
-            />
-            <View
-              style={[styles.ticketNotchRight, { backgroundColor: bg }]}
-              pointerEvents="none"
-            />
-
-            <View style={styles.ticketTopRow}>
-              <Text style={[styles.cardKicker, { color: heroAccent }]}>
-                NIGHTLY DROP · ±RP (K=36)
-              </Text>
-              <Text style={[styles.ticketBadge, { color: heroSubInk }]}>
-                25 Qs
-              </Text>
-            </View>
-
-            <View style={styles.ticketBodyRow}>
-              <View style={styles.ticketLeft}>
-                <Text style={[styles.sprintTitle, { color: heroTitleInk }]}>
+            <View style={styles.sprintRow}>
+              <View style={styles.sprintLeft}>
+                <Text style={[styles.cardKicker, { color: heroAccent }]}>
+                  NIGHTLY DROP · ±RP (K=36)
+                </Text>
+                <Text style={[styles.sprintTitle, { color: heroInk }]}>
                   9 PM Sprint
                 </Text>
-                <Text style={[styles.sprintSub, { color: heroSubInk }]}>
-                  {sprintClock.subLabel}
+                <Text style={[styles.sprintTimer, { color: heroSub }]}>
+                  {sprintClock.windowState === 'live'
+                    ? `Closes in ${sprintClock.countdown}`
+                    : `${sprintClock.countdown} to drop`}
                 </Text>
               </View>
-
-              <Text style={[styles.sprintTimer, { color: heroTitleInk }]}>
-                {sprintClock.countdown}
-              </Text>
-            </View>
-
-            {/* Perforated dashed seam */}
-            <View
-              style={[
-                styles.ticketSeam,
-                {
-                  borderTopColor: isDark
-                    ? 'rgba(20, 18, 21, 0.14)'
-                    : 'rgba(250, 248, 244, 0.18)',
-                },
-              ]}
-            />
-
-            <View style={styles.ticketActionBar}>
-              <Text style={[styles.ticketActionHint, { color: heroSubInk }]}>
-                {sprintClock.windowState === 'live'
-                  ? 'Arena gate open — join before close'
-                  : sprintClock.windowState === 'results'
-                    ? 'See final standings & RP shifts'
-                    : reminded
-                      ? 'Reminder set locally for 21:00 IST'
-                      : 'Global nightly clash · identical PYQs'}
-              </Text>
 
               <View
                 style={[
@@ -899,7 +684,7 @@ export function RankScreen({
                             { color: isDark ? '#FAF8F4' : '#1E1B18' },
                           ]}
                         >
-                          Reminded
+                          Saved
                         </Text>
                       </>
                     ) : (
@@ -946,75 +731,32 @@ export function RankScreen({
                 </View>
               </View>
             </View>
-          </KeycapPressShell>
+          </KeycapCard>
         </View>
 
-        {/* 4. MULTIPLAYER BATTLE CARDS (Live VS Preview & 10-Slot Room Meter) */}
+        {/* 4. MULTIPLAYER — Two Clean Equal Keycap Squares */}
         <View style={styles.section}>
-          <SectionSpecHeader label="MULTIPLAYER" readout="RATED ARENA" theme={theme} />
-
+          <SectionRuleHeader label="MULTIPLAYER" readout="RATED" theme={theme} />
           <View style={styles.multiRow}>
-            {/* Left: 1v1 Duel */}
             <View style={styles.flexOne}>
-              <KeycapPressShell
+              <KeycapCard
                 bgTop={darkTop}
                 bgBottom={darkBot}
                 ledge={darkLedge}
                 border={
                   isDark
-                    ? 'rgba(204, 109, 98, 0.28)'
-                    : 'rgba(158, 71, 61, 0.22)'
+                    ? 'rgba(204, 109, 98, 0.24)'
+                    : 'rgba(158, 71, 61, 0.2)'
                 }
                 bevel={darkBevel}
                 style={styles.multiCard}
                 isDark={isDark}
                 onPress={onStartDuel}
               >
-                <View style={styles.multiHeaderRow}>
-                  <Text style={[styles.cardKicker, { color: crimson }]}>
-                    ±RP · K=32
-                  </Text>
-                  <Swords size={14} color={crimson} strokeWidth={2.2} />
-                </View>
-
-                {/* Live VS Matchup Preview */}
-                <View style={styles.vsPreview}>
-                  <View
-                    style={[
-                      styles.vsNode,
-                      {
-                        backgroundColor: isDark ? '#F4F0E8' : '#1E1B18',
-                      },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.vsNodeText,
-                        { color: isDark ? '#141215' : '#FAF8F4' },
-                      ]}
-                    >
-                      Y
-                    </Text>
-                  </View>
-                  <Text style={[styles.vsLabel, { color: theme.textMuted }]}>
-                    VS
-                  </Text>
-                  <Animated.View
-                    style={[
-                      styles.vsNode,
-                      styles.vsMystery,
-                      {
-                        borderColor: crimson,
-                        opacity: pulseOpacity,
-                      },
-                    ]}
-                  >
-                    <Text style={[styles.vsMysteryText, { color: crimson }]}>
-                      ?
-                    </Text>
-                  </Animated.View>
-                </View>
-
+                <DuelMark isDark={isDark} accent={crimson} />
+                <Text style={[styles.cardKicker, { color: crimson }]}>
+                  ±RP · K=32
+                </Text>
                 <View style={styles.multiBottom}>
                   <Text
                     style={[styles.multiTitle, { color: theme.textPrimary }]}
@@ -1024,79 +766,53 @@ export function RankScreen({
                   <View
                     style={[
                       styles.ctaLedge,
-                      { backgroundColor: isDark ? '#5C2721' : '#7A352D' },
+                      { backgroundColor: isDark ? '#0D0C10' : '#CFC6B9' },
                     ]}
                   >
                     <View
                       style={[
                         styles.ctaPill,
                         {
-                          backgroundColor: crimson,
-                          borderColor: isDark ? '#DF8B80' : '#B85A4F',
+                          backgroundColor: isDark ? '#27252E' : '#FFFFFF',
+                          borderColor: isDark ? '#3B3845' : '#DDD5C9',
                         },
                       ]}
                     >
-                      <Text style={[styles.ctaText, { color: '#FAF8F4' }]}>
+                      <Text
+                        style={[styles.ctaText, { color: theme.textPrimary }]}
+                      >
                         Fight
                       </Text>
-                      <ArrowRight size={12} color="#FAF8F4" strokeWidth={2.5} />
+                      <ArrowRight
+                        size={12}
+                        color={theme.textPrimary}
+                        strokeWidth={2.5}
+                      />
                     </View>
                   </View>
                 </View>
-              </KeycapPressShell>
+              </KeycapCard>
             </View>
 
-            {/* Right: Group Fight */}
             <View style={styles.flexOne}>
-              <KeycapPressShell
+              <KeycapCard
                 bgTop={darkTop}
                 bgBottom={darkBot}
                 ledge={darkLedge}
                 border={
                   isDark
-                    ? 'rgba(245, 158, 11, 0.28)'
-                    : 'rgba(217, 119, 6, 0.22)'
+                    ? 'rgba(245, 158, 11, 0.24)'
+                    : 'rgba(217, 119, 6, 0.2)'
                 }
                 bevel={darkBevel}
                 style={styles.multiCard}
                 isDark={isDark}
                 onPress={() => setGroupModalOpen(true)}
               >
-                <View style={styles.multiHeaderRow}>
-                  <Text style={[styles.cardKicker, { color: amber }]}>
-                    ±RP · K=28
-                  </Text>
-                  <Users size={14} color={amber} strokeWidth={2.2} />
-                </View>
-
-                {/* Live 10-slot room occupancy meter */}
-                <View style={styles.slotMeterWrap}>
-                  <View style={styles.slotGrid}>
-                    {Array.from({ length: GROUP_SLOT_COUNT }, (_, idx) => {
-                      const filled = idx < GROUP_FILLED_SLOTS;
-                      return (
-                        <View
-                          key={`sl-${idx}`}
-                          style={[
-                            styles.slotDot,
-                            {
-                              backgroundColor: filled
-                                ? amber
-                                : isDark
-                                  ? '#2C2A35'
-                                  : '#DDD4C8',
-                              opacity: filled ? 0.92 : 0.7,
-                            },
-                          ]}
-                        />
-                      );
-                    })}
-                  </View>
-                  <Text style={[styles.slotCaption, { color: theme.textMuted }]}>
-                    {`${GROUP_FILLED_SLOTS}/${GROUP_SLOT_COUNT} live · code`}
-                  </Text>
-                </View>
-
+                <GroupMark isDark={isDark} accent={amber} />
+                <Text style={[styles.cardKicker, { color: amber }]}>
+                  ±RP · K=28
+                </Text>
                 <View style={styles.multiBottom}>
                   <Text
                     style={[styles.multiTitle, { color: theme.textPrimary }]}
@@ -1131,35 +847,35 @@ export function RankScreen({
                     </View>
                   </View>
                 </View>
-              </KeycapPressShell>
+              </KeycapCard>
             </View>
           </View>
         </View>
 
-        {/* 5. QUIET PRESENCE — Compact Live Squad Bar (Study Room #142) */}
+        {/* 5. QUIET PRESENCE — Slim Single-Row Study Room Card */}
         <View style={styles.section}>
-          <SectionSpecHeader
+          <SectionRuleHeader
             label="QUIET PRESENCE"
             readout="NO RP"
             accentColor={emerald}
             theme={theme}
           />
-          <KeycapPressShell
+          <KeycapCard
             bgTop={darkTop}
             bgBottom={darkBot}
             ledge={darkLedge}
             border={
-              isDark ? 'rgba(79, 179, 128, 0.24)' : 'rgba(46, 125, 79, 0.18)'
+              isDark ? 'rgba(79, 179, 128, 0.2)' : 'rgba(46, 125, 79, 0.18)'
             }
             bevel={darkBevel}
             radius={20}
             ledgeHeight={4}
-            style={styles.squadBar}
+            style={styles.quietRow}
             isDark={isDark}
             onPress={onEnterStudyRoom}
           >
-            <View style={styles.squadLeft}>
-              <View style={styles.pulseKickerRow}>
+            <View style={styles.quietLeft}>
+              <View style={styles.pulseRow}>
                 <Animated.View
                   style={[
                     styles.pulseDot,
@@ -1167,69 +883,48 @@ export function RankScreen({
                   ]}
                 />
                 <Text style={[styles.cardKicker, { color: emerald }]}>
-                  {`${STUDY_ROOM_ONLINE_COUNT} STUDYING NOW · CHILL`}
+                  {`${STUDY_ROOM_ONLINE_COUNT} STUDYING · CHILL`}
                 </Text>
               </View>
               <Text style={[styles.quietTitle, { color: theme.textPrimary }]}>
                 {`Study Room #${STUDY_ROOM_ID}`}
               </Text>
-              <Text style={[styles.quietSub, { color: theme.textSecondary }]}>
+              <Text style={[styles.quietSub, { color: theme.textMuted }]}>
                 Silent timer + #pyq chat
               </Text>
             </View>
 
-            <View style={styles.squadRight}>
-              <View style={styles.avatarStack}>
-                {ROOM_PEER_INITIALS.map((p, idx) => (
-                  <View
-                    key={p.ch}
-                    style={[
-                      styles.stackAvatar,
-                      {
-                        backgroundColor: p.bg,
-                        marginLeft: idx === 0 ? 0 : -8,
-                        borderColor: isDark ? '#18171D' : '#FAF8F4',
-                      },
-                    ]}
-                  >
-                    <Text style={styles.stackAvatarText}>{p.ch}</Text>
-                  </View>
-                ))}
-              </View>
-
+            <View
+              style={[
+                styles.ctaLedge,
+                { backgroundColor: isDark ? '#0D0C10' : '#CFC6B9' },
+              ]}
+            >
               <View
                 style={[
-                  styles.ctaLedge,
-                  styles.alignEnd,
-                  { backgroundColor: isDark ? '#0D0C10' : '#CFC6B9' },
+                  styles.ctaPill,
+                  {
+                    backgroundColor: isDark ? '#27252E' : '#FFFFFF',
+                    borderColor: isDark ? '#3B3845' : '#DDD5C9',
+                  },
                 ]}
               >
-                <View
-                  style={[
-                    styles.ctaPill,
-                    {
-                      backgroundColor: isDark ? '#27252E' : '#FFFFFF',
-                      borderColor: isDark ? '#3B3845' : '#DDD5C9',
-                    },
-                  ]}
-                >
-                  <Text style={[styles.ctaText, { color: theme.textPrimary }]}>
-                    Enter
-                  </Text>
-                  <ArrowRight
-                    size={12}
-                    color={theme.textPrimary}
-                    strokeWidth={2.5}
-                  />
-                </View>
+                <Text style={[styles.ctaText, { color: theme.textPrimary }]}>
+                  Enter
+                </Text>
+                <ArrowRight
+                  size={12}
+                  color={theme.textPrimary}
+                  strokeWidth={2.5}
+                />
               </View>
             </View>
-          </KeycapPressShell>
+          </KeycapCard>
         </View>
 
-        {/* 6. LEADERBOARD — 3-Step Championship Podium + Pinned You Track */}
+        {/* 6. Minimal LEADERBOARD Preview */}
         <View style={styles.section}>
-          <SectionSpecHeader
+          <SectionRuleHeader
             label="LEADERBOARD"
             readout="View All"
             accentColor={theme.textSecondary}
@@ -1238,22 +933,49 @@ export function RankScreen({
           />
           <View
             style={[
-              styles.podiumCard,
+              styles.lbCard,
               {
-                backgroundColor: isDark ? '#131217' : '#FAF8F4',
+                backgroundColor: isDark ? '#121116' : '#FAF8F4',
                 borderColor: darkBorder,
               },
             ]}
           >
-            <SeasonPodium
-              isDark={isDark}
-              textPrimary={theme.textPrimary}
-              textMuted={theme.textMuted}
-            />
+            {top3.map((row, idx) => (
+              <View
+                key={row.handle}
+                style={[
+                  styles.lbRow,
+                  idx < top3.length - 1 && {
+                    borderBottomWidth: StyleSheet.hairlineWidth,
+                    borderBottomColor: isDark
+                      ? 'rgba(255, 255, 255, 0.06)'
+                      : 'rgba(30, 27, 24, 0.07)',
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.lbRank,
+                    { color: getRankColor(row.rank, isDark) },
+                  ]}
+                >
+                  {`#${row.rank}`}
+                </Text>
+                <Text
+                  style={[styles.lbName, { color: theme.textPrimary }]}
+                  numberOfLines={1}
+                >
+                  {row.name}
+                </Text>
+                <Text style={[styles.lbRp, { color: theme.textPrimary }]}>
+                  {row.rp.toLocaleString('en-US')}
+                </Text>
+              </View>
+            ))}
 
             <View
               style={[
-                styles.podiumDivider,
+                styles.lbDivider,
                 {
                   borderTopColor: isDark
                     ? 'rgba(255, 255, 255, 0.1)'
@@ -1262,56 +984,29 @@ export function RankScreen({
               ]}
             />
 
-            {/* Pinned You Row with mini league progress */}
             <View
               style={[
-                styles.youBar,
+                styles.lbRow,
+                styles.lbYouRow,
                 {
                   backgroundColor: isDark
-                    ? 'rgba(244, 240, 232, 0.065)'
+                    ? 'rgba(244, 240, 232, 0.06)'
                     : 'rgba(30, 27, 24, 0.05)',
                   borderColor: isDark
-                    ? 'rgba(244, 240, 232, 0.2)'
-                    : 'rgba(30, 27, 24, 0.18)',
+                    ? 'rgba(244, 240, 232, 0.18)'
+                    : 'rgba(30, 27, 24, 0.16)',
                 },
               ]}
             >
-              <View style={styles.youBarTop}>
-                <Text style={[styles.youRank, { color: amber }]}>
-                  {`#${leagueRank}`}
-                </Text>
-                <View style={styles.youMeta}>
-                  <Text style={[styles.youName, { color: theme.textPrimary }]}>
-                    You
-                  </Text>
-                  <Text style={[styles.youTier, { color: theme.textSecondary }]}>
-                    {tierLabel}
-                  </Text>
-                </View>
-                <Text style={[styles.youRp, { color: theme.textPrimary }]}>
-                  {liveRp.toLocaleString('en-US')}
-                </Text>
-              </View>
-              <View
-                style={[
-                  styles.promoTrack,
-                  {
-                    backgroundColor: isDark
-                      ? 'rgba(255,255,255,0.08)'
-                      : 'rgba(30,27,24,0.09)',
-                  },
-                ]}
-              >
-                <View
-                  style={[
-                    styles.promoFill,
-                    {
-                      width: `${Math.round(promoProgress * 100)}%`,
-                      backgroundColor: amber,
-                    },
-                  ]}
-                />
-              </View>
+              <Text style={[styles.lbRank, { color: amber }]}>
+                {`#${leagueRank}`}
+              </Text>
+              <Text style={[styles.lbName, { color: theme.textPrimary }]}>
+                You
+              </Text>
+              <Text style={[styles.lbRp, { color: theme.textPrimary }]}>
+                {liveRp.toLocaleString('en-US')}
+              </Text>
             </View>
           </View>
         </View>
@@ -1356,33 +1051,18 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingHorizontal: 18,
-    gap: 15,
+    gap: 18,
   },
-  hudHeader: {
+  headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-  },
-  hudLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
   },
   headerTitle: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
     fontSize: 27,
     letterSpacing: -0.7,
     lineHeight: 32,
-  },
-  deltaBadge: {
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: 999,
-  },
-  deltaBadgeText: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 11,
-    fontVariant: ['tabular-nums'],
   },
   weeklyPill: {
     flexDirection: 'row',
@@ -1401,109 +1081,48 @@ const styles = StyleSheet.create({
   weeklyText: {
     fontFamily: 'PlusJakartaSans_700Bold',
     fontSize: 12,
-    fontVariant: ['tabular-nums'],
-  },
-  subHudLine: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: -9,
-    paddingHorizontal: 2,
-  },
-  subHudText: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 11.5,
-    letterSpacing: 0.4,
-    fontVariant: ['tabular-nums'],
-  },
-  subHudReset: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontSize: 11,
-    fontVariant: ['tabular-nums'],
   },
 
-  /* Living Arena Hero Stage */
-  arenaStage: {
-    height: 176,
-    justifyContent: 'space-between',
+  /* Pure Centered Knight + Giant RP Hero */
+  heroBlock: {
     alignItems: 'center',
-    paddingTop: 6,
+    paddingTop: 2,
     paddingBottom: 6,
-    overflow: 'hidden',
     position: 'relative',
   },
-  arenaLivePill: {
+  heroSpot: {
+    position: 'absolute',
+    top: -12,
+  },
+  heroTier: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 10.5,
+    letterSpacing: 1.5,
+    marginTop: 6,
+  },
+  heroRpRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'baseline',
     gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 999,
-    borderWidth: 1,
-    zIndex: 3,
+    marginTop: 2,
   },
-  liveDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-  },
-  arenaLiveText: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 9.5,
-    letterSpacing: 1.1,
+  heroRpValue: {
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontSize: 48,
+    lineHeight: 54,
+    letterSpacing: -1.8,
     fontVariant: ['tabular-nums'],
   },
-  stageSlots: {
-    width: '100%',
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    justifyContent: 'space-between',
-    paddingHorizontal: 10,
-    marginBottom: 2,
-  },
-  rivalSlot: {
-    width: 82,
-    alignItems: 'center',
-    gap: 3,
-    paddingBottom: 14,
-  },
-  rivalMedallion: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    borderWidth: 1.5,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 2,
-  },
-  rivalInitial: {
-    fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 16,
-  },
-  rivalName: {
+  heroRpUnit: {
     fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 11.5,
+    fontSize: 14,
+    letterSpacing: 1.2,
   },
-  rivalRp: {
+  heroMetaLine: {
     fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontSize: 10,
+    fontSize: 12,
     fontVariant: ['tabular-nums'],
-  },
-  playerCenterSlot: {
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-  },
-  playerTag: {
-    marginTop: -6,
-    paddingHorizontal: 11,
-    paddingVertical: 4,
-    borderRadius: 999,
-  },
-  playerTagText: {
-    fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 10,
-    letterSpacing: 0.7,
-    fontVariant: ['tabular-nums'],
+    marginTop: 2,
   },
 
   section: {
@@ -1542,35 +1161,21 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
 
-  /* Perforated Cream Tournament Ticket */
-  ticketCard: {
+  /* Clean Cream 9 PM Sprint Hero Card */
+  sprintCard: {
     paddingHorizontal: 18,
-    paddingVertical: 15,
-    gap: 10,
+    paddingVertical: 16,
   },
-  ticketNotchLeft: {
-    position: 'absolute',
-    left: -9,
-    top: '57%',
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    zIndex: 4,
-  },
-  ticketNotchRight: {
-    position: 'absolute',
-    right: -9,
-    top: '57%',
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    zIndex: 4,
-  },
-  ticketTopRow: {
+  sprintRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 12,
     zIndex: 2,
+  },
+  sprintLeft: {
+    flex: 1,
+    gap: 2,
   },
   cardKicker: {
     fontFamily: 'PlusJakartaSans_700Bold',
@@ -1578,65 +1183,23 @@ const styles = StyleSheet.create({
     letterSpacing: 1.05,
     lineHeight: 13,
   },
-  ticketBadge: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 10,
-    letterSpacing: 0.6,
-    fontVariant: ['tabular-nums'],
-  },
-  ticketBodyRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-    zIndex: 2,
-  },
-  ticketLeft: {
-    flex: 1,
-    gap: 2,
-  },
   sprintTitle: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
     fontSize: 21,
     letterSpacing: -0.5,
     lineHeight: 25,
-  },
-  sprintSub: {
-    fontFamily: 'PlusJakartaSans_500Medium',
-    fontSize: 11.5,
-    lineHeight: 15,
+    marginTop: 2,
   },
   sprintTimer: {
-    fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 23,
-    letterSpacing: -0.6,
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 12.5,
     fontVariant: ['tabular-nums'],
-  },
-  ticketSeam: {
-    borderTopWidth: 1,
-    borderStyle: 'dashed',
     marginTop: 2,
-    marginHorizontal: 4,
-  },
-  ticketActionBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-    zIndex: 2,
-  },
-  ticketActionHint: {
-    flex: 1,
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontSize: 11,
   },
   ctaLedge: {
     alignSelf: 'flex-start',
     borderRadius: 999,
     paddingBottom: 2.5,
-  },
-  alignEnd: {
-    alignSelf: 'flex-end',
   },
   ctaPill: {
     flexDirection: 'row',
@@ -1654,7 +1217,7 @@ const styles = StyleSheet.create({
     lineHeight: 15,
   },
 
-  /* Multiplayer Battle Cards */
+  /* Two Equal Multiplayer Keycaps */
   multiRow: {
     flexDirection: 'row',
     alignItems: 'stretch',
@@ -1664,67 +1227,19 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   multiCard: {
-    minHeight: 156,
-    paddingHorizontal: 14,
-    paddingVertical: 14,
-    justifyContent: 'space-between',
-    gap: 10,
-  },
-  multiHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    minHeight: 136,
+    paddingHorizontal: 15,
+    paddingVertical: 15,
     justifyContent: 'space-between',
   },
-  vsPreview: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  vsNode: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  vsNodeText: {
-    fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 12,
-  },
-  vsLabel: {
-    fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 10,
-    letterSpacing: 1,
-  },
-  vsMystery: {
-    borderWidth: 1.5,
-    borderStyle: 'dashed',
-  },
-  vsMysteryText: {
-    fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 13,
-  },
-  slotMeterWrap: {
-    gap: 6,
-  },
-  slotGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 5,
-    maxWidth: 96,
-  },
-  slotDot: {
-    width: 11,
-    height: 11,
-    borderRadius: 3.5,
-  },
-  slotCaption: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontSize: 10.5,
-    fontVariant: ['tabular-nums'],
+  cardMark: {
+    position: 'absolute',
+    top: 28,
+    right: -2,
   },
   multiBottom: {
-    gap: 9,
+    gap: 10,
+    zIndex: 2,
   },
   multiTitle: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
@@ -1733,180 +1248,80 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
 
-  /* Quiet Presence Squad Bar */
-  squadBar: {
-    paddingHorizontal: 15,
+  /* Slim Quiet Presence Row */
+  quietRow: {
+    paddingHorizontal: 16,
     paddingVertical: 14,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 12,
   },
-  squadLeft: {
+  quietLeft: {
     flex: 1,
     gap: 2,
   },
-  pulseKickerRow: {
+  pulseRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
   },
   pulseDot: {
-    width: 6.5,
-    height: 6.5,
-    borderRadius: 3.25,
+    width: 6,
+    height: 6,
+    borderRadius: 3,
   },
   quietTitle: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 17,
+    fontSize: 16.5,
     letterSpacing: -0.4,
     lineHeight: 21,
-    marginTop: 2,
+    marginTop: 1,
   },
   quietSub: {
     fontFamily: 'PlusJakartaSans_500Medium',
     fontSize: 11.5,
-    lineHeight: 15,
-  },
-  squadRight: {
-    alignItems: 'flex-end',
-    gap: 10,
-  },
-  avatarStack: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  stackAvatar: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    borderWidth: 1.5,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  stackAvatarText: {
-    fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 10,
-    color: '#FAF8F4',
   },
 
-  /* 3-Step Season Podium */
-  podiumCard: {
-    borderRadius: 22,
+  /* Minimal Leaderboard Card */
+  lbCard: {
+    borderRadius: 20,
     borderWidth: 1,
-    paddingHorizontal: 14,
-    paddingTop: 14,
-    paddingBottom: 12,
-    gap: 10,
+    padding: 8,
   },
-  podiumRow: {
+  lbRow: {
     flexDirection: 'row',
-    alignItems: 'flex-end',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  podiumCol: {
-    flex: 1,
     alignItems: 'center',
-    gap: 4,
-  },
-  podiumCrown: {
-    marginBottom: -2,
-  },
-  podiumCrownSpacer: {
-    height: 12,
-  },
-  podiumAvatar: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    borderWidth: 1.5,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  podiumAvatarFirst: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    borderWidth: 2,
-  },
-  podiumInitial: {
-    fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 14,
-  },
-  podiumName: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 12,
-  },
-  podiumRp: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontSize: 10.5,
-    fontVariant: ['tabular-nums'],
-    marginBottom: 2,
-  },
-  podiumBlock: {
-    width: '100%',
-    borderTopLeftRadius: 12,
-    borderTopRightRadius: 12,
-    borderWidth: 1,
-    borderBottomWidth: 0,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  podiumRankNum: {
-    fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 20,
-    fontVariant: ['tabular-nums'],
-  },
-  podiumDivider: {
-    borderTopWidth: 1,
-    borderStyle: 'dashed',
-    marginTop: -2,
-  },
-  youBar: {
-    borderRadius: 14,
-    borderWidth: 1,
+    gap: 10,
     paddingHorizontal: 12,
     paddingVertical: 10,
-    gap: 8,
   },
-  youBarTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  youRank: {
+  lbRank: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 13.5,
-    width: 36,
+    fontSize: 13,
+    width: 34,
     fontVariant: ['tabular-nums'],
   },
-  youMeta: {
+  lbName: {
     flex: 1,
-    gap: 1,
-  },
-  youName: {
-    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontFamily: 'PlusJakartaSans_700Bold',
     fontSize: 13.5,
   },
-  youTier: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontSize: 9.5,
-    letterSpacing: 0.7,
-  },
-  youRp: {
+  lbRp: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 14.5,
+    fontSize: 14,
     fontVariant: ['tabular-nums'],
   },
-  promoTrack: {
-    height: 4,
-    borderRadius: 2,
-    overflow: 'hidden',
+  lbDivider: {
+    borderTopWidth: 1,
+    borderStyle: 'dashed',
+    marginHorizontal: 8,
+    marginVertical: 4,
   },
-  promoFill: {
-    height: '100%',
-    borderRadius: 2,
+  lbYouRow: {
+    borderRadius: 12,
+    borderWidth: 1,
+    marginTop: 2,
   },
   footerCaption: {
     fontFamily: 'PlusJakartaSans_500Medium',
