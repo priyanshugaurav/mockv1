@@ -198,6 +198,47 @@ export function getWeeklyLeagueRank(rp: number): number {
   return Math.max(4, Math.min(99, 48 - delta));
 }
 
+const TIER_BANDS = [
+  { min: 0, max: 1350, label: 'SILVER II', nextLabel: 'GOLD IV' },
+  { min: 1350, max: 1450, label: 'GOLD IV', nextLabel: 'GOLD III' },
+  { min: 1450, max: 1500, label: 'GOLD III', nextLabel: 'GOLD II' },
+  { min: 1500, max: 1575, label: 'GOLD II', nextLabel: 'GOLD I' },
+  { min: 1575, max: 1650, label: 'GOLD I', nextLabel: 'PLATINUM I' },
+  { min: 1650, max: 1800, label: 'PLATINUM I', nextLabel: 'PLATINUM II' },
+  { min: 1800, max: 2000, label: 'PLATINUM II', nextLabel: 'PEAK' },
+] as const;
+
+export function getDivisionProgress(rp: number): {
+  currentLabel: string;
+  nextLabel: string;
+  remaining: number;
+  progress: number;
+} {
+  const band =
+    TIER_BANDS.find((b) => rp >= b.min && rp < b.max) ??
+    TIER_BANDS[TIER_BANDS.length - 1];
+  const span = Math.max(1, band.max - band.min);
+  return {
+    currentLabel: band.label,
+    nextLabel: band.nextLabel,
+    remaining: Math.max(0, band.max - rp),
+    progress: Math.max(0.06, Math.min(1, (rp - band.min) / span)),
+  };
+}
+
+export const RECENT_RANK_MATCHES: {
+  id: string;
+  result: 'W' | 'L';
+  mode: string;
+  delta: number;
+}[] = [
+  { id: 'm1', result: 'W', mode: '1v1', delta: 18 },
+  { id: 'm2', result: 'W', mode: 'Group', delta: 14 },
+  { id: 'm3', result: 'L', mode: '1v1', delta: -9 },
+  { id: 'm4', result: 'W', mode: 'Sprint', delta: 21 },
+  { id: 'm5', result: 'W', mode: '1v1', delta: 16 },
+];
+
 export type SprintWindowState = 'upcoming' | 'live' | 'results';
 
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
