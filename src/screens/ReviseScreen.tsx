@@ -10,10 +10,10 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
+  ArrowRight,
   Bookmark,
   Check,
   ChevronDown,
-  ChevronRight,
   Play,
   X,
 } from 'lucide-react-native';
@@ -349,12 +349,7 @@ export function ReviseScreen({ theme, onDueCountChange }: ReviseScreenProps) {
             </TouchableOpacity>
           </View>
         ) : (
-          <View
-            style={[
-              styles.groupSurface,
-              { backgroundColor: surface, borderColor: border },
-            ]}
-          >
+          <View style={styles.cardsList}>
             {filteredItems.map((item, idx) => {
               const q = item.question;
               const isWrong = item.reason === 'wrong';
@@ -363,29 +358,46 @@ export function ReviseScreen({ theme, onDueCountChange }: ReviseScreenProps) {
                 item.pickedOptionIndex !== q.correctIndex
                   ? item.pickedOptionIndex
                   : (q.correctIndex + 1) % 4;
+              const numLabel = String(idx + 1).padStart(2, '0');
 
               return (
                 <Pressable
                   key={item.question.id}
                   onPress={() => handleOpenWalkthrough(filteredItems, idx)}
                   style={({ pressed }) => [
-                    styles.row,
-                    idx < filteredItems.length - 1 && {
-                      borderBottomWidth: StyleSheet.hairlineWidth,
-                      borderBottomColor: divider,
-                    },
-                    pressed && {
-                      backgroundColor: isDark
-                        ? 'rgba(255,255,255,0.03)'
-                        : 'rgba(30,27,24,0.03)',
+                    styles.itemCard,
+                    {
+                      backgroundColor: surface,
+                      borderColor: border,
+                      opacity: pressed ? 0.85 : 1,
                     },
                   ]}
                 >
-                  {/* Line 1: Topic + quiet status */}
+                  {/* Line 1: Crisp 01..N index + Topic + Status + Bookmark */}
                   <View style={styles.rowTop}>
-                    <Text style={[styles.rowTopic, { color: theme.textMuted }]}>
-                      {titleCase(q.topic)}
-                    </Text>
+                    <View style={styles.rowTopLeft}>
+                      <Text
+                        style={[
+                          styles.indexNum,
+                          {
+                            color: isWrong ? crimson : amber,
+                            backgroundColor: isWrong
+                              ? isDark
+                                ? 'rgba(200, 109, 99, 0.12)'
+                                : 'rgba(148, 76, 68, 0.1)'
+                              : isDark
+                                ? 'rgba(201, 155, 82, 0.12)'
+                                : 'rgba(158, 113, 38, 0.1)',
+                          },
+                        ]}
+                      >
+                        {numLabel}
+                      </Text>
+                      <Text style={[styles.rowTopic, { color: theme.textSecondary }]}>
+                        {titleCase(q.topic)}
+                      </Text>
+                    </View>
+
                     <View style={styles.rowTopRight}>
                       <Text
                         style={[
@@ -420,8 +432,8 @@ export function ReviseScreen({ theme, onDueCountChange }: ReviseScreenProps) {
                     lineHeight={23}
                   />
 
-                  {/* Line 3: Quiet inline diff + clean "5 similar ›" action */}
-                  <View style={styles.rowBottom}>
+                  {/* Line 3: Quiet inline diff + enhanced "5 Similar →" pill */}
+                  <View style={[styles.rowBottom, { borderTopColor: divider }]}>
                     <View style={styles.diffInline}>
                       {isWrong ? (
                         <>
@@ -463,21 +475,31 @@ export function ReviseScreen({ theme, onDueCountChange }: ReviseScreenProps) {
                     </View>
 
                     <TouchableOpacity
+                      activeOpacity={0.8}
                       onPress={() => handleSolveSimilarFive(item)}
-                      hitSlop={8}
-                      style={styles.similarLink}
+                      style={[
+                        styles.similarBtn,
+                        {
+                          backgroundColor: isDark
+                            ? 'rgba(239, 236, 230, 0.1)'
+                            : 'rgba(30, 27, 24, 0.07)',
+                          borderColor: isDark
+                            ? 'rgba(239, 236, 230, 0.22)'
+                            : 'rgba(30, 27, 24, 0.16)',
+                        },
+                      ]}
                     >
                       <Text
                         style={[
-                          styles.similarLinkText,
+                          styles.similarBtnText,
                           { color: theme.textPrimary },
                         ]}
                       >
-                        5 similar
+                        5 Similar
                       </Text>
-                      <ChevronRight
-                        size={13}
-                        color={theme.textMuted}
+                      <ArrowRight
+                        size={12}
+                        color={theme.textPrimary}
                         strokeWidth={2.4}
                       />
                     </TouchableOpacity>
@@ -734,23 +756,45 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     justifyContent: 'center',
   },
+  /* Individual Minimal Numbered Cards */
+  cardsList: {
+    gap: 11,
+  },
   groupSurface: {
     borderRadius: 20,
     borderWidth: 1,
     overflow: 'hidden',
   },
-  row: {
-    paddingHorizontal: 16,
-    paddingVertical: 15,
-    gap: 9,
+  itemCard: {
+    borderRadius: 18,
+    borderWidth: 1,
+    paddingHorizontal: 15,
+    paddingTop: 13,
+    paddingBottom: 12,
+    gap: 10,
   },
   rowTop: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
+  },
+  rowTopLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  indexNum: {
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontSize: 10.5,
+    fontVariant: ['tabular-nums'],
+    paddingHorizontal: 6.5,
+    paddingVertical: 2.5,
+    borderRadius: 6,
+    overflow: 'hidden',
   },
   rowTopic: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontFamily: 'PlusJakartaSans_700Bold',
     fontSize: 11.5,
     letterSpacing: 0.2,
   },
@@ -769,7 +813,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 12,
-    paddingTop: 2,
+    paddingTop: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
   diffInline: {
     flex: 1,
@@ -786,14 +831,18 @@ const styles = StyleSheet.create({
     fontFamily: 'PlusJakartaSans_500Medium',
     fontSize: 12,
   },
-  similarLink: {
+  similarBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 2,
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 6.5,
+    borderRadius: 999,
+    borderWidth: 1,
   },
-  similarLinkText: {
+  similarBtnText: {
     fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 12.5,
+    fontSize: 11.5,
   },
 
   /* Bottom Play All Button */
