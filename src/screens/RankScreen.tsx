@@ -2,7 +2,6 @@ import React, { useEffect, useId, useState } from 'react';
 import {
   Animated,
   Easing,
-  Image,
   Pressable,
   StyleSheet,
   Text,
@@ -35,10 +34,9 @@ import {
   saveSprintReminderEnabled,
 } from '../utils/sprintReminderStore';
 
-const RUG_TEXTURE = require('../../assets/rug-texture.png');
-
-const RANK_EMERALD_DARK = '#3DA67A';
-const RANK_EMERALD_LIGHT = '#2A7A58';
+// Restrained Rank mode accent (quiet matte sage-emerald)
+const RANK_EMERALD_DARK = '#4C9A7A';
+const RANK_EMERALD_LIGHT = '#2D6E52';
 
 interface RankScreenProps {
   theme: ThemePalette;
@@ -125,19 +123,22 @@ export function RankScreen({
   const top3 = WEEKLY_LEADERBOARD_TOP.slice(0, 3);
 
   const accent = isDark ? RANK_EMERALD_DARK : RANK_EMERALD_LIGHT;
-  const bg = isDark ? '#0B0B0D' : '#ECE8E2';
-  const surface = isDark ? '#141417' : '#FAF8F4';
-  const heroSurface = isDark ? '#131615' : '#FAF8F4';
+  const surface = isDark
+    ? 'rgba(20, 20, 24, 0.78)'
+    : 'rgba(250, 248, 244, 0.86)';
+  const heroSurface = isDark
+    ? 'rgba(22, 21, 26, 0.82)'
+    : 'rgba(250, 248, 244, 0.9)';
   const border = isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(30, 27, 24, 0.09)';
   const divider = isDark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(30, 27, 24, 0.07)';
   const heroBorder = isDark
-    ? 'rgba(61, 166, 122, 0.22)'
-    : 'rgba(42, 122, 88, 0.2)';
+    ? 'rgba(255, 255, 255, 0.1)'
+    : 'rgba(30, 27, 24, 0.1)';
 
   const deltaPos = todayDelta >= 0;
   const deltaStr = `${deltaPos ? '+' : '−'}${Math.abs(todayDelta)} today`;
   const promoProgress = Math.max(0.16, Math.min(1, (100 - leagueRank) / 90));
-  const mascotSize = isCompact ? 112 : 126;
+  const mascotSize = isCompact ? 114 : screenHeight >= 800 ? 148 : 132;
 
   const handleSprintAction = () => {
     if (sprintClock.windowState === 'live') {
@@ -155,257 +156,253 @@ export function RankScreen({
   };
 
   return (
-    <View style={[styles.root, { backgroundColor: bg }]}>
-      <Image
-        source={RUG_TEXTURE}
-        resizeMode="cover"
-        style={[StyleSheet.absoluteFill, { opacity: isDark ? 0.028 : 0.018 }]}
-        pointerEvents="none"
-      />
-
+    <View style={styles.root}>
       <View
         style={[
           styles.inner,
           {
             paddingTop: Math.max(insets.top, 14) + 6,
-            paddingBottom: Math.max(insets.bottom, 12) + 84,
+            paddingBottom: 12,
           },
         ]}
       >
-        {/* Top Cluster */}
-        <View style={styles.topCluster}>
-          {/* 1. Header: Rank + History + Weekly Pill */}
-          <View style={styles.headerRow}>
-            <Text style={[styles.headerTitle, { color: theme.textPrimary }]}>
-              Rank
-            </Text>
+        {/* 1. Header: Rank + History + Weekly Pill */}
+        <View style={styles.headerRow}>
+          <Text style={[styles.headerTitle, { color: theme.textPrimary }]}>
+            Rank
+          </Text>
 
-            <View style={styles.headerRight}>
-              <TouchableOpacity
-                onPress={() => {
-                  hapticLight();
-                  setHistoryOpen(true);
-                }}
-                activeOpacity={0.75}
-                style={[
-                  styles.historyBtn,
-                  { backgroundColor: surface, borderColor: border },
-                ]}
-                accessibilityRole="button"
-                accessibilityLabel="Match history"
-              >
-                <History size={14} color={theme.textPrimary} strokeWidth={2.2} />
-                <Text style={[styles.historyText, { color: theme.textPrimary }]}>
-                  History
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                onPress={() => {
-                  hapticLight();
-                  setLbOpen(true);
-                }}
-                activeOpacity={0.75}
-                style={[
-                  styles.weeklyPill,
-                  { backgroundColor: surface, borderColor: border },
-                ]}
-              >
-                <Text style={[styles.weeklyRank, { color: theme.textPrimary }]}>
-                  {`#${leagueRank}`}
-                </Text>
-                <Text style={[styles.weeklyReset, { color: theme.textMuted }]}>
-                  {resetLabel.replace('Reset ', '')}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-
-          {/* 2. Clean Hero Card (Gold/Tier + RP + Online + Sprint + Knight) */}
-          <View
-            style={[
-              styles.heroCard,
-              isCompact && styles.heroCardCompact,
-              { backgroundColor: heroSurface, borderColor: heroBorder },
-            ]}
-          >
-            <Svg
-              width={176}
-              height={176}
-              viewBox="0 0 176 176"
-              style={styles.heroSpot}
-              pointerEvents="none"
-            >
-              <Defs>
-                <RadialGradient id={spotId} cx="58%" cy="56%" rx="50%" ry="50%">
-                  <Stop
-                    offset="0%"
-                    stopColor={accent}
-                    stopOpacity={isDark ? '0.16' : '0.09'}
-                  />
-                  <Stop offset="100%" stopColor={accent} stopOpacity="0" />
-                </RadialGradient>
-              </Defs>
-              <Rect x="0" y="0" width="176" height="176" fill={`url(#${spotId})`} />
-              <Ellipse
-                cx="104"
-                cy="150"
-                rx="38"
-                ry="6"
-                fill={isDark ? '#050606' : '#C8C1B8'}
-                fillOpacity={isDark ? 0.58 : 0.36}
-              />
-            </Svg>
-
-            <View style={styles.heroLeft}>
-              <Text style={[styles.onlineText, { color: theme.textMuted }]}>
-                {`${onlineCount} online`}
-              </Text>
-
-              <View style={styles.rpBlock}>
-                <Text style={[styles.tierLabel, { color: accent }]}>
-                  {`${tierLabel} · S04`}
-                </Text>
-                <View style={styles.rpLine}>
-                  <Text
-                    style={[
-                      styles.rpNum,
-                      isCompact && styles.rpNumCompact,
-                      { color: theme.textPrimary },
-                    ]}
-                  >
-                    {liveRp.toLocaleString('en-US')}
-                  </Text>
-                  <Text style={[styles.rpUnit, { color: theme.textMuted }]}>
-                    RP
-                  </Text>
-                </View>
-                <Text
-                  style={[
-                    styles.deltaText,
-                    { color: deltaPos ? accent : '#C86D63' },
-                  ]}
-                >
-                  {deltaStr}
-                </Text>
-              </View>
-
-              <Text style={[styles.sprintMeta, { color: theme.textSecondary }]}>
-                {sprintClock.windowState === 'live'
-                  ? `9 PM Sprint live · ${sprintClock.countdown}`
-                  : `9 PM Sprint · ${sprintClock.countdown}`}
-              </Text>
-            </View>
-
-            <View style={styles.heroRight} pointerEvents="none">
-              <Animated.View style={{ transform: [{ translateY: mascotFloat }] }}>
-                <CharacterMascot size={mascotSize} />
-              </Animated.View>
-            </View>
-          </View>
-
-          {/* 3. Three Minimal Stat Tiles */}
-          <View style={styles.statsRow}>
-            <View
+          <View style={styles.headerRight}>
+            <TouchableOpacity
+              onPress={() => {
+                hapticLight();
+                setHistoryOpen(true);
+              }}
+              activeOpacity={0.75}
               style={[
-                styles.statTile,
-                isCompact && styles.statTileCompact,
+                styles.historyBtn,
+                { backgroundColor: surface, borderColor: border },
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel="Match history"
+            >
+              <History size={14} color={theme.textPrimary} strokeWidth={2.2} />
+              <Text style={[styles.historyText, { color: theme.textPrimary }]}>
+                History
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              onPress={() => {
+                hapticLight();
+                setLbOpen(true);
+              }}
+              activeOpacity={0.75}
+              style={[
+                styles.weeklyPill,
                 { backgroundColor: surface, borderColor: border },
               ]}
             >
-              <Text style={[styles.statLabel, { color: theme.textMuted }]}>
-                LEAGUE
-              </Text>
-              <Text
-                style={[
-                  styles.statValue,
-                  isCompact && styles.statValueCompact,
-                  { color: theme.textPrimary },
-                ]}
-              >
+              <Text style={[styles.weeklyRank, { color: theme.textPrimary }]}>
                 {`#${leagueRank}`}
               </Text>
-              <Text style={[styles.statSub, { color: theme.textSecondary }]}>
-                Top 50 Gold
+              <Text style={[styles.weeklyReset, { color: theme.textMuted }]}>
+                {resetLabel.replace('Reset ', '')}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* 2. Clean Hero Card (flexes to fill upper stage evenly) */}
+        <View
+          style={[
+            styles.heroCard,
+            isCompact && styles.heroCardCompact,
+            { backgroundColor: heroSurface, borderColor: heroBorder },
+          ]}
+        >
+          <Svg
+            width={196}
+            height={216}
+            viewBox="0 0 196 216"
+            style={styles.heroSpot}
+            pointerEvents="none"
+          >
+            <Defs>
+              <RadialGradient id={spotId} cx="58%" cy="54%" rx="50%" ry="50%">
+                <Stop
+                  offset="0%"
+                  stopColor={isDark ? '#F4F0E8' : '#1E1B18'}
+                  stopOpacity={isDark ? '0.07' : '0.045'}
+                />
+                <Stop
+                  offset="100%"
+                  stopColor={isDark ? '#F4F0E8' : '#1E1B18'}
+                  stopOpacity="0"
+                />
+              </RadialGradient>
+            </Defs>
+            <Rect x="0" y="0" width="196" height="216" fill={`url(#${spotId})`} />
+            <Ellipse
+              cx="116"
+              cy="176"
+              rx="42"
+              ry="7"
+              fill={isDark ? '#050606' : '#C8C1B8'}
+              fillOpacity={isDark ? 0.58 : 0.36}
+            />
+          </Svg>
+
+          <View style={styles.heroLeft}>
+            <Text style={[styles.onlineText, { color: theme.textMuted }]}>
+              {`${onlineCount} online`}
+            </Text>
+
+            <View style={styles.rpBlock}>
+              <Text style={[styles.tierLabel, { color: accent }]}>
+                {`${tierLabel} · S04`}
+              </Text>
+              <View style={styles.rpLine}>
+                <Text
+                  style={[
+                    styles.rpNum,
+                    isCompact && styles.rpNumCompact,
+                    { color: theme.textPrimary },
+                  ]}
+                >
+                  {liveRp.toLocaleString('en-US')}
+                </Text>
+                <Text style={[styles.rpUnit, { color: theme.textMuted }]}>
+                  RP
+                </Text>
+              </View>
+              <Text
+                style={[
+                  styles.deltaText,
+                  { color: deltaPos ? accent : '#C86D63' },
+                ]}
+              >
+                {deltaStr}
               </Text>
             </View>
 
-            <View
-              style={[
-                styles.statTile,
-                isCompact && styles.statTileCompact,
-                { backgroundColor: surface, borderColor: border },
-              ]}
-            >
-              <Text style={[styles.statLabel, { color: theme.textMuted }]}>
-                STREAK
-              </Text>
-              <Text
-                style={[
-                  styles.statValue,
-                  isCompact && styles.statValueCompact,
-                  { color: theme.textPrimary },
-                ]}
-              >
-                4W
-              </Text>
-              <Text style={[styles.statSub, { color: accent }]}>
-                +18 RP bonus
-              </Text>
-            </View>
-
-            <View
-              style={[
-                styles.statTile,
-                isCompact && styles.statTileCompact,
-                { backgroundColor: surface, borderColor: border },
-              ]}
-            >
-              <Text style={[styles.statLabel, { color: theme.textMuted }]}>
-                WIN RATE
-              </Text>
-              <Text
-                style={[
-                  styles.statValue,
-                  isCompact && styles.statValueCompact,
-                  { color: theme.textPrimary },
-                ]}
-              >
-                68%
-              </Text>
-              <Text style={[styles.statSub, { color: theme.textSecondary }]}>
-                19 duels
-              </Text>
-            </View>
+            <Text style={[styles.sprintMeta, { color: theme.textSecondary }]}>
+              {sprintClock.windowState === 'live'
+                ? `9 PM Sprint live · ${sprintClock.countdown}`
+                : `9 PM Sprint · ${sprintClock.countdown}`}
+            </Text>
           </View>
 
-          {/* 4. Minimal Weekly Leaderboard Table Card */}
-          <View style={styles.section}>
-            <View style={styles.lbHeader}>
-              <Text style={[styles.lbTitle, { color: theme.textMuted }]}>
-                WEEKLY LEADERBOARD
-              </Text>
-              <TouchableOpacity
-                onPress={() => {
-                  hapticLight();
-                  setLbOpen(true);
-                }}
-                hitSlop={8}
-                style={styles.viewAllBtn}
-              >
-                <Text style={[styles.viewAllText, { color: accent }]}>
-                  View all
-                </Text>
-                <ChevronRight size={13} color={accent} strokeWidth={2.4} />
-              </TouchableOpacity>
-            </View>
+          <View style={styles.heroRight} pointerEvents="none">
+            <Animated.View style={{ transform: [{ translateY: mascotFloat }] }}>
+              <CharacterMascot size={mascotSize} />
+            </Animated.View>
+          </View>
+        </View>
 
-            <View
+        {/* 3. Three Minimal Stat Tiles */}
+        <View style={styles.statsRow}>
+          <View
+            style={[
+              styles.statTile,
+              isCompact && styles.statTileCompact,
+              { backgroundColor: surface, borderColor: border },
+            ]}
+          >
+            <Text style={[styles.statLabel, { color: theme.textMuted }]}>
+              LEAGUE
+            </Text>
+            <Text
               style={[
-                styles.lbCard,
-                { backgroundColor: surface, borderColor: border },
+                styles.statValue,
+                isCompact && styles.statValueCompact,
+                { color: theme.textPrimary },
               ]}
             >
+              {`#${leagueRank}`}
+            </Text>
+            <Text style={[styles.statSub, { color: theme.textSecondary }]}>
+              Top 50 Gold
+            </Text>
+          </View>
+
+          <View
+            style={[
+              styles.statTile,
+              isCompact && styles.statTileCompact,
+              { backgroundColor: surface, borderColor: border },
+            ]}
+          >
+            <Text style={[styles.statLabel, { color: theme.textMuted }]}>
+              STREAK
+            </Text>
+            <Text
+              style={[
+                styles.statValue,
+                isCompact && styles.statValueCompact,
+                { color: theme.textPrimary },
+              ]}
+            >
+              4W
+            </Text>
+            <Text style={[styles.statSub, { color: accent }]}>
+              +18 RP bonus
+            </Text>
+          </View>
+
+          <View
+            style={[
+              styles.statTile,
+              isCompact && styles.statTileCompact,
+              { backgroundColor: surface, borderColor: border },
+            ]}
+          >
+            <Text style={[styles.statLabel, { color: theme.textMuted }]}>
+              WIN RATE
+            </Text>
+            <Text
+              style={[
+                styles.statValue,
+                isCompact && styles.statValueCompact,
+                { color: theme.textPrimary },
+              ]}
+            >
+              68%
+            </Text>
+            <Text style={[styles.statSub, { color: theme.textSecondary }]}>
+              19 duels
+            </Text>
+          </View>
+        </View>
+
+        {/* 4. Minimal Weekly Leaderboard Table Card (flexes cleanly to fit!) */}
+        <View style={styles.section}>
+          <View style={styles.lbHeader}>
+            <Text style={[styles.lbTitle, { color: theme.textMuted }]}>
+              WEEKLY LEADERBOARD
+            </Text>
+            <TouchableOpacity
+              onPress={() => {
+                hapticLight();
+                setLbOpen(true);
+              }}
+              hitSlop={8}
+              style={styles.viewAllBtn}
+            >
+              <Text style={[styles.viewAllText, { color: accent }]}>
+                View all
+              </Text>
+              <ChevronRight size={13} color={accent} strokeWidth={2.4} />
+            </TouchableOpacity>
+          </View>
+
+          <View
+            style={[
+              styles.lbCard,
+              { backgroundColor: surface, borderColor: border },
+            ]}
+          >
+            <View style={styles.lbRowsFlex}>
               {top3.map((row, idx) => (
                 <TouchableOpacity
                   key={row.handle}
@@ -416,7 +413,6 @@ export function RankScreen({
                   }}
                   style={[
                     styles.lbRow,
-                    isCompact && styles.lbRowCompact,
                     idx < top3.length - 1 && {
                       borderBottomWidth: StyleSheet.hairlineWidth,
                       borderBottomColor: divider,
@@ -433,16 +429,17 @@ export function RankScreen({
                   >
                     {String(row.rank).padStart(2, '0')}
                   </Text>
-                  <Text
-                    style={[
-                      styles.lbName,
-                      styles.colPlayer,
-                      { color: theme.textPrimary },
-                    ]}
-                    numberOfLines={1}
-                  >
-                    {row.name}
-                  </Text>
+                  <View style={styles.colPlayer}>
+                    <Text
+                      style={[styles.lbName, { color: theme.textPrimary }]}
+                      numberOfLines={1}
+                    >
+                      {row.name}
+                    </Text>
+                    <Text style={[styles.lbMeta, { color: theme.textMuted }]}>
+                      {`${row.tier} · +${row.weeklyGain} wk`}
+                    </Text>
+                  </View>
                   <Text
                     style={[
                       styles.lbRp,
@@ -454,74 +451,75 @@ export function RankScreen({
                   </Text>
                 </TouchableOpacity>
               ))}
+            </View>
 
-              <View
-                style={[
-                  styles.lbYouWrap,
-                  isCompact && styles.lbYouWrapCompact,
-                  {
-                    backgroundColor: isDark
-                      ? 'rgba(61, 166, 122, 0.09)'
-                      : 'rgba(42, 122, 88, 0.08)',
-                    borderTopColor: isDark
-                      ? 'rgba(61, 166, 122, 0.24)'
-                      : 'rgba(42, 122, 88, 0.2)',
-                  },
-                ]}
-              >
-                <View style={styles.lbYouRow}>
+            <View
+              style={[
+                styles.lbYouWrap,
+                isCompact && styles.lbYouWrapCompact,
+                {
+                  backgroundColor: isDark
+                    ? 'rgba(76, 154, 122, 0.06)'
+                    : 'rgba(45, 110, 82, 0.06)',
+                  borderTopColor: isDark
+                    ? 'rgba(76, 154, 122, 0.16)'
+                    : 'rgba(45, 110, 82, 0.16)',
+                },
+              ]}
+            >
+              <View style={styles.lbYouRow}>
+                <Text
+                  style={[styles.lbRank, styles.colRank, { color: accent }]}
+                  numberOfLines={1}
+                >
+                  {leagueRank}
+                </Text>
+                <View style={styles.colPlayer}>
                   <Text
-                    style={[styles.lbRank, styles.colRank, { color: accent }]}
-                    numberOfLines={1}
-                  >
-                    {leagueRank}
-                  </Text>
-                  <Text
-                    style={[
-                      styles.lbName,
-                      styles.colPlayer,
-                      { color: theme.textPrimary },
-                    ]}
+                    style={[styles.lbName, { color: theme.textPrimary }]}
                     numberOfLines={1}
                   >
                     You
                   </Text>
-                  <Text
-                    style={[
-                      styles.lbRp,
-                      styles.colRp,
-                      { color: theme.textPrimary },
-                    ]}
-                  >
-                    {liveRp.toLocaleString('en-US')}
+                  <Text style={[styles.lbMeta, { color: accent }]}>
+                    {tierLabel}
                   </Text>
                 </View>
+                <Text
+                  style={[
+                    styles.lbRp,
+                    styles.colRp,
+                    { color: theme.textPrimary },
+                  ]}
+                >
+                  {liveRp.toLocaleString('en-US')}
+                </Text>
+              </View>
 
-                <View style={styles.progressRow}>
+              <View style={styles.progressRow}>
+                <View
+                  style={[
+                    styles.progressTrack,
+                    {
+                      backgroundColor: isDark
+                        ? 'rgba(255, 255, 255, 0.08)'
+                        : 'rgba(42, 122, 88, 0.14)',
+                    },
+                  ]}
+                >
                   <View
                     style={[
-                      styles.progressTrack,
+                      styles.progressFill,
                       {
-                        backgroundColor: isDark
-                          ? 'rgba(255, 255, 255, 0.08)'
-                          : 'rgba(42, 122, 88, 0.14)',
+                        width: `${Math.round(promoProgress * 100)}%`,
+                        backgroundColor: accent,
                       },
                     ]}
-                  >
-                    <View
-                      style={[
-                        styles.progressFill,
-                        {
-                          width: `${Math.round(promoProgress * 100)}%`,
-                          backgroundColor: accent,
-                        },
-                      ]}
-                    />
-                  </View>
-                  <Text style={[styles.progressLabel, { color: theme.textMuted }]}>
-                    {`${Math.max(1, leagueRank - 10)} to Platinum`}
-                  </Text>
+                  />
                 </View>
+                <Text style={[styles.progressLabel, { color: theme.textMuted }]}>
+                  {`${Math.max(1, leagueRank - 10)} to Platinum`}
+                </Text>
               </View>
             </View>
           </View>
@@ -531,7 +529,7 @@ export function RankScreen({
         <View
           style={[
             styles.playWell,
-            { backgroundColor: isDark ? '#1B523B' : '#194D38' },
+            { backgroundColor: isDark ? '#183629' : '#1E4736' },
           ]}
         >
           <Animated.View style={{ transform: [{ translateY: ctaTranslateY }] }}>
@@ -560,21 +558,26 @@ export function RankScreen({
               style={[
                 styles.playBtn,
                 isCompact && styles.playBtnCompact,
-                { backgroundColor: accent },
+                {
+                  backgroundColor: isDark ? '#275944' : '#2D6E52',
+                  borderColor: isDark
+                    ? 'rgba(76, 154, 122, 0.35)'
+                    : 'rgba(45, 110, 82, 0.4)',
+                },
               ]}
             >
               <Text
                 style={[
                   styles.playBtnText,
-                  { color: isDark ? '#07140E' : '#FAF8F4' },
+                  { color: '#F2F5F3' },
                 ]}
               >
                 Play Match
               </Text>
               <ArrowRight
                 size={17}
-                color={isDark ? '#07140E' : '#FAF8F4'}
-                strokeWidth={2.6}
+                color="#F2F5F3"
+                strokeWidth={2.5}
               />
             </Pressable>
           </Animated.View>
@@ -637,11 +640,7 @@ const styles = StyleSheet.create({
   inner: {
     flex: 1,
     paddingHorizontal: 18,
-    justifyContent: 'space-between',
-    gap: 12,
-  },
-  topCluster: {
-    gap: 12,
+    gap: 13,
   },
 
   /* Header */
@@ -697,29 +696,32 @@ const styles = StyleSheet.create({
 
   /* Hero Card */
   heroCard: {
+    flex: 1,
+    minHeight: 162,
+    maxHeight: 248,
     borderRadius: 22,
     borderWidth: 1,
     paddingHorizontal: 18,
-    paddingVertical: 16,
+    paddingVertical: 18,
     flexDirection: 'row',
     alignItems: 'center',
     overflow: 'hidden',
     position: 'relative',
-    minHeight: 166,
   },
   heroCardCompact: {
     paddingVertical: 13,
-    minHeight: 146,
+    minHeight: 142,
   },
   heroSpot: {
     position: 'absolute',
-    top: -4,
-    right: -10,
+    top: 4,
+    right: -8,
   },
   heroLeft: {
     flex: 1,
+    alignSelf: 'stretch',
     justifyContent: 'space-between',
-    gap: 6,
+    paddingVertical: 2,
     zIndex: 2,
   },
   onlineText: {
@@ -742,9 +744,9 @@ const styles = StyleSheet.create({
   },
   rpNum: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 40,
-    lineHeight: 44,
-    letterSpacing: -1.4,
+    fontSize: 44,
+    lineHeight: 48,
+    letterSpacing: -1.6,
     fontVariant: ['tabular-nums'],
   },
   rpNumCompact: {
@@ -810,6 +812,7 @@ const styles = StyleSheet.create({
 
   /* Minimal Leaderboard Card */
   section: {
+    flex: 1.25,
     gap: 8,
   },
   lbHeader: {
@@ -833,9 +836,13 @@ const styles = StyleSheet.create({
     fontSize: 12,
   },
   lbCard: {
+    flex: 1,
     borderRadius: 20,
     borderWidth: 1,
     overflow: 'hidden',
+  },
+  lbRowsFlex: {
+    flex: 1,
   },
   colRank: {
     width: 36,
@@ -849,22 +856,26 @@ const styles = StyleSheet.create({
     textAlign: 'right',
   },
   lbRow: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 16,
-    paddingVertical: 12,
-  },
-  lbRowCompact: {
-    paddingVertical: 9,
+    minHeight: 44,
   },
   lbRank: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 13,
+    fontSize: 13.5,
     fontVariant: ['tabular-nums'],
   },
   lbName: {
     fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 13.5,
+    fontSize: 14,
+  },
+  lbMeta: {
+    fontFamily: 'PlusJakartaSans_500Medium',
+    fontSize: 10.5,
+    marginTop: 1,
+    fontVariant: ['tabular-nums'],
   },
   lbRp: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
@@ -918,6 +929,7 @@ const styles = StyleSheet.create({
     width: '100%',
     height: 54,
     borderRadius: 16,
+    borderWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
