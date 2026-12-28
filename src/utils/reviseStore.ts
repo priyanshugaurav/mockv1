@@ -20,7 +20,6 @@ interface RevisePersistedState {
   clearedIds: string[];
   clearedTotal: number;
   savedIds: string[];
-  masteredFormulaIds: string[];
 }
 
 const REVISE_KEY = 'revise_state_v2';
@@ -29,7 +28,6 @@ const DEFAULT_PERSISTED: RevisePersistedState = {
   clearedIds: [],
   clearedTotal: 14,
   savedIds: ['pyq-trig-1', 'pyq-geo-2'],
-  masteredFormulaIds: ['sut-alg-1', 'sut-arith-1', 'sut-geo-1'],
 };
 
 let memoryState: RevisePersistedState | null = null;
@@ -43,7 +41,6 @@ function loadState(): RevisePersistedState {
         ...DEFAULT_PERSISTED,
         clearedIds: [...DEFAULT_PERSISTED.clearedIds],
         savedIds: [...DEFAULT_PERSISTED.savedIds],
-        masteredFormulaIds: [...DEFAULT_PERSISTED.masteredFormulaIds],
       };
       return memoryState;
     }
@@ -53,9 +50,6 @@ function loadState(): RevisePersistedState {
       clearedTotal:
         typeof parsed.clearedTotal === 'number' ? parsed.clearedTotal : 14,
       savedIds: Array.isArray(parsed.savedIds) ? parsed.savedIds : [],
-      masteredFormulaIds: Array.isArray(parsed.masteredFormulaIds)
-        ? parsed.masteredFormulaIds
-        : [],
     };
     return memoryState;
   } catch {
@@ -63,7 +57,6 @@ function loadState(): RevisePersistedState {
       ...DEFAULT_PERSISTED,
       clearedIds: [],
       savedIds: [...DEFAULT_PERSISTED.savedIds],
-      masteredFormulaIds: [...DEFAULT_PERSISTED.masteredFormulaIds],
     };
     return memoryState;
   }
@@ -157,10 +150,10 @@ const SEEDED_DUE_ITEMS: {
 
 export function getReviseSnapshot(): {
   dueItems: ReviseMistakeItem[];
+  savedItems: ReviseMistakeItem[];
   wrongCount: number;
   slowCount: number;
   clearedTotal: number;
-  masteredFormulaIds: string[];
 } {
   const st = loadState();
   const clearedSet = new Set(st.clearedIds);
@@ -215,12 +208,36 @@ export function getReviseSnapshot(): {
     else slowCount += 1;
   }
 
+  // Build separate Saved collection (includes saved items even if already cleared)
+  const savedItems: ReviseMistakeItem[] = [];
+  for (const sId of st.savedIds) {
+    const existing = merged.get(sId);
+    if (existing) {
+      savedItems.push(existing);
+      continue;
+    }
+    const q = qMap.get(sId);
+    if (!q) continue;
+    const seed = SEEDED_DUE_ITEMS.find((s) => s.questionId === sId);
+    savedItems.push({
+      question: q,
+      glyph: TOPIC_GLYPH[q.topic] ?? '?',
+      reason: seed?.reason ?? 'wrong',
+      stage: seed?.stage ?? 'D1',
+      timeSpentSec: seed?.timeSpentSec ?? q.avgSeconds,
+      targetSec: q.avgSeconds,
+      pickedOptionIndex: seed?.pickedOptionIndex,
+      patternTag: seed?.patternTag ?? q.trapNote,
+      saved: true,
+    });
+  }
+
   return {
     dueItems,
+    savedItems,
     wrongCount,
     slowCount,
     clearedTotal: st.clearedTotal,
-    masteredFormulaIds: st.masteredFormulaIds,
   };
 }
 
@@ -254,20 +271,4 @@ export function resetClearedMistakes(): void {
     ...st,
     clearedIds: [],
   });
-}
-
-export function setFormulaMastered(formulaId: string, mastered: boolean): void {
-  const st = loadState();
-  const exists = st.masteredFormulaIds.includes(formulaId);
-  if (mastered && !exists) {
-    saveState({
-      ...st,
-      masteredFormulaIds: [...st.masteredFormulaIds, formulaId],
-    });
-  } else if (!mastered && exists) {
-    saveState({
-      ...st,
-      masteredFormulaIds: st.masteredFormulaIds.filter((id) => id !== formulaId),
-    });
-  }
 }

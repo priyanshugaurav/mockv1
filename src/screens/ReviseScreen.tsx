@@ -14,8 +14,8 @@ import { ArrowRight, Bookmark, Check, Play } from 'lucide-react-native';
 import { CharacterMascot } from '../components/CharacterMascot';
 import { MathText } from '../components/MathText';
 import { ClearQueueModal } from '../components/revise/ClearQueueModal';
+import { SavedCollectionModal } from '../components/revise/SavedCollectionModal';
 import { SimilarReelModal } from '../components/revise/SimilarReelModal';
-import { SutraFlashcardDeck } from '../components/revise/SutraFlashcardDeck';
 import { ThemePalette } from '../theme/colors';
 import { hapticLight, hapticMedium } from '../utils/haptics';
 import {
@@ -23,7 +23,6 @@ import {
   markMistakeCleared,
   resetClearedMistakes,
   ReviseMistakeItem,
-  setFormulaMastered,
   toggleMistakeSaved,
 } from '../utils/reviseStore';
 import {
@@ -31,8 +30,6 @@ import {
   buildSimilarSetForMistake,
   SimilarReelItem,
 } from '../utils/similarQuestionGenerator';
-
-type ReviseTab = 'mistakes' | 'formulas';
 
 const OPTION_LETTERS = ['A', 'B', 'C', 'D'] as const;
 
@@ -48,10 +45,6 @@ interface WeakChapterRow {
   slow: number;
 }
 
-/**
- * Tactile 3D keycap card matching ModeLaunchGrid & Calc Blitz physical DNA:
- * extruded shadow ledge beneath + specular top bevel + crisp press travel.
- */
 function KeycapMistakeCard({
   item,
   theme,
@@ -90,7 +83,7 @@ function KeycapMistakeCard({
 
   const translateY = press.interpolate({
     inputRange: [0, 1],
-    outputRange: [0, 3.2],
+    outputRange: [0, 3],
   });
 
   return (
@@ -123,11 +116,10 @@ function KeycapMistakeCard({
             },
           ]}
         >
-          {/* Top quiet meta line */}
           <View style={styles.cardTopRow}>
             <Text style={[styles.cardTopic, { color: theme.textMuted }]}>
               {q.topic}
-              <Text style={{ color: theme.textMuted }}>{'  ·  '}</Text>
+              {'  ·  '}
               <Text style={{ color: isWrong ? crimson : amber }}>
                 {isWrong ? 'WRONG' : `SLOW ${item.timeSpentSec}S`}
               </Text>
@@ -149,15 +141,13 @@ function KeycapMistakeCard({
             </TouchableOpacity>
           </View>
 
-          {/* Clean readable MathText prompt */}
           <MathText
             text={q.prompt.ENG}
             color={theme.textPrimary}
-            fontSize={16}
+            fontSize={15.5}
             lineHeight={23}
           />
 
-          {/* Bottom row: quiet You → Ans summary + tactile "5 Similar →" keycap pill */}
           <View style={styles.cardBottomRow}>
             <View style={styles.diffGroup}>
               {isWrong ? (
@@ -168,7 +158,7 @@ function KeycapMistakeCard({
                   <MathText
                     text={q.options[pickedIdx]}
                     color={crimson}
-                    fontSize={13.5}
+                    fontSize={13}
                     lineHeight={18}
                     mathMode
                   />
@@ -181,7 +171,7 @@ function KeycapMistakeCard({
                   <MathText
                     text={q.options[q.correctIndex]}
                     color={emerald}
-                    fontSize={13.5}
+                    fontSize={13}
                     lineHeight={18}
                     mathMode
                   />
@@ -191,7 +181,6 @@ function KeycapMistakeCard({
                   <Text style={{ color: amber }}>{`${item.timeSpentSec}s`}</Text>
                   {' → '}
                   <Text style={{ color: emerald }}>{`~${q.topperSeconds}s`}</Text>
-                  {' trick'}
                 </Text>
               )}
             </View>
@@ -228,22 +217,21 @@ function KeycapMistakeCard({
 }
 
 /**
- * Mistakes screen built directly from this app's true visual DNA
- * (Home, Calc Blitz, ModeLaunchGrid, SolutionSheet):
- * - Open rugged AtmosphericBackground
- * - Minimal 2-pill method toggle (Weak Spots | Formulas)
- * - Open-canvas Knight coach row (never trapped inside a boxy dashboard)
- * - Inverted cream #EFECE6 3D Play All push-button (#B7AEA0 ledge)
- * - Compact weak-chapter keycap chips
- * - Matte 3D physical Mistake keycap cards with "5 Similar →" vertical reel trigger
+ * Calm, streamlined Mistakes tab:
+ * - No Formulas tab or duplicate toggle
+ * - Separate Saved collection button in the top header
+ * - Clean Knight hero placed comfortably opposite the weak-spot summary
+ * - Horizontal weak chapters pills
+ * - Scrollable 3D keycap mistake cards ("5 Similar →" on each)
+ * - Full-width inverted cream "Play All Sets" CTA pinned cleanly at the bottom
  */
 export function ReviseScreen({ theme, onDueCountChange }: ReviseScreenProps) {
   const insets = useSafeAreaInsets();
   const isDark = theme.isDark;
 
-  const [subTab, setSubTab] = useState<ReviseTab>('mistakes');
   const [selectedTopic, setSelectedTopic] = useState<string>('ALL');
   const [snapshot, setSnapshot] = useState(() => getReviseSnapshot());
+  const [savedOpen, setSavedOpen] = useState(false);
 
   const [reviewState, setReviewState] = useState<{
     open: boolean;
@@ -262,13 +250,13 @@ export function ReviseScreen({ theme, onDueCountChange }: ReviseScreenProps) {
       Animated.sequence([
         Animated.timing(mascotFloat, {
           toValue: -4,
-          duration: 1850,
+          duration: 1900,
           easing: Easing.inOut(Easing.sin),
           useNativeDriver: true,
         }),
         Animated.timing(mascotFloat, {
           toValue: 0,
-          duration: 1850,
+          duration: 1900,
           easing: Easing.inOut(Easing.sin),
           useNativeDriver: true,
         }),
@@ -285,6 +273,7 @@ export function ReviseScreen({ theme, onDueCountChange }: ReviseScreenProps) {
   }, [onDueCountChange]);
 
   const dueCount = snapshot.dueItems.length;
+  const savedCount = snapshot.savedItems.length;
 
   const weakChapters = useMemo<WeakChapterRow[]>(() => {
     const map = new Map<string, WeakChapterRow>();
@@ -353,19 +342,10 @@ export function ReviseScreen({ theme, onDueCountChange }: ReviseScreenProps) {
     [refreshSnapshot]
   );
 
-  const handleSetMastered = useCallback(
-    (formulaId: string, mastered: boolean) => {
-      setFormulaMastered(formulaId, mastered);
-      refreshSnapshot();
-    },
-    [refreshSnapshot]
-  );
-
   const ctaBg = isDark ? '#EFECE6' : '#1E1B18';
   const ctaLedge = isDark ? '#B7AEA0' : '#090807';
   const ctaBorder = isDark ? '#E2DBD0' : '#2D2926';
   const ctaInk = isDark ? '#141215' : '#FAF8F4';
-  const ctaMuted = isDark ? '#6C655D' : '#A8A29E';
   const emerald = isDark ? '#4FA373' : '#2E7D4F';
   const crimson = isDark ? '#C86D63' : '#944C44';
 
@@ -380,326 +360,248 @@ export function ReviseScreen({ theme, onDueCountChange }: ReviseScreenProps) {
         styles.root,
         {
           paddingTop: Math.max(insets.top, 14) + 8,
-          paddingBottom: 8,
+          paddingBottom: 12,
         },
       ]}
     >
-      {/* 1. Header (matches Home / Calc Blitz editorial calm) */}
+      {/* 1. Clean Header: Mistakes + Saved collection trigger */}
       <View style={styles.headerRow}>
         <Text style={[styles.headerTitle, { color: theme.textPrimary }]}>
           Mistakes
         </Text>
-        <View
+
+        <TouchableOpacity
+          activeOpacity={0.78}
+          onPress={() => {
+            hapticLight();
+            setSavedOpen(true);
+          }}
           style={[
-            styles.statPill,
+            styles.savedPill,
             { backgroundColor: theme.surface, borderColor: theme.border },
           ]}
         >
-          <Text style={[styles.statPillText, { color: theme.textSecondary }]}>
-            {`${snapshot.clearedTotal} fixed`}
+          <Bookmark
+            size={13}
+            color={savedCount > 0 ? theme.accentWarm : theme.textSecondary}
+            fill={savedCount > 0 ? theme.accentWarm : 'none'}
+            strokeWidth={2.2}
+          />
+          <Text style={[styles.savedPillText, { color: theme.textPrimary }]}>
+            {`Saved (${savedCount})`}
+          </Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* 2. Balanced Open-Canvas Hero: Summary Left + Knight Right */}
+      <View style={styles.heroRow}>
+        <View style={styles.heroCopy}>
+          <Text
+            style={[
+              styles.heroKicker,
+              { color: dueCount === 0 ? emerald : crimson },
+            ]}
+          >
+            {dueCount === 0
+              ? 'ALL CAUGHT UP'
+              : `${snapshot.wrongCount} WRONG  ·  ${snapshot.slowCount} SLOW`}
+          </Text>
+          <Text style={[styles.heroHeadline, { color: theme.textPrimary }]}>
+            {dueCount === 0 ? 'No Leaks Left' : `${dueCount} to Fix`}
+          </Text>
+          <Text style={[styles.heroSub, { color: theme.textSecondary }]}>
+            {`${snapshot.clearedTotal} fixed so far`}
           </Text>
         </View>
+
+        <Animated.View
+          pointerEvents="none"
+          style={{ transform: [{ translateY: mascotFloat }] }}
+        >
+          <CharacterMascot size={92} />
+        </Animated.View>
       </View>
 
-      {/* 2. Minimal 2-Pill Track Switcher (matches SolutionSheet) */}
-      <View
-        style={[
-          styles.switchTrack,
-          { backgroundColor: theme.surface, borderColor: theme.border },
-        ]}
-      >
-        <TouchableOpacity
-          activeOpacity={0.8}
-          onPress={() => {
-            hapticLight();
-            setSubTab('mistakes');
-          }}
-          style={[
-            styles.switchSeg,
-            subTab === 'mistakes' && {
-              backgroundColor: theme.activePillBg,
-            },
-          ]}
-        >
-          <Text
-            style={[
-              styles.switchText,
-              {
-                color:
-                  subTab === 'mistakes'
-                    ? theme.activePillText
-                    : theme.textSecondary,
-              },
-            ]}
-          >
-            {`Weak Spots (${dueCount})`}
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          activeOpacity={0.8}
-          onPress={() => {
-            hapticLight();
-            setSubTab('formulas');
-          }}
-          style={[
-            styles.switchSeg,
-            subTab === 'formulas' && {
-              backgroundColor: theme.activePillBg,
-            },
-          ]}
-        >
-          <Text
-            style={[
-              styles.switchText,
-              {
-                color:
-                  subTab === 'formulas'
-                    ? theme.activePillText
-                    : theme.textSecondary,
-              },
-            ]}
-          >
-            Formulas
-          </Text>
-        </TouchableOpacity>
-      </View>
-
-      {subTab === 'mistakes' ? (
+      {/* 3. Weak Chapters horizontal pills */}
+      {weakChapters.length > 0 ? (
         <ScrollView
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={styles.scrollContent}
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.chipRow}
+          style={styles.chipScroll}
         >
-          {/* 3. Open-Canvas Knight Coach Row (exact DNA of SolutionSheet & Home) */}
-          <View style={styles.coachRow}>
-            <Animated.View style={{ transform: [{ translateY: mascotFloat }] }}>
-              <CharacterMascot size={84} />
-            </Animated.View>
-
-            <View style={styles.coachCopy}>
-              <Text
-                style={[
-                  styles.coachKicker,
-                  { color: dueCount === 0 ? emerald : crimson },
-                ]}
-              >
-                {dueCount === 0
-                  ? 'ALL CLEAR · ZERO LEAKS'
-                  : `${filteredItems.length} WEAK PATTERNS · ${filteredItems.length * 5} Qs`}
-              </Text>
-              <Text style={[styles.coachTitle, { color: theme.textPrimary }]}>
-                {dueCount === 0 ? 'All Caught Up' : 'Fix Weak Spots'}
-              </Text>
-              <Text style={[styles.coachSub, { color: theme.textSecondary }]}>
-                {dueCount === 0
-                  ? 'Wrong or slow test questions land here automatically.'
-                  : `${snapshot.wrongCount} wrong · ${snapshot.slowCount} slow · 5 similar each`}
-              </Text>
-            </View>
-          </View>
-
-          {/* 4. Signature Inverted Cream 3D Play All Keycap CTA (matches ModeLaunchGrid) */}
-          {dueCount > 0 ? (
-            <View style={[styles.ctaWell, { backgroundColor: ctaLedge }]}>
-              <Animated.View style={{ transform: [{ translateY: ctaTranslateY }] }}>
-                <Pressable
-                  onPressIn={() => {
-                    hapticLight();
-                    Animated.timing(ctaPress, {
-                      toValue: 1,
-                      duration: 45,
-                      easing: Easing.out(Easing.quad),
-                      useNativeDriver: true,
-                    }).start();
-                  }}
-                  onPressOut={() => {
-                    Animated.spring(ctaPress, {
-                      toValue: 0,
-                      damping: 12,
-                      stiffness: 380,
-                      useNativeDriver: true,
-                    }).start();
-                  }}
-                  onPress={handlePlayAll}
-                  style={[
-                    styles.ctaFace,
-                    {
-                      backgroundColor: ctaBg,
-                      borderColor: ctaBorder,
-                      borderTopColor: isDark ? '#FFFFFF' : '#47413D',
-                    },
-                  ]}
-                >
-                  <View style={styles.ctaLeft}>
-                    <Text style={[styles.ctaTitle, { color: ctaInk }]}>
-                      Play All Sets
-                    </Text>
-                    <Text style={[styles.ctaSub, { color: ctaMuted }]}>
-                      Your mistake first, then 4 twins · 5-5 reel
-                    </Text>
-                  </View>
-                  <View
-                    style={[
-                      styles.ctaPlayCircle,
-                      { backgroundColor: ctaInk },
-                    ]}
-                  >
-                    <Play size={14} color={ctaBg} fill={ctaBg} />
-                  </View>
-                </Pressable>
-              </Animated.View>
-            </View>
-          ) : (
-            <View
+          <TouchableOpacity
+            onPress={() => {
+              hapticLight();
+              setSelectedTopic('ALL');
+            }}
+            style={[
+              styles.topicChip,
+              {
+                backgroundColor:
+                  selectedTopic === 'ALL' ? theme.activePillBg : theme.surface,
+                borderColor:
+                  selectedTopic === 'ALL' ? theme.activePillBg : theme.border,
+              },
+            ]}
+          >
+            <Text
               style={[
-                styles.emptyCard,
-                { backgroundColor: theme.surface, borderColor: theme.border },
+                styles.topicChipText,
+                {
+                  color:
+                    selectedTopic === 'ALL'
+                      ? theme.activePillText
+                      : theme.textSecondary,
+                },
               ]}
             >
-              <Check size={22} color={emerald} strokeWidth={2.5} />
-              <Text style={[styles.emptyTitle, { color: theme.textPrimary }]}>
-                All weak patterns fixed
-              </Text>
+              {`All · ${dueCount}`}
+            </Text>
+          </TouchableOpacity>
+
+          {weakChapters.map((ch) => {
+            const active = selectedTopic === ch.topic;
+            return (
               <TouchableOpacity
-                activeOpacity={0.8}
+                key={ch.topic}
                 onPress={() => {
                   hapticLight();
-                  resetClearedMistakes();
-                  setSelectedTopic('ALL');
-                  refreshSnapshot();
+                  setSelectedTopic(active ? 'ALL' : ch.topic);
                 }}
                 style={[
-                  styles.reloadPill,
+                  styles.topicChip,
                   {
-                    backgroundColor: theme.surfaceElevated,
-                    borderColor: theme.border,
+                    backgroundColor: active
+                      ? theme.activePillBg
+                      : theme.surface,
+                    borderColor: active ? theme.activePillBg : theme.border,
                   },
                 ]}
               >
-                <Text style={[styles.reloadText, { color: theme.textPrimary }]}>
-                  Reload samples
-                </Text>
-              </TouchableOpacity>
-            </View>
-          )}
-
-          {/* 5. Weak Chapters Strip (quiet matte pills) */}
-          {weakChapters.length > 0 ? (
-            <View style={styles.sectionBlock}>
-              <Text style={[styles.sectionEyebrow, { color: theme.textMuted }]}>
-                WEAK CHAPTERS
-              </Text>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.chipRow}
-              >
-                <TouchableOpacity
-                  onPress={() => {
-                    hapticLight();
-                    setSelectedTopic('ALL');
-                  }}
+                <Text
                   style={[
-                    styles.topicChip,
+                    styles.topicChipText,
                     {
-                      backgroundColor:
-                        selectedTopic === 'ALL'
-                          ? theme.activePillBg
-                          : theme.surface,
-                      borderColor:
-                        selectedTopic === 'ALL'
-                          ? theme.activePillBg
-                          : theme.border,
+                      color: active
+                        ? theme.activePillText
+                        : theme.textSecondary,
                     },
                   ]}
                 >
-                  <Text
-                    style={[
-                      styles.topicChipText,
-                      {
-                        color:
-                          selectedTopic === 'ALL'
-                            ? theme.activePillText
-                            : theme.textSecondary,
-                      },
-                    ]}
-                  >
-                    {`All · ${dueCount}`}
-                  </Text>
-                </TouchableOpacity>
-
-                {weakChapters.map((ch) => {
-                  const active = selectedTopic === ch.topic;
-                  return (
-                    <TouchableOpacity
-                      key={ch.topic}
-                      onPress={() => {
-                        hapticLight();
-                        setSelectedTopic(active ? 'ALL' : ch.topic);
-                      }}
-                      style={[
-                        styles.topicChip,
-                        {
-                          backgroundColor: active
-                            ? theme.activePillBg
-                            : theme.surface,
-                          borderColor: active
-                            ? theme.activePillBg
-                            : theme.border,
-                        },
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.topicChipText,
-                          {
-                            color: active
-                              ? theme.activePillText
-                              : theme.textSecondary,
-                          },
-                        ]}
-                      >
-                        {`${ch.topic} · ${ch.count}`}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </ScrollView>
-            </View>
-          ) : null}
-
-          {/* 6. Tactile 3D Keycap Mistake Cards */}
-          {filteredItems.length > 0 ? (
-            <View style={styles.sectionBlock}>
-              <Text style={[styles.sectionEyebrow, { color: theme.textMuted }]}>
-                {selectedTopic === 'ALL'
-                  ? 'QUESTIONS TO REVISIT'
-                  : `${selectedTopic} (${filteredItems.length})`}
-              </Text>
-              <View style={styles.cardsStack}>
-                {filteredItems.map((item, idx) => (
-                  <KeycapMistakeCard
-                    key={item.question.id}
-                    item={item}
-                    theme={theme}
-                    onPressCard={() => handleOpenWalkthrough(filteredItems, idx)}
-                    onPressSimilar={() => handleSolveSimilarFive(item)}
-                    onToggleSave={() => handleToggleSave(item.question.id)}
-                  />
-                ))}
-              </View>
-            </View>
-          ) : null}
+                  {`${ch.topic} · ${ch.count}`}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
         </ScrollView>
-      ) : (
-        <View style={styles.formulasHost}>
-          <SutraFlashcardDeck
-            theme={theme}
-            masteredIds={snapshot.masteredFormulaIds}
-            onSetMastered={handleSetMastered}
-          />
+      ) : null}
+
+      {/* 4. Scrollable Mistake Deck */}
+      <ScrollView
+        style={styles.deckScroll}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.deckContent}
+      >
+        {dueCount === 0 ? (
+          <View
+            style={[
+              styles.emptyCard,
+              { backgroundColor: theme.surface, borderColor: theme.border },
+            ]}
+          >
+            <Check size={24} color={emerald} strokeWidth={2.5} />
+            <Text style={[styles.emptyTitle, { color: theme.textPrimary }]}>
+              All weak patterns fixed
+            </Text>
+            <Text style={[styles.emptySub, { color: theme.textMuted }]}>
+              Wrong or slow questions from mocks will show up here automatically.
+            </Text>
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={() => {
+                hapticLight();
+                resetClearedMistakes();
+                setSelectedTopic('ALL');
+                refreshSnapshot();
+              }}
+              style={[
+                styles.reloadPill,
+                {
+                  backgroundColor: theme.surfaceElevated,
+                  borderColor: theme.border,
+                },
+              ]}
+            >
+              <Text style={[styles.reloadText, { color: theme.textPrimary }]}>
+                Reload samples
+              </Text>
+            </TouchableOpacity>
+          </View>
+        ) : (
+          filteredItems.map((item, idx) => (
+            <KeycapMistakeCard
+              key={item.question.id}
+              item={item}
+              theme={theme}
+              onPressCard={() => handleOpenWalkthrough(filteredItems, idx)}
+              onPressSimilar={() => handleSolveSimilarFive(item)}
+              onToggleSave={() => handleToggleSave(item.question.id)}
+            />
+          ))
+        )}
+      </ScrollView>
+
+      {/* 5. Pinned Bottom Main Action Button: Play All Sets */}
+      {dueCount > 0 ? (
+        <View style={[styles.ctaWell, { backgroundColor: ctaLedge }]}>
+          <Animated.View style={{ transform: [{ translateY: ctaTranslateY }] }}>
+            <Pressable
+              onPressIn={() => {
+                hapticLight();
+                Animated.timing(ctaPress, {
+                  toValue: 1,
+                  duration: 45,
+                  easing: Easing.out(Easing.quad),
+                  useNativeDriver: true,
+                }).start();
+              }}
+              onPressOut={() => {
+                Animated.spring(ctaPress, {
+                  toValue: 0,
+                  damping: 12,
+                  stiffness: 380,
+                  useNativeDriver: true,
+                }).start();
+              }}
+              onPress={handlePlayAll}
+              style={[
+                styles.ctaFace,
+                {
+                  backgroundColor: ctaBg,
+                  borderColor: ctaBorder,
+                  borderTopColor: isDark ? '#FFFFFF' : '#47413D',
+                },
+              ]}
+            >
+              <Play size={14} color={ctaInk} fill={ctaInk} />
+              <Text style={[styles.ctaTitle, { color: ctaInk }]}>
+                {`Play All Sets · ${filteredItems.length * 5} Qs`}
+              </Text>
+            </Pressable>
+          </Animated.View>
         </View>
-      )}
+      ) : null}
+
+      <SavedCollectionModal
+        visible={savedOpen}
+        items={snapshot.savedItems}
+        theme={theme}
+        onToggleSave={handleToggleSave}
+        onPressItem={(item) => handleOpenWalkthrough([item], 0)}
+        onPressSimilar={handleSolveSimilarFive}
+        onClose={() => setSavedOpen(false)}
+      />
 
       <ClearQueueModal
         key={`${reviewState.open}-${reviewState.initialIndex}`}
@@ -741,117 +643,55 @@ const styles = StyleSheet.create({
     letterSpacing: -0.7,
     lineHeight: 33,
   },
-  statPill: {
+  savedPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
     paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingVertical: 7,
     borderRadius: 999,
     borderWidth: 1,
   },
-  statPillText: {
+  savedPillText: {
     fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 11.5,
-    fontVariant: ['tabular-nums'],
-  },
-  switchTrack: {
-    flexDirection: 'row',
-    borderRadius: 999,
-    borderWidth: 1,
-    padding: 4,
-    gap: 4,
-  },
-  switchSeg: {
-    flex: 1,
-    paddingVertical: 8.5,
-    borderRadius: 999,
-    alignItems: 'center',
-  },
-  switchText: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 12.5,
-    fontVariant: ['tabular-nums'],
-  },
-  scrollContent: {
-    gap: 16,
-    paddingTop: 2,
-    paddingBottom: 16,
-  },
-
-  /* Open-canvas Knight Coach Row */
-  coachRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: 2,
-  },
-  coachCopy: {
-    flex: 1,
-    gap: 2,
-  },
-  coachKicker: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 9.5,
-    letterSpacing: 1.3,
-    fontVariant: ['tabular-nums'],
-  },
-  coachTitle: {
-    fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 22,
-    letterSpacing: -0.5,
-    lineHeight: 26,
-  },
-  coachSub: {
-    fontFamily: 'PlusJakartaSans_500Medium',
     fontSize: 12,
     fontVariant: ['tabular-nums'],
   },
 
-  /* Inverted Cream 3D Keycap CTA */
-  ctaWell: {
-    borderRadius: 21,
-    paddingBottom: 5,
-  },
-  ctaFace: {
-    borderRadius: 20,
-    borderWidth: 1,
-    borderTopWidth: 1.5,
-    paddingHorizontal: 18,
-    paddingVertical: 15,
+  /* Balanced Open-Canvas Hero Row */
+  heroRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    paddingHorizontal: 2,
     gap: 12,
   },
-  ctaLeft: {
+  heroCopy: {
     flex: 1,
     gap: 2,
   },
-  ctaTitle: {
+  heroKicker: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 10,
+    letterSpacing: 1.3,
+    fontVariant: ['tabular-nums'],
+  },
+  heroHeadline: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 17.5,
-    letterSpacing: -0.4,
+    fontSize: 30,
+    lineHeight: 34,
+    letterSpacing: -0.8,
+    fontVariant: ['tabular-nums'],
   },
-  ctaSub: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontSize: 11.5,
-  },
-  ctaPlayCircle: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingLeft: 2,
+  heroSub: {
+    fontFamily: 'PlusJakartaSans_500Medium',
+    fontSize: 12.5,
+    fontVariant: ['tabular-nums'],
   },
 
   /* Weak Chapters */
-  sectionBlock: {
-    gap: 9,
-  },
-  sectionEyebrow: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 10,
-    letterSpacing: 1.5,
-    paddingHorizontal: 3,
+  chipScroll: {
+    flexGrow: 0,
   },
   chipRow: {
     gap: 8,
@@ -869,21 +709,25 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
 
-  /* 3D Keycap Mistake Cards */
-  cardsStack: {
+  /* Scrollable Mistake Deck */
+  deckScroll: {
+    flex: 1,
+  },
+  deckContent: {
     gap: 11,
+    paddingBottom: 6,
   },
   cardWell: {
-    borderRadius: 22,
+    borderRadius: 21,
     paddingBottom: 4.5,
   },
   cardFace: {
-    borderRadius: 21,
+    borderRadius: 20,
     borderWidth: 1,
     borderTopWidth: 1.5,
     paddingHorizontal: 16,
-    paddingVertical: 15,
-    gap: 11,
+    paddingVertical: 14,
+    gap: 10,
   },
   cardTopRow: {
     flexDirection: 'row',
@@ -901,7 +745,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 10,
-    marginTop: 2,
   },
   diffGroup: {
     flex: 1,
@@ -936,21 +779,52 @@ const styles = StyleSheet.create({
     fontSize: 12,
   },
 
+  /* Pinned Bottom Play All Sets CTA */
+  ctaWell: {
+    width: '100%',
+    borderRadius: 19,
+    paddingBottom: 4.5,
+  },
+  ctaFace: {
+    width: '100%',
+    height: 54,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderTopWidth: 1.5,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  ctaTitle: {
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontSize: 15,
+    letterSpacing: -0.2,
+    fontVariant: ['tabular-nums'],
+  },
+
   /* Empty State */
   emptyCard: {
     borderRadius: 20,
     borderWidth: 1,
     paddingHorizontal: 22,
-    paddingVertical: 28,
+    paddingVertical: 34,
     alignItems: 'center',
-    gap: 10,
+    gap: 8,
+    marginTop: 8,
   },
   emptyTitle: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
     fontSize: 16,
   },
+  emptySub: {
+    fontFamily: 'PlusJakartaSans_500Medium',
+    fontSize: 12.5,
+    lineHeight: 18,
+    textAlign: 'center',
+  },
   reloadPill: {
-    marginTop: 4,
+    marginTop: 6,
     paddingHorizontal: 15,
     paddingVertical: 8.5,
     borderRadius: 999,
@@ -959,8 +833,5 @@ const styles = StyleSheet.create({
   reloadText: {
     fontFamily: 'PlusJakartaSans_700Bold',
     fontSize: 12.5,
-  },
-  formulasHost: {
-    flex: 1,
   },
 });
