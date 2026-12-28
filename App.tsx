@@ -639,7 +639,7 @@ function HomeScreen() {
         >
           {activeMode.id === 'calc-blitz' ? (
             <CalcBlitzScreen theme={theme} onExit={handleExitPractice} />
-          ) : activeMode.id === 'mini-mock' ? (
+          ) : activeMode.id === 'mini-mock' || activeMode.id === 'rapid-mock' ? (
             <MiniMockScreen
               theme={theme}
               language={selectedLang}
@@ -647,6 +647,9 @@ function HomeScreen() {
               onDeltaElo={handleDeltaElo}
               onMistakesSynced={() => setMistakesCount(getMistakeLedgerCount())}
               onExit={handleExitPractice}
+              questionCount={activeMode.id === 'rapid-mock' ? 10 : 25}
+              durationSec={activeMode.id === 'rapid-mock' ? 5 * 60 : 15 * 60}
+              mockTitle={activeMode.title}
             />
           ) : activeMode.id === 'practice' ? (
             <FeedScreen

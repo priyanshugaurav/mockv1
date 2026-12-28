@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   Animated,
   Easing,
@@ -12,51 +12,61 @@ import { ArrowRightIcon } from './icons/NavIcons';
 import { ThemePalette } from '../theme/colors';
 
 export type PracticeModeId =
-  | 'mini-mock'
+  | 'ranked-drill'
   | 'practice'
-  | 'calc-blitz'
-  | 'sprint-9pm';
+  | 'mini-mock'
+  | 'rapid-mock'
+  | 'calc-blitz';
 
 export interface PracticeModeCardMeta {
   id: PracticeModeId;
   title: string;
   eyebrow: string;
+  subtitle?: string;
   ctaLabel: string;
   kicker: string;
   isPrimary?: boolean;
-  isLiveCountdown?: boolean;
 }
 
 export const PRACTICE_MODES: PracticeModeCardMeta[] = [
   {
-    id: 'mini-mock',
-    title: '15m Mini Mock',
-    eyebrow: 'TIER 1 · 15 MIN',
-    ctaLabel: 'Start',
-    kicker: 'TIER 1 TIMER · 15 MIN',
+    id: 'ranked-drill',
+    title: 'Ranked PYQ',
+    eyebrow: '+ELO · RATED ARENA',
+    subtitle: 'Every solve shifts your Elo rating',
+    ctaLabel: 'Climb',
+    kicker: 'RATED PYQ · ELO ENABLED',
     isPrimary: true,
   },
   {
     id: 'practice',
-    title: 'Practice',
-    eyebrow: 'SOLO & GROUP',
+    title: 'Free Practice',
+    eyebrow: 'NO ELO · SOLO & GROUP',
+    subtitle: 'Zero rating risk · chill & room chat',
     ctaLabel: 'Open',
-    kicker: 'SOLO & GROUP · PYQ FEED',
+    kicker: 'SOLO & GROUP · NO ELO',
+  },
+  {
+    id: 'mini-mock',
+    title: '15m Mini Mock',
+    eyebrow: 'TIER 1 · 25 Qs',
+    ctaLabel: 'Start',
+    kicker: 'TIER 1 TIMER · 15 MIN',
+  },
+  {
+    id: 'rapid-mock',
+    title: '5m Rapid Mock',
+    eyebrow: 'SPEED TEST · 10 Qs',
+    ctaLabel: 'Start',
+    kicker: 'RAPID MOCK · 5 MIN',
   },
   {
     id: 'calc-blitz',
     title: 'Calc Blitz',
-    eyebrow: '60S NUMPAD',
+    eyebrow: '60S NUMPAD · AUTO-SUBMIT',
+    subtitle: 'Mental speed & combo multiplier',
     ctaLabel: 'Blitz',
     kicker: '60S NUMPAD · SPEED MATH',
-  },
-  {
-    id: 'sprint-9pm',
-    title: '9 PM Sprint',
-    eyebrow: 'DAILY ARENA',
-    ctaLabel: 'Enter',
-    kicker: 'DAILY 9 PM · LIVE ARENA',
-    isLiveCountdown: true,
   },
 ];
 
@@ -66,6 +76,7 @@ interface KeycapPalette {
   border: string;
   bevel: string;
   title: string;
+  subtitle: string;
   eyebrow: string;
   pillBg: string;
   pillLedge: string;
@@ -75,47 +86,48 @@ interface KeycapPalette {
 
 function getKeycapPalette(
   id: PracticeModeId,
-  theme: ThemePalette,
-  isLiveNow: boolean
+  theme: ThemePalette
 ): KeycapPalette {
   const dark = theme.isDark;
 
-  // Primary Hero CTA: clean inverted parchment (Dark) / obsidian ink (Light)
-  if (id === 'mini-mock') {
+  // Main Hero: high-contrast inverted parchment (Dark) / obsidian ink (Light)
+  if (id === 'ranked-drill') {
     return dark
       ? {
-        bg: '#EFECE6',
-        ledge: '#B7AEA0',
-        border: '#E2DBD0',
-        bevel: '#FFFFFF',
-        title: '#141215',
-        eyebrow: '#6C655D',
-        pillBg: '#181619',
-        pillLedge: '#080709',
-        pillBorder: '#2A272C',
-        pillText: '#FAF8F4',
-      }
+          bg: '#EFECE6',
+          ledge: '#B7AEA0',
+          border: '#E2DBD0',
+          bevel: '#FFFFFF',
+          title: '#141215',
+          subtitle: '#575049',
+          eyebrow: theme.accentCrimson,
+          pillBg: '#181619',
+          pillLedge: '#080709',
+          pillBorder: '#2A272C',
+          pillText: '#FAF8F4',
+        }
       : {
-        bg: '#1E1B18',
-        ledge: '#090807',
-        border: '#2D2926',
-        bevel: '#3F3A36',
-        title: '#FAF8F4',
-        eyebrow: '#A8A29E',
-        pillBg: '#FAF8F4',
-        pillLedge: '#C7BEB2',
-        pillBorder: '#FFFFFF',
-        pillText: '#1E1B18',
-      };
+          bg: '#1E1B18',
+          ledge: '#090807',
+          border: '#2D2926',
+          bevel: '#3F3A36',
+          title: '#FAF8F4',
+          subtitle: '#B8B0A6',
+          eyebrow: '#D47B71',
+          pillBg: '#FAF8F4',
+          pillLedge: '#C7BEB2',
+          pillBorder: '#FFFFFF',
+          pillText: '#1E1B18',
+        };
   }
 
-  // Unified matte editorial keycap surface for the 3 secondary modes
-  const baseDark = {
+  const baseDark: KeycapPalette = {
     bg: '#1D1C22',
     ledge: '#0C0B0F',
     border: '#2E2C36',
     bevel: '#3E3B48',
     title: '#F7F5F2',
+    subtitle: '#8D8781',
     eyebrow: '#9A948E',
     pillBg: '#2A2831',
     pillLedge: '#131217',
@@ -123,12 +135,13 @@ function getKeycapPalette(
     pillText: '#F7F5F2',
   };
 
-  const baseLight = {
+  const baseLight: KeycapPalette = {
     bg: '#F7F3ED',
     ledge: '#CBC2B6',
     border: '#DDD5C9',
     bevel: '#FFFFFF',
     title: '#1E1B18',
+    subtitle: '#78716C',
     eyebrow: '#78716C',
     pillBg: '#FFFFFF',
     pillLedge: '#CFC6B9',
@@ -145,93 +158,18 @@ function getKeycapPalette(
     };
   }
 
-  if (id === 'sprint-9pm') {
-    const accent = isLiveNow
-      ? dark
-        ? '#43A06A'
-        : '#2E7D4F'
-      : dark
-        ? '#C86D63'
-        : '#944C44';
+  if (id === 'mini-mock') {
     return {
       ...base,
-      eyebrow: accent,
-      border: isLiveNow
-        ? dark
-          ? 'rgba(67, 160, 106, 0.36)'
-          : 'rgba(46, 125, 79, 0.28)'
-        : dark
-          ? 'rgba(168, 88, 79, 0.38)'
-          : 'rgba(148, 76, 68, 0.28)',
-      pillBg: isLiveNow
-        ? '#2E7D4F'
-        : dark
-          ? '#A8584F'
-          : '#944C44',
-      pillLedge: isLiveNow
-        ? '#184A2D'
-        : dark
-          ? '#632E28'
-          : '#602D28',
-      pillBorder: isLiveNow
-        ? '#43A06A'
-        : dark
-          ? '#BF6E65'
-          : '#AB5E55',
-      pillText: '#FAF8F4',
+      eyebrow: theme.accentCrimson,
     };
   }
 
   return base;
 }
 
-function pad2(n: number): string {
-  return String(n).padStart(2, '0');
-}
-
-function formatSprintCountdown(nowMs: number): {
-  label: string;
-  isLiveNow: boolean;
-} {
-  const now = new Date(nowMs);
-  const startToday = new Date(now);
-  startToday.setHours(21, 0, 0, 0);
-  const liveEndToday = new Date(startToday.getTime() + 15 * 60 * 1000);
-
-  if (nowMs >= startToday.getTime() && nowMs < liveEndToday.getTime()) {
-    const remSec = Math.max(
-      0,
-      Math.ceil((liveEndToday.getTime() - nowMs) / 1000)
-    );
-    const m = Math.floor(remSec / 60);
-    const s = remSec % 60;
-    return { label: `Live ${pad2(m)}:${pad2(s)}`, isLiveNow: true };
-  }
-
-  let targetMs = startToday.getTime();
-  if (nowMs >= liveEndToday.getTime()) {
-    const tomorrow = new Date(startToday);
-    tomorrow.setDate(tomorrow.getDate() + 1);
-    targetMs = tomorrow.getTime();
-  }
-
-  const diffSec = Math.max(0, Math.floor((targetMs - nowMs) / 1000));
-  const hrs = Math.floor(diffSec / 3600);
-  const mins = Math.floor((diffSec % 3600) / 60);
-  const secs = diffSec % 60;
-
-  if (hrs > 0) {
-    return {
-      label: `In ${pad2(hrs)}:${pad2(mins)}:${pad2(secs)}`,
-      isLiveNow: false,
-    };
-  }
-  return { label: `In ${pad2(mins)}:${pad2(secs)}`, isLiveNow: false };
-}
-
 /**
  * Restrained Braun/Swiss-inspired embossed geometric & typographic marks.
- * Strictly monochrome + subtle single-accent highlights, zero decorative clutter.
  */
 function CardMark({
   id,
@@ -240,10 +178,8 @@ function CardMark({
   id: PracticeModeId;
   theme: ThemePalette;
 }) {
-  if (id === 'mini-mock') {
+  if (id === 'ranked-drill') {
     const ink = theme.isDark ? '#141215' : '#FAF8F4';
-    const cx = 64;
-    const cy = 28;
     return (
       <Svg
         width={96}
@@ -252,34 +188,30 @@ function CardMark({
         style={styles.markTopRight}
         pointerEvents="none"
       >
-        {/* Minimal 12-tick chronograph arc */}
-        {Array.from({ length: 12 }, (_, idx) => {
-          const ang = ((idx / 12) * 360 - 90) * (Math.PI / 180);
-          const isQuarter = idx % 3 === 0;
-          const rIn = isQuarter ? 24 : 28;
-          const rOut = 33;
-          return (
-            <Line
-              key={`tk-${idx}`}
-              x1={cx + Math.cos(ang) * rIn}
-              y1={cy + Math.sin(ang) * rIn}
-              x2={cx + Math.cos(ang) * rOut}
-              y2={cy + Math.sin(ang) * rOut}
-              stroke={ink}
-              strokeOpacity={isQuarter ? 0.28 : 0.12}
-              strokeWidth={isQuarter ? 1.8 : 1.1}
-              strokeLinecap="round"
-            />
-          );
-        })}
-        {/* Quarter-hour 15m arc indicator */}
-        <Path
-          d="M64 -5 A33 33 0 0 1 97 28"
-          stroke={theme.accentCrimson}
-          strokeOpacity={0.62}
-          strokeWidth={2}
-          strokeLinecap="round"
+        <Circle
+          cx={62}
+          cy={32}
+          r={24}
           fill="none"
+          stroke={ink}
+          strokeOpacity={0.12}
+          strokeWidth={1.5}
+        />
+        <Circle
+          cx={62}
+          cy={32}
+          r={14}
+          fill="none"
+          stroke={theme.accentCrimson}
+          strokeOpacity={0.42}
+          strokeWidth={1.6}
+        />
+        <Path
+          d="M62 2 L62 12 M62 52 L62 62 M32 32 L42 32 M82 32 L92 32"
+          stroke={ink}
+          strokeOpacity={0.18}
+          strokeWidth={1.5}
+          strokeLinecap="round"
         />
       </Svg>
     );
@@ -295,7 +227,6 @@ function CardMark({
         style={styles.markTopRight}
         pointerEvents="none"
       >
-        {/* Minimal stacked practice cards mark */}
         <G rotation={-8} origin="56, 36">
           <Rect
             x={34}
@@ -305,7 +236,7 @@ function CardMark({
             rx={6}
             fill="none"
             stroke={ink}
-            strokeOpacity={0.14}
+            strokeOpacity={0.12}
             strokeWidth={1.3}
           />
           <Rect
@@ -316,7 +247,7 @@ function CardMark({
             rx={6}
             fill={theme.isDark ? '#1D1C22' : '#F7F3ED'}
             stroke={ink}
-            strokeOpacity={0.26}
+            strokeOpacity={0.22}
             strokeWidth={1.4}
           />
           <Line
@@ -324,8 +255,8 @@ function CardMark({
             y1={30}
             x2={69}
             y2={30}
-            stroke={theme.accentCrimson}
-            strokeOpacity={0.68}
+            stroke={ink}
+            strokeOpacity={0.35}
             strokeWidth={1.8}
             strokeLinecap="round"
           />
@@ -335,7 +266,7 @@ function CardMark({
             x2={65}
             y2={38}
             stroke={ink}
-            strokeOpacity={0.2}
+            strokeOpacity={0.18}
             strokeWidth={1.5}
             strokeLinecap="round"
           />
@@ -344,130 +275,140 @@ function CardMark({
     );
   }
 
-  if (id === 'calc-blitz') {
-    // Clean minimal Braun pocket-calculator 3x3 key matrix (tilted subtly)
+  if (id === 'mini-mock') {
     const ink = theme.isDark ? '#F7F5F2' : '#1E1B18';
-    const amber = theme.accentWarm;
-    const keys = [
-      { r: 0, c: 0, accent: false },
-      { r: 0, c: 1, accent: false },
-      { r: 0, c: 2, accent: false },
-      { r: 1, c: 0, accent: false },
-      { r: 1, c: 1, accent: true },
-      { r: 1, c: 2, accent: false },
-      { r: 2, c: 0, accent: false },
-      { r: 2, c: 1, accent: false },
-      { r: 2, c: 2, accent: false },
-    ];
+    const cx = 64;
+    const cy = 28;
     return (
       <Svg
         width={96}
-        height={96}
-        viewBox="0 0 96 96"
-        style={styles.markMidRight}
+        height={88}
+        viewBox="0 0 96 88"
+        style={styles.markTopRight}
         pointerEvents="none"
       >
-        <G rotation={-10} origin="56, 48">
-          {keys.map((k) => {
-            const x = 24 + k.c * 21;
-            const y = 16 + k.r * 21;
-            return (
-              <G key={`k-${k.r}-${k.c}`}>
-                <Rect
-                  x={x}
-                  y={y + 2.2}
-                  width={16.5}
-                  height={16.5}
-                  rx={4.5}
-                  fill={k.accent ? amber : ink}
-                  fillOpacity={k.accent ? 0.22 : 0.06}
-                />
-                <Rect
-                  x={x}
-                  y={y}
-                  width={16.5}
-                  height={16.5}
-                  rx={4.5}
-                  fill={k.accent ? amber : ink}
-                  fillOpacity={
-                    k.accent ? (theme.isDark ? 0.34 : 0.24) : theme.isDark ? 0.09 : 0.06
-                  }
-                  stroke={k.accent ? amber : ink}
-                  strokeOpacity={k.accent ? 0.52 : 0.12}
-                  strokeWidth={1}
-                />
-                {k.accent ? (
-                  <Path
-                    d={`M${x + 5.2} ${y + 8.25} H${x + 11.3} M${x + 8.25} ${y + 5.2} V${y + 11.3}`}
-                    stroke={amber}
-                    strokeOpacity={0.9}
-                    strokeWidth={1.5}
-                    strokeLinecap="round"
-                  />
-                ) : (
-                  <Circle
-                    cx={x + 8.25}
-                    cy={y + 8.25}
-                    r={1.5}
-                    fill={ink}
-                    fillOpacity={0.18}
-                  />
-                )}
-              </G>
-            );
-          })}
-        </G>
+        {Array.from({ length: 12 }, (_, idx) => {
+          const ang = ((idx / 12) * 360 - 90) * (Math.PI / 180);
+          const isQuarter = idx % 3 === 0;
+          const rIn = isQuarter ? 22 : 26;
+          const rOut = 31;
+          return (
+            <Line
+              key={`tk-${idx}`}
+              x1={cx + Math.cos(ang) * rIn}
+              y1={cy + Math.sin(ang) * rIn}
+              x2={cx + Math.cos(ang) * rOut}
+              y2={cy + Math.sin(ang) * rOut}
+              stroke={ink}
+              strokeOpacity={isQuarter ? 0.28 : 0.12}
+              strokeWidth={isQuarter ? 1.8 : 1.1}
+              strokeLinecap="round"
+            />
+          );
+        })}
+        <Path
+          d="M64 -3 A31 31 0 0 1 95 28"
+          stroke={theme.accentCrimson}
+          strokeOpacity={0.62}
+          strokeWidth={2}
+          strokeLinecap="round"
+          fill="none"
+        />
       </Svg>
     );
   }
 
-  // 9 PM Sprint: clean blind-embossed typographic time mark ("21")
+  if (id === 'rapid-mock') {
+    const ink = theme.isDark
+      ? 'rgba(247, 245, 242, 0.06)'
+      : 'rgba(30, 27, 24, 0.055)';
+    return (
+      <View style={styles.typoMarkWrap} pointerEvents="none">
+        <Text style={[styles.typoMarkText, { color: ink }]}>5m</Text>
+      </View>
+    );
+  }
+
+  // Calc Blitz: 3x3 key matrix
+  const ink = theme.isDark ? '#F7F5F2' : '#1E1B18';
+  const amber = theme.accentWarm;
+  const keys = [
+    { r: 0, c: 0, accent: false },
+    { r: 0, c: 1, accent: false },
+    { r: 0, c: 2, accent: false },
+    { r: 1, c: 0, accent: false },
+    { r: 1, c: 1, accent: true },
+    { r: 1, c: 2, accent: false },
+    { r: 2, c: 0, accent: false },
+    { r: 2, c: 1, accent: false },
+    { r: 2, c: 2, accent: false },
+  ];
   return (
-    <View style={styles.typoMarkWrap} pointerEvents="none">
-      <Text
-        style={[
-          styles.typoMarkText,
-          {
-            color: theme.isDark
-              ? 'rgba(247, 245, 242, 0.055)'
-              : 'rgba(30, 27, 24, 0.06)',
-          },
-        ]}
-      >
-        21
-      </Text>
-    </View>
+    <Svg
+      width={96}
+      height={96}
+      viewBox="0 0 96 96"
+      style={styles.markMidRight}
+      pointerEvents="none"
+    >
+      <G rotation={-10} origin="56, 48">
+        {keys.map((k) => {
+          const x = 24 + k.c * 21;
+          const y = 16 + k.r * 21;
+          return (
+            <G key={`k-${k.r}-${k.c}`}>
+              <Rect
+                x={x}
+                y={y + 2.2}
+                width={16.5}
+                height={16.5}
+                rx={4.5}
+                fill={k.accent ? amber : ink}
+                fillOpacity={k.accent ? 0.22 : 0.06}
+              />
+              <Rect
+                x={x}
+                y={y}
+                width={16.5}
+                height={16.5}
+                rx={4.5}
+                fill={theme.isDark ? '#1D1C22' : '#F7F3ED'}
+                stroke={k.accent ? amber : ink}
+                strokeOpacity={k.accent ? 0.65 : 0.16}
+                strokeWidth={k.accent ? 1.3 : 1.0}
+              />
+            </G>
+          );
+        })}
+      </G>
+    </Svg>
   );
 }
+
+const KEY_TRAVEL_PX = 4;
 
 interface ModeCardProps {
   mode: PracticeModeCardMeta;
   theme: ThemePalette;
-  countdownLabel?: string;
-  isLiveNow?: boolean;
   cardMinHeight: number;
-  compact: boolean;
-  dotPulse?: Animated.AnimatedInterpolation<number>;
+  compact?: boolean;
+  layout?: 'horizontal' | 'square';
   entranceAnim?: Animated.Value;
   onPress: () => void;
 }
 
-const KEY_TRAVEL_PX = 4.5;
-
 function ModeCard({
   mode,
   theme,
-  countdownLabel,
-  isLiveNow = false,
   cardMinHeight,
-  compact,
-  dotPulse,
+  compact = false,
+  layout = 'square',
   entranceAnim,
   onPress,
 }: ModeCardProps) {
   const [pressAnim] = useState(() => new Animated.Value(0));
-  const isSprint = Boolean(mode.isLiveCountdown);
-  const palette = getKeycapPalette(mode.id, theme, isLiveNow);
+  const palette = getKeycapPalette(mode.id, theme);
+  const isHorizontal = layout === 'horizontal';
 
   const handlePressIn = () => {
     Animated.timing(pressAnim, {
@@ -494,26 +435,31 @@ function ModeCard({
 
   const entranceStyle = entranceAnim
     ? {
-      opacity: entranceAnim,
-      transform: [
-        {
-          translateY: entranceAnim.interpolate({
-            inputRange: [0, 1],
-            outputRange: [24, 0],
-          }),
-        },
-        {
-          scale: entranceAnim.interpolate({
-            inputRange: [0, 1],
-            outputRange: [0.93, 1],
-          }),
-        },
-      ],
-    }
+        opacity: entranceAnim,
+        transform: [
+          {
+            translateY: entranceAnim.interpolate({
+              inputRange: [0, 1],
+              outputRange: [20, 0],
+            }),
+          },
+          {
+            scale: entranceAnim.interpolate({
+              inputRange: [0, 1],
+              outputRange: [0.95, 1],
+            }),
+          },
+        ],
+      }
     : undefined;
 
   return (
-    <Animated.View style={[styles.cardSlot, entranceStyle]}>
+    <Animated.View
+      style={[
+        isHorizontal ? styles.fullSlot : styles.cardSlot,
+        entranceStyle,
+      ]}
+    >
       <View
         style={[
           styles.keyWell,
@@ -525,6 +471,7 @@ function ModeCard({
           <Pressable
             style={[
               styles.card,
+              isHorizontal && styles.cardHorizontal,
               compact && styles.cardCompact,
               {
                 minHeight: cardMinHeight,
@@ -537,87 +484,130 @@ function ModeCard({
             onPressOut={handlePressOut}
             onPress={onPress}
             accessibilityRole="button"
-            accessibilityLabel={`${mode.title}, ${isSprint && countdownLabel ? countdownLabel : mode.eyebrow}`}
+            accessibilityLabel={`${mode.title}, ${mode.eyebrow}`}
           >
             <CardMark id={mode.id} theme={theme} />
 
-            {/* Top Meta / Live Status Row */}
-            <View style={styles.topRow}>
-              {isSprint && countdownLabel ? (
-                <View style={styles.liveMetaRow}>
-                  <Animated.View
-                    style={[
-                      styles.liveDot,
-                      {
-                        backgroundColor: palette.eyebrow,
-                        opacity: dotPulse ?? 1,
-                      },
-                    ]}
-                  />
+            {isHorizontal ? (
+              <View style={styles.horizontalInner}>
+                <View style={styles.horizontalCopy}>
+                  <Text
+                    style={[styles.eyebrowText, { color: palette.eyebrow }]}
+                    numberOfLines={1}
+                  >
+                    {mode.eyebrow}
+                  </Text>
                   <Text
                     style={[
-                      styles.eyebrowText,
-                      styles.tabularText,
-                      { color: palette.eyebrow },
+                      styles.cardTitle,
+                      mode.isPrimary && styles.heroTitle,
+                      compact && styles.cardTitleCompact,
+                      { color: palette.title },
                     ]}
                     numberOfLines={1}
                   >
-                    {countdownLabel}
+                    {mode.title}
                   </Text>
+                  {mode.subtitle ? (
+                    <Text
+                      style={[
+                        styles.subtitleText,
+                        { color: palette.subtitle },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {mode.subtitle}
+                    </Text>
+                  ) : null}
                 </View>
-              ) : (
-                <Text
-                  style={[styles.eyebrowText, { color: palette.eyebrow }]}
-                  numberOfLines={1}
-                >
-                  {mode.eyebrow}
-                </Text>
-              )}
-            </View>
 
-            {/* Bottom Title + Tactile Mini Push-Button */}
-            <View style={styles.bottomBlock}>
-              <Text
-                style={[
-                  styles.cardTitle,
-                  compact && styles.cardTitleCompact,
-                  { color: palette.title },
-                ]}
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={0.85}
-              >
-                {mode.title}
-              </Text>
-
-              <View
-                style={[
-                  styles.ctaPillLedge,
-                  { backgroundColor: palette.pillLedge },
-                ]}
-              >
                 <View
                   style={[
-                    styles.ctaPill,
-                    {
-                      backgroundColor: palette.pillBg,
-                      borderColor: palette.pillBorder,
-                    },
+                    styles.ctaPillLedge,
+                    styles.ctaPillRight,
+                    { backgroundColor: palette.pillLedge },
                   ]}
                 >
-                  <Text
-                    style={[styles.ctaPillText, { color: palette.pillText }]}
+                  <View
+                    style={[
+                      styles.ctaPill,
+                      {
+                        backgroundColor: palette.pillBg,
+                        borderColor: palette.pillBorder,
+                      },
+                    ]}
                   >
-                    {isSprint && isLiveNow ? 'Join live' : mode.ctaLabel}
-                  </Text>
-                  <ArrowRightIcon
-                    size={12}
-                    color={palette.pillText}
-                    strokeWidth={2.4}
-                  />
+                    <Text
+                      style={[styles.ctaPillText, { color: palette.pillText }]}
+                    >
+                      {mode.ctaLabel}
+                    </Text>
+                    <ArrowRightIcon
+                      size={12}
+                      color={palette.pillText}
+                      strokeWidth={2.4}
+                    />
+                  </View>
                 </View>
               </View>
-            </View>
+            ) : (
+              <>
+                <View style={styles.topRow}>
+                  <Text
+                    style={[styles.eyebrowText, { color: palette.eyebrow }]}
+                    numberOfLines={1}
+                  >
+                    {mode.eyebrow}
+                  </Text>
+                </View>
+
+                <View style={styles.bottomBlock}>
+                  <Text
+                    style={[
+                      styles.cardTitle,
+                      compact && styles.cardTitleCompact,
+                      { color: palette.title },
+                    ]}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.85}
+                  >
+                    {mode.title}
+                  </Text>
+
+                  <View
+                    style={[
+                      styles.ctaPillLedge,
+                      { backgroundColor: palette.pillLedge },
+                    ]}
+                  >
+                    <View
+                      style={[
+                        styles.ctaPill,
+                        {
+                          backgroundColor: palette.pillBg,
+                          borderColor: palette.pillBorder,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.ctaPillText,
+                          { color: palette.pillText },
+                        ]}
+                      >
+                        {mode.ctaLabel}
+                      </Text>
+                      <ArrowRightIcon
+                        size={12}
+                        color={palette.pillText}
+                        strokeWidth={2.4}
+                      />
+                    </View>
+                  </View>
+                </View>
+              </>
+            )}
           </Pressable>
         </Animated.View>
       </View>
@@ -635,96 +625,116 @@ interface ModeLaunchGridProps {
 }
 
 /**
- * Minimal monochrome tactile 2x2 keycap grid honoring the warm parchment /
- * obsidian palette with restrained terracotta and amber accents only.
+ * Categorized tactile keycap lobby:
+ * 1. PYQ ARENA (Hero: Ranked PYQ with +Elo vs Free Practice without Elo)
+ * 2. TESTS (15m Mini Mock & 5m Rapid Mock)
+ * 3. SPEED MATHS (Calc Blitz)
  */
 export function ModeLaunchGrid({
   onSelectMode,
   theme,
-  cardMinHeight = 144,
+  cardMinHeight = 122,
   compact = false,
-  showEyebrow = true,
   entranceAnims,
 }: ModeLaunchGridProps) {
-  const [nowMs, setNowMs] = useState(() => Date.now());
-  const [pulseAnim] = useState(() => new Animated.Value(0));
+  const rankedMode = PRACTICE_MODES[0];
+  const freePracticeMode = PRACTICE_MODES[1];
+  const miniMockMode = PRACTICE_MODES[2];
+  const rapidMockMode = PRACTICE_MODES[3];
+  const calcBlitzMode = PRACTICE_MODES[4];
 
-  useEffect(() => {
-    const id = setInterval(() => {
-      setNowMs(Date.now());
-    }, 1000);
-    return () => clearInterval(id);
-  }, []);
-
-  useEffect(() => {
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulseAnim, {
-          toValue: 1,
-          duration: 900,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true,
-        }),
-        Animated.timing(pulseAnim, {
-          toValue: 0,
-          duration: 900,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true,
-        }),
-      ])
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [pulseAnim]);
-
-  const dotPulse = pulseAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0.35, 1],
-  });
-
-  const sprint = formatSprintCountdown(nowMs);
-  const topRow = PRACTICE_MODES.slice(0, 2);
-  const bottomRow = PRACTICE_MODES.slice(2, 4);
+  const heroHeight = compact ? 96 : 112;
+  const practiceHeight = compact ? 76 : 86;
+  const mockHeight = compact ? 108 : cardMinHeight;
+  const blitzHeight = compact ? 82 : 92;
 
   return (
-    <View style={styles.sectionWrap}>
-      {showEyebrow ? (
-        <Text style={[styles.sectionEyebrow, { color: theme.textMuted }]}>
-          PLAY NOW
-        </Text>
-      ) : null}
+    <View style={[styles.sectionWrap, compact && styles.sectionWrapCompact]}>
+      {/* Category 1: PYQ Arena (Elo vs Unrated) */}
+      <View style={styles.categoryGroup}>
+        <View style={styles.categoryHeaderRow}>
+          <Text style={[styles.sectionEyebrow, { color: theme.textMuted }]}>
+            PYQ ARENA
+          </Text>
+          <Text style={[styles.categoryHint, { color: theme.textMuted }]}>
+            RATED VS UNRATED
+          </Text>
+        </View>
 
-      <View style={[styles.grid, compact && styles.gridCompact]}>
-        <View style={[styles.row, compact && styles.rowCompact]}>
-          {topRow.map((mode, idx) => (
-            <ModeCard
-              key={mode.id}
-              mode={mode}
-              theme={theme}
-              cardMinHeight={cardMinHeight}
-              compact={compact}
-              entranceAnim={entranceAnims?.[idx]}
-              onPress={() => onSelectMode(mode)}
-            />
-          ))}
+        <ModeCard
+          mode={rankedMode}
+          theme={theme}
+          cardMinHeight={heroHeight}
+          compact={compact}
+          layout="horizontal"
+          entranceAnim={entranceAnims?.[0]}
+          onPress={() => onSelectMode(rankedMode)}
+        />
+
+        <ModeCard
+          mode={freePracticeMode}
+          theme={theme}
+          cardMinHeight={practiceHeight}
+          compact={compact}
+          layout="horizontal"
+          entranceAnim={entranceAnims?.[1]}
+          onPress={() => onSelectMode(freePracticeMode)}
+        />
+      </View>
+
+      {/* Category 2: Tests */}
+      <View style={styles.categoryGroup}>
+        <View style={styles.categoryHeaderRow}>
+          <Text style={[styles.sectionEyebrow, { color: theme.textMuted }]}>
+            TESTS
+          </Text>
+          <Text style={[styles.categoryHint, { color: theme.textMuted }]}>
+            +2 / −0.5 MARKING
+          </Text>
         </View>
 
         <View style={[styles.row, compact && styles.rowCompact]}>
-          {bottomRow.map((mode, idx) => (
-            <ModeCard
-              key={mode.id}
-              mode={mode}
-              theme={theme}
-              cardMinHeight={cardMinHeight}
-              compact={compact}
-              countdownLabel={mode.isLiveCountdown ? sprint.label : undefined}
-              isLiveNow={mode.isLiveCountdown ? sprint.isLiveNow : false}
-              dotPulse={mode.isLiveCountdown ? dotPulse : undefined}
-              entranceAnim={entranceAnims?.[idx + 2]}
-              onPress={() => onSelectMode(mode)}
-            />
-          ))}
+          <ModeCard
+            mode={miniMockMode}
+            theme={theme}
+            cardMinHeight={mockHeight}
+            compact={compact}
+            layout="square"
+            entranceAnim={entranceAnims?.[2]}
+            onPress={() => onSelectMode(miniMockMode)}
+          />
+          <ModeCard
+            mode={rapidMockMode}
+            theme={theme}
+            cardMinHeight={mockHeight}
+            compact={compact}
+            layout="square"
+            entranceAnim={entranceAnims?.[3]}
+            onPress={() => onSelectMode(rapidMockMode)}
+          />
         </View>
+      </View>
+
+      {/* Category 3: Speed Maths */}
+      <View style={styles.categoryGroup}>
+        <View style={styles.categoryHeaderRow}>
+          <Text style={[styles.sectionEyebrow, { color: theme.textMuted }]}>
+            SPEED MATHS
+          </Text>
+          <Text style={[styles.categoryHint, { color: theme.textMuted }]}>
+            MENTAL CALCULATION
+          </Text>
+        </View>
+
+        <ModeCard
+          mode={calcBlitzMode}
+          theme={theme}
+          cardMinHeight={blitzHeight}
+          compact={compact}
+          layout="horizontal"
+          entranceAnim={entranceAnims?.[4]}
+          onPress={() => onSelectMode(calcBlitzMode)}
+        />
       </View>
     </View>
   );
@@ -734,20 +744,30 @@ const styles = StyleSheet.create({
   sectionWrap: {
     width: '100%',
     maxWidth: 420,
-    gap: 8,
+    gap: 16,
+  },
+  sectionWrapCompact: {
+    gap: 12,
+  },
+  categoryGroup: {
+    gap: 9,
+  },
+  categoryHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 3,
   },
   sectionEyebrow: {
     fontFamily: 'PlusJakartaSans_700Bold',
     fontSize: 10,
     letterSpacing: 1.5,
-    paddingHorizontal: 3,
   },
-  grid: {
-    width: '100%',
-    gap: 11,
-  },
-  gridCompact: {
-    gap: 9,
+  categoryHint: {
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontSize: 9.5,
+    letterSpacing: 0.9,
+    opacity: 0.78,
   },
   row: {
     flexDirection: 'row',
@@ -760,29 +780,47 @@ const styles = StyleSheet.create({
   cardSlot: {
     flex: 1,
   },
+  fullSlot: {
+    width: '100%',
+  },
   keyWell: {
-    borderRadius: 23,
-    paddingBottom: 5.5,
+    borderRadius: 22,
+    paddingBottom: 5,
   },
   keyWellCompact: {
-    borderRadius: 20,
-    paddingBottom: 4.5,
+    borderRadius: 19,
+    paddingBottom: 4,
   },
   card: {
     width: '100%',
-    borderRadius: 22,
+    borderRadius: 21,
     borderWidth: 1,
     borderTopWidth: 1.5,
     paddingHorizontal: 15,
-    paddingVertical: 15,
+    paddingVertical: 14,
     justifyContent: 'space-between',
     overflow: 'hidden',
     position: 'relative',
   },
+  cardHorizontal: {
+    justifyContent: 'center',
+    paddingVertical: 13,
+  },
   cardCompact: {
-    borderRadius: 19,
+    borderRadius: 18,
     paddingHorizontal: 13,
-    paddingVertical: 12,
+    paddingVertical: 11,
+  },
+  horizontalInner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    zIndex: 2,
+  },
+  horizontalCopy: {
+    flex: 1,
+    gap: 3,
   },
   markTopRight: {
     position: 'absolute',
@@ -791,19 +829,20 @@ const styles = StyleSheet.create({
   },
   markMidRight: {
     position: 'absolute',
-    top: 8,
-    right: -6,
+    top: 2,
+    right: 68,
+    opacity: 0.72,
   },
   typoMarkWrap: {
     position: 'absolute',
-    top: -10,
-    right: 6,
+    top: -8,
+    right: 8,
   },
   typoMarkText: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 78,
-    lineHeight: 84,
-    letterSpacing: -4,
+    fontSize: 64,
+    lineHeight: 72,
+    letterSpacing: -3,
     fontVariant: ['tabular-nums'],
   },
   topRow: {
@@ -812,26 +851,11 @@ const styles = StyleSheet.create({
     minHeight: 16,
     zIndex: 2,
   },
-  liveMetaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-  },
-  liveDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-  },
   eyebrowText: {
     fontFamily: 'PlusJakartaSans_700Bold',
     fontSize: 9.5,
     lineHeight: 13,
     letterSpacing: 1.05,
-  },
-  tabularText: {
-    fontVariant: ['tabular-nums'],
-    letterSpacing: 0.4,
-    fontSize: 10.5,
   },
   bottomBlock: {
     gap: 10,
@@ -843,14 +867,26 @@ const styles = StyleSheet.create({
     lineHeight: 21,
     letterSpacing: -0.4,
   },
+  heroTitle: {
+    fontSize: 20,
+    lineHeight: 24,
+  },
   cardTitleCompact: {
     fontSize: 15.5,
     lineHeight: 19,
+  },
+  subtitleText: {
+    fontFamily: 'PlusJakartaSans_500Medium',
+    fontSize: 12,
+    lineHeight: 16,
   },
   ctaPillLedge: {
     alignSelf: 'flex-start',
     borderRadius: 999,
     paddingBottom: 2.5,
+  },
+  ctaPillRight: {
+    alignSelf: 'center',
   },
   ctaPill: {
     flexDirection: 'row',

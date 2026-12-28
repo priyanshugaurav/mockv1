@@ -5,6 +5,7 @@ import {
   Easing,
   PanResponder,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -40,13 +41,15 @@ export function GameLobbySheet({
 }: GameLobbySheetProps) {
   const insets = useSafeAreaInsets();
   const { height: screenHeight } = useWindowDimensions();
-  const hiddenOffset = Math.max(460, Math.round(screenHeight * 0.62));
+  const hiddenOffset = Math.max(540, Math.round(screenHeight * 0.9));
+  const maxSheetHeight = Math.max(480, Math.round(screenHeight - insets.top - 18));
   const isCompact = screenHeight < 740;
 
   const [mounted, setMounted] = useState(visible);
   const [backdropOpacity] = useState(() => new Animated.Value(0));
   const [translateY] = useState(() => new Animated.Value(hiddenOffset));
   const [cardAnims] = useState(() => [
+    new Animated.Value(0),
     new Animated.Value(0),
     new Animated.Value(0),
     new Animated.Value(0),
@@ -196,9 +199,10 @@ export function GameLobbySheet({
         style={[
           styles.sheet,
           {
+            maxHeight: maxSheetHeight,
             backgroundColor: theme.bgEdge,
             borderColor: theme.border,
-            paddingBottom: Math.max(insets.bottom, 18) + 8,
+            paddingBottom: Math.max(insets.bottom, 16) + 6,
             transform: [{ translateY }],
           },
         ]}
@@ -249,21 +253,26 @@ export function GameLobbySheet({
 
           <View style={[styles.divider, { backgroundColor: hairline }]} />
 
-          {/* Staggered Tactile 2x2 Keycap Game Modes */}
-          <View style={styles.gridHost}>
+          {/* Categorized Tactile Keycap Game Modes */}
+          <ScrollView
+            style={styles.scrollHost}
+            contentContainerStyle={styles.gridHost}
+            showsVerticalScrollIndicator={false}
+            bounces={false}
+          >
             <ModeLaunchGrid
               onSelectMode={handlePickMode}
               theme={theme}
-              cardMinHeight={isCompact ? 126 : 148}
+              cardMinHeight={isCompact ? 110 : 124}
               compact={isCompact}
               showEyebrow={false}
               entranceAnims={cardAnims}
             />
 
             <Text style={[styles.footerHint, { color: theme.textMuted }]}>
-              Each mode tracks its own pace & accuracy
+              Only Ranked PYQ & Tests affect your Elo rating
             </Text>
-          </View>
+          </ScrollView>
       </Animated.View>
     </View>
   );
@@ -334,11 +343,15 @@ const styles = StyleSheet.create({
     height: 1,
     marginHorizontal: 22,
   },
+  scrollHost: {
+    flexShrink: 1,
+  },
   gridHost: {
     paddingHorizontal: 18,
-    paddingTop: 18,
+    paddingTop: 16,
+    paddingBottom: 6,
     alignItems: 'center',
-    gap: 16,
+    gap: 14,
   },
   footerHint: {
     fontFamily: 'PlusJakartaSans_500Medium',

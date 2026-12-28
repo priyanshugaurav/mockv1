@@ -309,9 +309,9 @@ function shuffle<T>(items: readonly T[]): T[] {
 }
 
 /**
- * Returns 25 distinct SSC CGL Tier-1 Maths PYQs for a full 15-minute Mini Mock.
+ * Returns `count` distinct SSC CGL Tier-1 Maths PYQs for a Mini or Rapid Mock.
  */
-export function buildMiniMockQuestions(): PracticeQuestion[] {
+export function buildMiniMockQuestions(count = 25): PracticeQuestion[] {
   const pool = [...PRACTICE_QUESTIONS, ...MINI_MOCK_EXTRA_QUESTIONS];
-  return shuffle(pool).slice(0, 25);
+  return shuffle(pool).slice(0, count);
 }

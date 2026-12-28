@@ -65,6 +65,9 @@ interface MiniMockScreenProps {
   onDeltaElo: (delta: number) => void;
   onMistakesSynced?: () => void;
   onExit: () => void;
+  questionCount?: number;
+  durationSec?: number;
+  mockTitle?: string;
 }
 
 const TOTAL_SECONDS = 15 * 60;
@@ -95,20 +98,23 @@ export function MiniMockScreen({
   onDeltaElo,
   onMistakesSynced,
   onExit,
+  questionCount = 25,
+  durationSec = TOTAL_SECONDS,
+  mockTitle = '15m Mini Mock',
 }: MiniMockScreenProps) {
   const insets = useSafeAreaInsets();
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
 
   const [phase, setPhase] = useState<MockPhase>('exam');
   const [questions, setQuestions] = useState<PracticeQuestion[]>(() =>
-    buildMiniMockQuestions()
+    buildMiniMockQuestions(questionCount)
   );
   const [currentIdx, setCurrentIdx] = useState(0);
   const [selectedMap, setSelectedMap] = useState<Record<number, number>>({});
   const [markedMap, setMarkedMap] = useState<Record<number, boolean>>({});
   const [visitedMap, setVisitedMap] = useState<Record<number, boolean>>({ 0: true });
   const [timeSpentMs, setTimeSpentMs] = useState<Record<number, number>>({});
-  const [secondsLeft, setSecondsLeft] = useState<number>(TOTAL_SECONDS);
+  const [secondsLeft, setSecondsLeft] = useState<number>(durationSec);
 
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [quitConfirmOpen, setQuitConfirmOpen] = useState(false);
@@ -235,13 +241,14 @@ export function MiniMockScreen({
       attempted > 0 ? Math.round((correctCount / attempted) * 100) : 0;
     const totalUsedSec = Math.max(
       1,
-      Math.round(totalMs / 1000) || TOTAL_SECONDS - secondsLeft
+      Math.round(totalMs / 1000) || durationSec - secondsLeft
     );
     const avgSecPerQ = Math.round(totalUsedSec / qs.length);
 
     // K=24 Solo Elo impact against Tier-1 par rating (1450)
+    const maxScore = Math.max(2, qs.length * 2);
     const expected = 1 / (1 + Math.pow(10, (1450 - liveElo) / 400));
-    const actual = Math.max(0, Math.min(1, score / 50));
+    const actual = Math.max(0, Math.min(1, score / maxScore));
     const eloDelta = Math.round(24 * (actual - expected) * 2.5);
     onDeltaElo(eloDelta);
 
@@ -272,6 +279,7 @@ export function MiniMockScreen({
     });
     setPhase('complete');
   }, [
+    durationSec,
     flushCurrentQuestionTime,
     liveElo,
     onDeltaElo,
@@ -285,12 +293,12 @@ export function MiniMockScreen({
     submitRef.current = submitMock;
   }, [submitMock]);
 
-  // 15:00 countdown timer during active exam
+  // Countdown timer during active exam
   useEffect(() => {
     if (phase !== 'exam') return;
     const now = Date.now();
     if (examEndMsRef.current === 0) {
-      examEndMsRef.current = now + TOTAL_SECONDS * 1000;
+      examEndMsRef.current = now + durationSec * 1000;
     }
     if (questionEnteredAtRef.current === 0) {
       questionEnteredAtRef.current = now;
@@ -304,7 +312,7 @@ export function MiniMockScreen({
       }
     }, 250);
     return () => clearInterval(id);
-  }, [phase]);
+  }, [durationSec, phase]);
 
   // Hardware back button handling
   useEffect(() => {
@@ -414,12 +422,12 @@ export function MiniMockScreen({
 
   const handleRetake = useCallback(() => {
     hapticSelection();
-    const fresh = buildMiniMockQuestions();
+    const fresh = buildMiniMockQuestions(questionCount);
     questionsRef.current = fresh;
     currentIdxRef.current = 0;
     selectedRef.current = {};
     timeSpentRef.current = {};
-    examEndMsRef.current = Date.now() + TOTAL_SECONDS * 1000;
+    examEndMsRef.current = Date.now() + durationSec * 1000;
     questionEnteredAtRef.current = Date.now();
     examActiveRef.current = true;
 
@@ -429,12 +437,12 @@ export function MiniMockScreen({
     setMarkedMap({});
     setVisitedMap({ 0: true });
     setTimeSpentMs({});
-    setSecondsLeft(TOTAL_SECONDS);
+    setSecondsLeft(durationSec);
     setPaletteOpen(false);
     setSolutionOpen(false);
     setMockResult(null);
     setPhase('exam');
-  }, []);
+  }, [durationSec, questionCount]);
 
   const handleShareCard = useCallback(async () => {
     if (!mockResult || isSharing) return;
@@ -456,12 +464,12 @@ export function MiniMockScreen({
       throw new Error('File sharing unavailable');
     } catch {
       await Share.share({
-        message: `SSC CGL Tier-1 15m Mini Mock\nScore: ${formatScore(mockResult.score)} / 50 (${mockResult.eloDelta >= 0 ? `+${mockResult.eloDelta}` : mockResult.eloDelta} ELO)\nAccuracy: ${mockResult.accuracyPct}% · Avg ${mockResult.avgSecPerQ}s/Q\n${mockResult.weakestTopicLine}`,
+        message: `SSC CGL Tier-1 ${mockTitle}\nScore: ${formatScore(mockResult.score)} / ${mockResult.totalQuestions * 2} (${mockResult.eloDelta >= 0 ? `+${mockResult.eloDelta}` : mockResult.eloDelta} ELO)\nAccuracy: ${mockResult.accuracyPct}% · Avg ${mockResult.avgSecPerQ}s/Q\n${mockResult.weakestTopicLine}`,
       }).catch(() => {});
     } finally {
       setIsSharing(false);
     }
-  }, [isSharing, mockResult]);
+  }, [isSharing, mockResult, mockTitle]);
 
   const ctaFaceStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: ctaPressSV.value * 4 }],
@@ -743,6 +751,8 @@ export function MiniMockScreen({
               theme={theme}
               data={{
                 score: mockResult.score,
+                maxScore: mockResult.totalQuestions * 2,
+                mockLabel: mockTitle,
                 eloDelta: mockResult.eloDelta,
                 correctCount: mockResult.correctCount,
                 wrongCount: mockResult.wrongCount,

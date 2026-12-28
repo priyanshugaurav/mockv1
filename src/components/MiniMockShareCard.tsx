@@ -15,6 +15,8 @@ const RUG_TEXTURE = require('../../assets/rug-texture.png');
 
 export interface MiniMockFlexData {
   score: number;
+  maxScore?: number;
+  mockLabel?: string;
   eloDelta: number;
   correctCount: number;
   wrongCount: number;
@@ -171,7 +173,7 @@ export const MiniMockShareCard = React.memo(function MiniMockShareCard({
               {scoreStr}
             </Text>
             <Text style={[styles.heroDenom, { color: theme.textSecondary }]}>
-              / 50
+              {`/ ${data.maxScore ?? 50}`}
             </Text>
           </View>
 
