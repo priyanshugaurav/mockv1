@@ -55,6 +55,8 @@ import { CalcBlitzScreen } from './src/screens/CalcBlitzScreen';
 import { MiniMockScreen } from './src/screens/MiniMockScreen';
 import { FeedScreen } from './src/screens/FeedScreen';
 import { RankScreen } from './src/screens/RankScreen';
+import { ReviseScreen } from './src/screens/ReviseScreen';
+import { getDueMistakesCount } from './src/utils/reviseStore';
 import {
   MatchmakingKind,
   MatchmakingOverlay,
@@ -107,7 +109,7 @@ function HomeScreen() {
   const [dialProgress, setDialProgress] = useState(CURRENT_PROGRESS);
   const [eloDelta, setEloDelta] = useState(0);
   const [mistakesCount, setMistakesCount] = useState(() =>
-    getMistakeLedgerCount()
+    getDueMistakesCount()
   );
   const [showHome, setShowHome] = useState(true);
   const [showPractice, setShowPractice] = useState(false);
@@ -518,13 +520,18 @@ function HomeScreen() {
           {/* Main tab stage above persistent bottom navigation */}
           <View style={styles.tabStage}>
             <View
-              pointerEvents={activeTab === 'rank' ? 'none' : 'auto'}
+              pointerEvents={
+                activeTab === 'rank' || activeTab === 'mistakes'
+                  ? 'none'
+                  : 'auto'
+              }
               style={[
                 StyleSheet.absoluteFill,
                 styles.homeTabPane,
                 {
                   paddingTop: Math.max(insets.top, 16) + 4,
-                  opacity: activeTab === 'rank' ? 0 : 1,
+                  opacity:
+                    activeTab === 'rank' || activeTab === 'mistakes' ? 0 : 1,
                 },
               ]}
             >
@@ -686,6 +693,13 @@ function HomeScreen() {
                   onEnterStudyRoom={handleEnterStudyRoom}
                 />
               </View>
+            ) : activeTab === 'mistakes' ? (
+              <View style={StyleSheet.absoluteFill}>
+                <ReviseScreen
+                  theme={theme}
+                  onDueCountChange={setMistakesCount}
+                />
+              </View>
             ) : null}
           </View>
 
@@ -718,7 +732,7 @@ function HomeScreen() {
               language={selectedLang}
               liveElo={displayedElo}
               onDeltaElo={handleDeltaElo}
-              onMistakesSynced={() => setMistakesCount(getMistakeLedgerCount())}
+              onMistakesSynced={() => setMistakesCount(getDueMistakesCount())}
               onExit={handleExitPractice}
               questionCount={activeMode.id === 'rapid-mock' ? 10 : 25}
               durationSec={activeMode.id === 'rapid-mock' ? 5 * 60 : 15 * 60}
