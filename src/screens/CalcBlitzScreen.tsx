@@ -228,64 +228,55 @@ const KnightBlitzMedallion = React.memo(function KnightBlitzMedallion({
         {children}
       </View>
 
-      {/* Crafted enamel Braun 3×3 calpad pin seated intentionally on the rim */}
+      {/* Crafted enamel Braun 3×3 calpad pin seated cleanly on the rim */}
       {showCalpadPin ? (
         <View
           pointerEvents="none"
           style={[
-            styles.calpadPinCutout,
+            styles.calpadPin,
             {
-              backgroundColor: theme.isDark ? '#151418' : '#EFEBE4',
+              backgroundColor: theme.isDark ? '#1E1D25' : '#FAF8F4',
+              borderColor: theme.isDark
+                ? 'rgba(232, 165, 48, 0.45)'
+                : 'rgba(201, 123, 14, 0.38)',
             },
           ]}
         >
-          <View
-            style={[
-              styles.calpadPinInner,
-              {
-                backgroundColor: theme.isDark ? '#1E1D25' : '#FAF8F4',
-                borderColor: theme.isDark
-                  ? 'rgba(232, 165, 48, 0.42)'
-                  : 'rgba(201, 123, 14, 0.38)',
-              },
-            ]}
-          >
-            <Svg width={28} height={28} viewBox="0 0 28 28">
-              {[0, 1, 2].map((r) =>
-                [0, 1, 2].map((c) => {
-                  const isCenter = r === 1 && c === 1;
-                  const x = 3 + c * 8;
-                  const y = 3 + r * 8;
-                  return (
-                    <G key={`${r}-${c}`}>
-                      <Rect
-                        x={x}
-                        y={y}
-                        width={6}
-                        height={6}
-                        rx={1.8}
-                        fill={
-                          isCenter
-                            ? amber
-                            : theme.isDark
-                              ? 'rgba(247, 245, 242, 0.28)'
-                              : 'rgba(30, 27, 24, 0.24)'
-                        }
+          <Svg width={26} height={26} viewBox="0 0 28 28">
+            {[0, 1, 2].map((r) =>
+              [0, 1, 2].map((c) => {
+                const isCenter = r === 1 && c === 1;
+                const x = 3 + c * 8;
+                const y = 3 + r * 8;
+                return (
+                  <G key={`${r}-${c}`}>
+                    <Rect
+                      x={x}
+                      y={y}
+                      width={6}
+                      height={6}
+                      rx={1.8}
+                      fill={
+                        isCenter
+                          ? amber
+                          : theme.isDark
+                            ? 'rgba(247, 245, 242, 0.28)'
+                            : 'rgba(30, 27, 24, 0.24)'
+                      }
+                    />
+                    {isCenter ? (
+                      <Path
+                        d={`M${x + 1.5} ${y + 3} H${x + 4.5} M${x + 3} ${y + 1.5} V${y + 4.5}`}
+                        stroke={theme.isDark ? '#141215' : '#FAF8F4'}
+                        strokeWidth={1.1}
+                        strokeLinecap="round"
                       />
-                      {isCenter ? (
-                        <Path
-                          d={`M${x + 1.5} ${y + 3} H${x + 4.5} M${x + 3} ${y + 1.5} V${y + 4.5}`}
-                          stroke={theme.isDark ? '#141215' : '#FAF8F4'}
-                          strokeWidth={1.1}
-                          strokeLinecap="round"
-                        />
-                      ) : null}
-                    </G>
-                  );
-                })
-              )}
-            </Svg>
-          </View>
+                    ) : null}
+                  </G>
+                );
+              })
+            )}
+          </Svg>
         </View>
       ) : null}
     </View>
@@ -419,7 +410,6 @@ interface DrillKeycapProps {
   active: boolean;
   theme: ThemePalette;
   amber: string;
-  amberSoft: string;
   amberBorder: string;
   onSelect: (key: CalcCategory) => void;
 }
@@ -434,7 +424,6 @@ const DrillKeycap = React.memo(function DrillKeycap({
   active,
   theme,
   amber,
-  amberSoft,
   amberBorder,
   onSelect,
 }: DrillKeycapProps) {
@@ -472,51 +461,38 @@ const DrillKeycap = React.memo(function DrillKeycap({
           styles.drillKeycap,
           {
             backgroundColor: active
-              ? amberSoft
+              ? theme.isDark
+                ? '#211D16'
+                : '#F6EEE0'
               : theme.isDark
-                ? '#1B1A21'
-                : '#F3EFE9',
+                ? '#17161C'
+                : '#FAF8F4',
             borderColor: active
               ? amberBorder
               : theme.isDark
-                ? 'rgba(255, 255, 255, 0.07)'
-                : 'rgba(30, 27, 24, 0.08)',
+                ? 'rgba(255, 255, 255, 0.075)'
+                : '#DFD7CE',
           },
           animStyle,
         ]}
       >
         <View style={styles.drillKeyTopRow}>
-          <View
-            style={[
-              styles.drillGlyphBadge,
-              {
-                backgroundColor: active
-                  ? theme.isDark
-                    ? 'rgba(232, 165, 48, 0.2)'
-                    : 'rgba(201, 123, 14, 0.16)'
-                  : theme.isDark
-                    ? 'rgba(255, 255, 255, 0.05)'
-                    : 'rgba(30, 27, 24, 0.055)',
-              },
-            ]}
-          >
-            {catKey === 'mix' ? (
-              <Shuffle
-                size={12.5}
-                color={active ? amber : theme.textSecondary}
-                strokeWidth={2.3}
-              />
-            ) : (
-              <Text
-                style={[
-                  styles.drillGlyphText,
-                  { color: active ? amber : theme.textSecondary },
-                ]}
-              >
-                {meta.glyph}
-              </Text>
-            )}
-          </View>
+          {catKey === 'mix' ? (
+            <Shuffle
+              size={14}
+              color={active ? amber : theme.textSecondary}
+              strokeWidth={2.25}
+            />
+          ) : (
+            <Text
+              style={[
+                styles.drillGlyphText,
+                { color: active ? amber : theme.textSecondary },
+              ]}
+            >
+              {meta.glyph}
+            </Text>
+          )}
 
           <View
             style={[
@@ -554,8 +530,8 @@ const DrillKeycap = React.memo(function DrillKeycap({
               {
                 color: active
                   ? theme.isDark
-                    ? 'rgba(232, 165, 48, 0.85)'
-                    : 'rgba(180, 105, 8, 0.9)'
+                    ? 'rgba(247, 245, 242, 0.54)'
+                    : 'rgba(30, 27, 24, 0.56)'
                   : theme.textMuted,
               },
             ]}
@@ -1769,7 +1745,7 @@ export function CalcBlitzScreen({
             styles.pbChip,
             {
               backgroundColor: theme.surface,
-              borderColor: selectedDurPb > 0 ? amberBorder : theme.border,
+              borderColor: theme.border,
             },
           ]}
         >
@@ -1807,7 +1783,12 @@ export function CalcBlitzScreen({
           Calc Blitz
         </Text>
         <Text style={[styles.heroSubMeta, { color: theme.textMuted }]}>
-          <Text style={{ color: amber, fontFamily: 'PlusJakartaSans_800ExtraBold' }}>
+          <Text
+            style={{
+              color: theme.textSecondary,
+              fontFamily: 'PlusJakartaSans_700Bold',
+            }}
+          >
             LV {levelInfo.level}
           </Text>
           {'  ·  '}
@@ -1816,87 +1797,88 @@ export function CalcBlitzScreen({
         </Text>
       </View>
 
-      {/* MODE & DRILL FOCUS directly on canvas (no outer box) */}
-      <View style={styles.controlsStack}>
-        {/* MODE section */}
-        <View style={styles.deckSection}>
-          <View style={styles.eyebrowRow}>
-            <Text style={[styles.sectionEyebrow, { color: theme.textMuted }]}>
-              MODE
-            </Text>
-            <Text style={[styles.sectionHint, { color: amber }]}>
-              {selectedModeHint}
-            </Text>
-          </View>
-          <DurationSlider
-            value={durationSec}
-            onChange={setDurationSec}
-            theme={theme}
-            amber={amber}
-          />
-        </View>
-
-        {/* DRILL FOCUS section */}
-        <View style={styles.deckSection}>
-          <View style={styles.eyebrowRow}>
-            <Text style={[styles.sectionEyebrow, { color: theme.textMuted }]}>
-              DRILL FOCUS
-            </Text>
-            <Text style={[styles.sectionHint, { color: theme.textMuted }]}>
-              {CALC_CATEGORIES.find((c) => c.key === category)?.label}
-            </Text>
+      {/* Grounded Bottom Thumb Deck */}
+      <View style={styles.bottomDock}>
+        <View style={styles.controlsStack}>
+          {/* MODE section */}
+          <View style={styles.deckSection}>
+            <View style={styles.eyebrowRow}>
+              <Text style={[styles.sectionEyebrow, { color: theme.textMuted }]}>
+                MODE
+              </Text>
+              <Text style={[styles.sectionHint, { color: theme.textMuted }]}>
+                {selectedModeHint}
+              </Text>
+            </View>
+            <DurationSlider
+              value={durationSec}
+              onChange={setDurationSec}
+              theme={theme}
+              amber={amber}
+            />
           </View>
 
-          <View style={styles.drillGrid}>
-            {[0, 1].map((rowIdx) => (
-              <View key={rowIdx} style={styles.drillRow}>
-                {CALC_CATEGORIES.slice(rowIdx * 3, rowIdx * 3 + 3).map(
-                  (item) => (
-                    <DrillKeycap
-                      key={item.key}
-                      catKey={item.key}
-                      label={item.label}
-                      active={category === item.key}
-                      theme={theme}
-                      amber={amber}
-                      amberSoft={amberSoft}
-                      amberBorder={amberBorder}
-                      onSelect={setCategory}
-                    />
-                  )
-                )}
-              </View>
-            ))}
+          {/* DRILL FOCUS section */}
+          <View style={styles.deckSection}>
+            <View style={styles.eyebrowRow}>
+              <Text style={[styles.sectionEyebrow, { color: theme.textMuted }]}>
+                DRILL FOCUS
+              </Text>
+              <Text style={[styles.sectionHint, { color: theme.textMuted }]}>
+                {CALC_CATEGORIES.find((c) => c.key === category)?.label}
+              </Text>
+            </View>
+
+            <View style={styles.drillGrid}>
+              {[0, 1].map((rowIdx) => (
+                <View key={rowIdx} style={styles.drillRow}>
+                  {CALC_CATEGORIES.slice(rowIdx * 3, rowIdx * 3 + 3).map(
+                    (item) => (
+                      <DrillKeycap
+                        key={item.key}
+                        catKey={item.key}
+                        label={item.label}
+                        active={category === item.key}
+                        theme={theme}
+                        amber={amber}
+                        amberBorder={amberBorder}
+                        onSelect={setCategory}
+                      />
+                    )
+                  )}
+                </View>
+              ))}
+            </View>
           </View>
         </View>
+
+        {/* Signature Inverted Keycap Primary CTA */}
+        <Pressable
+          onPress={() => {
+            hapticSelection();
+            startRun();
+          }}
+          style={({ pressed }) => [
+            styles.primaryCta,
+            {
+              backgroundColor: ctaBg,
+              opacity: pressed ? 0.9 : 1,
+              transform: [{ scale: pressed ? 0.98 : 1 }],
+            },
+          ]}
+          accessibilityRole="button"
+        >
+          {isInfiniteSelected ? (
+            <InfinityIcon size={18} color={amber} strokeWidth={2.6} />
+          ) : (
+            <Zap size={17} color={amber} fill={amber} strokeWidth={2.2} />
+          )}
+          <Text style={[styles.primaryCtaText, { color: ctaInk }]}>
+            {isInfiniteSelected ? 'Start Endless' : 'Start Blitz'}
+          </Text>
+          <ArrowRight size={18} color={ctaInk} strokeWidth={2.5} />
+        </Pressable>
       </View>
-
-      {/* Signature Inverted Keycap Primary CTA */}
-      <Pressable
-        onPress={() => {
-          hapticSelection();
-          startRun();
-        }}
-        style={({ pressed }) => [
-          styles.primaryCta,
-          {
-            backgroundColor: ctaBg,
-            opacity: pressed ? 0.9 : 1,
-            transform: [{ scale: pressed ? 0.98 : 1 }],
-          },
-        ]}
-        accessibilityRole="button"
-      >
-        {isInfiniteSelected ? (
-          <InfinityIcon size={18} color={amber} strokeWidth={2.6} />
-        ) : (
-          <Zap size={17} color={amber} fill={amber} strokeWidth={2.2} />
-        )}
-        <Text style={[styles.primaryCtaText, { color: ctaInk }]}>
-          {isInfiniteSelected ? 'Start Endless' : 'Start Blitz'}
-        </Text>
-        <ArrowRight size={18} color={ctaInk} strokeWidth={2.5} />
-      </Pressable>
     </View>
   );
 }
@@ -1907,7 +1889,6 @@ const styles = StyleSheet.create({
   },
   setupPad: {
     paddingHorizontal: 20,
-    justifyContent: 'space-between',
   },
   setupHeader: {
     flexDirection: 'row',
@@ -1948,39 +1929,37 @@ const styles = StyleSheet.create({
 
   // PRECISION KNIGHT MEDALLION + ENAMEL PIN
   heroStage: {
+    flex: 1,
     alignItems: 'center',
+    justifyContent: 'center',
+    paddingBottom: 8,
   },
   medallionDisc: {
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  calpadPinCutout: {
+  calpadPin: {
     position: 'absolute',
-    right: -2,
-    bottom: 6,
-    width: 44,
-    height: 44,
-    borderRadius: 13,
-    padding: 3.5,
-    transform: [{ rotate: '-9deg' }],
+    right: 2,
+    bottom: 8,
+    width: 39,
+    height: 39,
+    borderRadius: 11,
+    borderWidth: 1.25,
+    transform: [{ rotate: '-8deg' }],
     alignItems: 'center',
     justifyContent: 'center',
   },
-  calpadPinInner: {
-    width: '100%',
-    height: '100%',
-    borderRadius: 9.5,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+  bottomDock: {
+    gap: 20,
   },
   heroTitle: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 31,
+    fontSize: 32,
     letterSpacing: -1,
-    lineHeight: 35,
-    marginTop: 12,
+    lineHeight: 36,
+    marginTop: 14,
   },
   heroSubMeta: {
     fontFamily: 'PlusJakartaSans_500Medium',
@@ -1990,7 +1969,7 @@ const styles = StyleSheet.create({
   },
 
   controlsStack: {
-    gap: 20,
+    gap: 18,
   },
   deckSection: {
     gap: 9,
@@ -2007,14 +1986,14 @@ const styles = StyleSheet.create({
     letterSpacing: 1.3,
   },
   sectionHint: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontFamily: 'PlusJakartaSans_500Medium',
     fontSize: 11,
   },
   durationTrack: {
     position: 'relative',
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 13,
+    borderRadius: 14,
     borderWidth: 1,
     padding: TRACK_PAD,
   },
@@ -2023,16 +2002,16 @@ const styles = StyleSheet.create({
     left: TRACK_PAD,
     top: TRACK_PAD,
     bottom: TRACK_PAD,
-    borderRadius: 9.5,
+    borderRadius: 10,
   },
   durationBtn: {
     flex: 1,
-    height: 42,
+    height: 44,
     alignItems: 'center',
     justifyContent: 'center',
   },
   durationLabel: {
-    fontSize: 14,
+    fontSize: 14.5,
     fontVariant: ['tabular-nums'],
   },
 
@@ -2048,11 +2027,11 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   drillKeycap: {
-    minHeight: 70,
-    borderRadius: 14,
+    minHeight: 74,
+    borderRadius: 15,
     borderWidth: 1,
-    paddingHorizontal: 10,
-    paddingVertical: 9,
+    paddingHorizontal: 11,
+    paddingVertical: 11,
     justifyContent: 'space-between',
   },
   drillKeyTopRow: {
@@ -2060,16 +2039,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  drillGlyphBadge: {
-    width: 26,
-    height: 24,
-    borderRadius: 7,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   drillGlyphText: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 11,
+    fontSize: 13.5,
     letterSpacing: -0.3,
   },
   hardwareLed: {
@@ -2078,16 +2050,16 @@ const styles = StyleSheet.create({
     borderRadius: 3,
   },
   drillKeyBottom: {
-    gap: 1,
-    marginTop: 6,
+    gap: 1.5,
+    marginTop: 8,
   },
   drillKeyTitle: {
-    fontSize: 12.5,
+    fontSize: 13,
     letterSpacing: -0.2,
   },
   drillKeyHint: {
     fontFamily: 'PlusJakartaSans_500Medium',
-    fontSize: 10,
+    fontSize: 10.5,
   },
 
   xpBarTrack: {
@@ -2105,8 +2077,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 9,
-    minHeight: 56,
-    borderRadius: 16,
+    minHeight: 58,
+    borderRadius: 18,
   },
   primaryCtaText: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
