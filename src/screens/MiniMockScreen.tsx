@@ -2,8 +2,11 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   BackHandler,
+  FlatList,
+  LayoutChangeEvent,
+  NativeScrollEvent,
+  NativeSyntheticEvent,
   Pressable,
-  ScrollView,
   Share,
   StyleSheet,
   Text,
@@ -114,8 +117,12 @@ export function MiniMockScreen({
   const [savedIds, setSavedIds] = useState<Record<string, boolean>>({});
   const [mockResult, setMockResult] = useState<MiniMockResult | null>(null);
   const [isSharing, setIsSharing] = useState(false);
+  const [stageHeight, setStageHeight] = useState(() =>
+    Math.max(380, screenHeight - 170)
+  );
 
   const shareCardRef = useRef<React.ComponentRef<typeof ViewShot>>(null);
+  const reelListRef = useRef<FlatList<PracticeQuestion>>(null);
   const examEndMsRef = useRef<number>(0);
   const questionEnteredAtRef = useRef<number>(0);
   const currentIdxRef = useRef(0);
@@ -333,23 +340,59 @@ export function MiniMockScreen({
   }, [onExit, paletteOpen, phase, quitConfirmOpen, solutionOpen, submitConfirmOpen]);
 
   const jumpToQuestion = useCallback(
-    (nextIdx: number) => {
+    (nextIdx: number, animated = true) => {
       if (nextIdx < 0 || nextIdx >= questionsRef.current.length) return;
+      if (nextIdx !== currentIdxRef.current) {
+        if (phase === 'exam') {
+          flushCurrentQuestionTime();
+        }
+        currentIdxRef.current = nextIdx;
+        setCurrentIdx(nextIdx);
+        setVisitedMap((prev) =>
+          prev[nextIdx] ? prev : { ...prev, [nextIdx]: true }
+        );
+        reelListRef.current?.scrollToOffset({
+          offset: nextIdx * stageHeight,
+          animated,
+        });
+      }
+      setPaletteOpen(false);
+    },
+    [flushCurrentQuestionTime, phase, stageHeight]
+  );
+
+  const handleStageLayout = useCallback((e: LayoutChangeEvent) => {
+    const h = Math.round(e.nativeEvent.layout.height);
+    if (h > 200) {
+      setStageHeight((prev) => (Math.abs(prev - h) > 1 ? h : prev));
+    }
+  }, []);
+
+  const handleReelSettled = useCallback(
+    (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+      if (stageHeight <= 0) return;
+      const offsetY = e.nativeEvent.contentOffset.y;
+      const idx = Math.max(
+        0,
+        Math.min(
+          questionsRef.current.length - 1,
+          Math.round(offsetY / stageHeight)
+        )
+      );
+      if (idx === currentIdxRef.current) return;
       if (phase === 'exam') {
         flushCurrentQuestionTime();
       }
-      currentIdxRef.current = nextIdx;
-      setCurrentIdx(nextIdx);
-      setVisitedMap((prev) => (prev[nextIdx] ? prev : { ...prev, [nextIdx]: true }));
-      setPaletteOpen(false);
+      currentIdxRef.current = idx;
+      setCurrentIdx(idx);
+      setVisitedMap((prev) => (prev[idx] ? prev : { ...prev, [idx]: true }));
     },
-    [flushCurrentQuestionTime, phase]
+    [flushCurrentQuestionTime, phase, stageHeight]
   );
 
-  const handleSelectOption = useCallback((optIdx: number) => {
+  const handleSelectOption = useCallback((qIdx: number, optIdx: number) => {
     if (!examActiveRef.current) return;
     hapticSelection();
-    const qIdx = currentIdxRef.current;
     setSelectedMap((prev) => {
       const next = { ...prev };
       if (next[qIdx] === optIdx) {
@@ -471,6 +514,183 @@ export function MiniMockScreen({
   const tileWidth = Math.floor((screenWidth - 40 - gridGap) / 2);
   const tileHeight = Math.round(
     Math.min(136, Math.max(96, screenHeight * 0.165))
+  );
+
+  const isReview = phase === 'review';
+
+  const getItemLayout = useCallback(
+    (_: ArrayLike<PracticeQuestion> | null | undefined, index: number) => ({
+      length: stageHeight,
+      offset: stageHeight * index,
+      index,
+    }),
+    [stageHeight]
+  );
+
+  const renderSlide = useCallback(
+    ({ item: q, index: qIdx }: { item: PracticeQuestion; index: number }) => {
+      const pickedOpt = selectedMap[qIdx];
+      const qMarked = Boolean(markedMap[qIdx]);
+      const qSpentSec = Math.round((timeSpentMs[qIdx] ?? 0) / 1000);
+
+      return (
+        <View style={[styles.questionSlide, { height: stageHeight }]}>
+          <View style={styles.promptBody}>
+            <View style={styles.metaRow}>
+              <View style={styles.metaLeft}>
+                <Text style={[styles.pyqTag, { color: theme.textMuted }]}>
+                  {q.pyqTag}
+                </Text>
+                <Text style={[styles.metaDot, { color: theme.textMuted }]}>
+                  ·
+                </Text>
+                <Text style={[styles.topicTag, { color: theme.accentCrimson }]}>
+                  {q.topic}
+                </Text>
+              </View>
+
+              {isReview ? (
+                <Text
+                  style={[
+                    styles.timeCompareText,
+                    {
+                      color:
+                        qSpentSec > q.avgSeconds ? amber : theme.textMuted,
+                    },
+                  ]}
+                >
+                  {qSpentSec}s / {q.avgSeconds}s par
+                </Text>
+              ) : qMarked ? (
+                <Text style={[styles.markedTag, { color: amber }]}>MARKED</Text>
+              ) : null}
+            </View>
+
+            <MathText
+              text={q.prompt[language]}
+              color={theme.textPrimary}
+              style={styles.promptText}
+            />
+          </View>
+
+          <View style={[styles.optionsGrid, { gap: gridGap }]}>
+            {[0, 2].map((rowStart) => (
+              <View key={rowStart} style={[styles.optionsRow, { gap: gridGap }]}>
+                {[rowStart, rowStart + 1].map((optIdx) => {
+                  const isSelected = pickedOpt === optIdx;
+                  const isActualCorrect = q.correctIndex === optIdx;
+
+                  let cardBg = theme.surface;
+                  let cardBorder = theme.border;
+                  let badgeBg = theme.track;
+                  let badgeText = theme.textSecondary;
+
+                  if (!isReview) {
+                    if (isSelected) {
+                      cardBg = theme.isDark
+                        ? 'rgba(168, 88, 79, 0.16)'
+                        : 'rgba(148, 76, 68, 0.1)';
+                      cardBorder = theme.accentCrimson;
+                      badgeBg = theme.accentCrimson;
+                      badgeText = '#FAF8F4';
+                    }
+                  } else {
+                    if (isActualCorrect) {
+                      cardBg = emeraldBg;
+                      cardBorder = emerald;
+                      badgeBg = emerald;
+                      badgeText = '#FAF8F4';
+                    } else if (isSelected && !isActualCorrect) {
+                      cardBg = crimsonBg;
+                      cardBorder = crimson;
+                      badgeBg = crimson;
+                      badgeText = '#FAF8F4';
+                    }
+                  }
+
+                  return (
+                    <Pressable
+                      key={optIdx}
+                      onPress={
+                        isReview
+                          ? undefined
+                          : () => handleSelectOption(qIdx, optIdx)
+                      }
+                      style={({ pressed }) => [
+                        styles.optionTile,
+                        {
+                          width: tileWidth,
+                          minHeight: tileHeight,
+                          backgroundColor: cardBg,
+                          borderColor: cardBorder,
+                          opacity: !isReview && pressed ? 0.8 : 1,
+                        },
+                      ]}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: isSelected }}
+                    >
+                      <View style={styles.optionTopRow}>
+                        <View
+                          style={[
+                            styles.letterBadge,
+                            { backgroundColor: badgeBg },
+                          ]}
+                        >
+                          <Text
+                            style={[styles.letterText, { color: badgeText }]}
+                          >
+                            {OPTION_LETTERS[optIdx]}
+                          </Text>
+                        </View>
+
+                        {isReview && isActualCorrect ? (
+                          <Check size={14} color={emerald} strokeWidth={2.7} />
+                        ) : isReview && isSelected && !isActualCorrect ? (
+                          <X size={14} color={crimson} strokeWidth={2.7} />
+                        ) : null}
+                      </View>
+
+                      <View style={styles.optionValueWrap}>
+                        <MathText
+                          text={q.options[optIdx]}
+                          color={theme.textPrimary}
+                          style={styles.optionMathText}
+                        />
+                      </View>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ))}
+          </View>
+        </View>
+      );
+    },
+    [
+      amber,
+      crimson,
+      crimsonBg,
+      emerald,
+      emeraldBg,
+      gridGap,
+      handleSelectOption,
+      isReview,
+      language,
+      markedMap,
+      selectedMap,
+      stageHeight,
+      theme.accentCrimson,
+      theme.border,
+      theme.isDark,
+      theme.surface,
+      theme.textMuted,
+      theme.textPrimary,
+      theme.textSecondary,
+      theme.track,
+      tileHeight,
+      tileWidth,
+      timeSpentMs,
+    ]
   );
 
   // ══════════════════════════════════════════════════════════════════
@@ -628,10 +848,7 @@ export function MiniMockScreen({
   // ══════════════════════════════════════════════════════════════════
   // PHASE 1 & 3: LIVE EXAM OR SOLUTION REVIEW
   // ══════════════════════════════════════════════════════════════════
-  const isReview = phase === 'review';
-  const selectedOpt = selectedMap[currentIdx];
   const isMarked = Boolean(markedMap[currentIdx]);
-  const spentSec = Math.round((timeSpentMs[currentIdx] ?? 0) / 1000);
 
   return (
     <View
@@ -744,142 +961,27 @@ export function MiniMockScreen({
         </View>
       </View>
 
-      {/* Main Question Stage (reusing PYQ_MCQ MathText & stacked fractions) */}
-      {activeQuestion ? (
-        <View style={styles.questionStage}>
-          <ScrollView
-            style={styles.promptScroll}
-            contentContainerStyle={styles.promptContent}
-            showsVerticalScrollIndicator={false}
-          >
-            <View style={styles.metaRow}>
-              <View style={styles.metaLeft}>
-                <Text style={[styles.pyqTag, { color: theme.textMuted }]}>
-                  {activeQuestion.pyqTag}
-                </Text>
-                <Text style={[styles.metaDot, { color: theme.textMuted }]}>·</Text>
-                <Text style={[styles.topicTag, { color: theme.accentCrimson }]}>
-                  {activeQuestion.topic}
-                </Text>
-              </View>
-
-              {isReview ? (
-                <Text
-                  style={[
-                    styles.timeCompareText,
-                    {
-                      color:
-                        spentSec > activeQuestion.avgSeconds
-                          ? amber
-                          : theme.textMuted,
-                    },
-                  ]}
-                >
-                  {spentSec}s / {activeQuestion.avgSeconds}s par
-                </Text>
-              ) : isMarked ? (
-                <Text style={[styles.markedTag, { color: amber }]}>MARKED</Text>
-              ) : null}
-            </View>
-
-            <MathText
-              text={activeQuestion.prompt[language]}
-              color={theme.textPrimary}
-              style={styles.promptText}
-            />
-          </ScrollView>
-
-          {/* 2×2 Option Grid */}
-          <View style={[styles.optionsGrid, { gap: gridGap }]}>
-            {[0, 2].map((rowStart) => (
-              <View key={rowStart} style={[styles.optionsRow, { gap: gridGap }]}>
-                {[rowStart, rowStart + 1].map((optIdx) => {
-                  const isSelected = selectedOpt === optIdx;
-                  const isActualCorrect = activeQuestion.correctIndex === optIdx;
-
-                  let cardBg = theme.surface;
-                  let cardBorder = theme.border;
-                  let badgeBg = theme.track;
-                  let badgeText = theme.textSecondary;
-
-                  if (!isReview) {
-                    if (isSelected) {
-                      cardBg = theme.isDark
-                        ? 'rgba(168, 88, 79, 0.16)'
-                        : 'rgba(148, 76, 68, 0.1)';
-                      cardBorder = theme.accentCrimson;
-                      badgeBg = theme.accentCrimson;
-                      badgeText = '#FAF8F4';
-                    }
-                  } else {
-                    if (isActualCorrect) {
-                      cardBg = emeraldBg;
-                      cardBorder = emerald;
-                      badgeBg = emerald;
-                      badgeText = '#FAF8F4';
-                    } else if (isSelected && !isActualCorrect) {
-                      cardBg = crimsonBg;
-                      cardBorder = crimson;
-                      badgeBg = crimson;
-                      badgeText = '#FAF8F4';
-                    }
-                  }
-
-                  return (
-                    <Pressable
-                      key={optIdx}
-                      onPress={
-                        isReview ? undefined : () => handleSelectOption(optIdx)
-                      }
-                      style={({ pressed }) => [
-                        styles.optionTile,
-                        {
-                          width: tileWidth,
-                          minHeight: tileHeight,
-                          backgroundColor: cardBg,
-                          borderColor: cardBorder,
-                          opacity: !isReview && pressed ? 0.8 : 1,
-                        },
-                      ]}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: isSelected }}
-                    >
-                      <View style={styles.optionTopRow}>
-                        <View
-                          style={[
-                            styles.letterBadge,
-                            { backgroundColor: badgeBg },
-                          ]}
-                        >
-                          <Text
-                            style={[styles.letterText, { color: badgeText }]}
-                          >
-                            {OPTION_LETTERS[optIdx]}
-                          </Text>
-                        </View>
-
-                        {isReview && isActualCorrect ? (
-                          <Check size={14} color={emerald} strokeWidth={2.7} />
-                        ) : isReview && isSelected && !isActualCorrect ? (
-                          <X size={14} color={crimson} strokeWidth={2.7} />
-                        ) : null}
-                      </View>
-
-                      <View style={styles.optionValueWrap}>
-                        <MathText
-                          text={activeQuestion.options[optIdx]}
-                          color={theme.textPrimary}
-                          style={styles.optionMathText}
-                        />
-                      </View>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            ))}
-          </View>
-        </View>
-      ) : null}
+      {/* Vertical Reel Stage (swipe up/down OR use Prev / Next buttons) */}
+      <View style={styles.reelViewport} onLayout={handleStageLayout}>
+        <FlatList
+          ref={reelListRef}
+          data={questions}
+          keyExtractor={(item) => item.id}
+          renderItem={renderSlide}
+          pagingEnabled
+          snapToInterval={stageHeight}
+          snapToAlignment="start"
+          decelerationRate="fast"
+          showsVerticalScrollIndicator={false}
+          getItemLayout={getItemLayout}
+          onMomentumScrollEnd={handleReelSettled}
+          onScrollEndDrag={handleReelSettled}
+          initialNumToRender={2}
+          maxToRenderPerBatch={2}
+          windowSize={3}
+          removeClippedSubviews
+        />
+      </View>
 
       {/* Clean Bottom Exam / Review Bar */}
       <View style={styles.bottomBar}>
@@ -1345,20 +1447,20 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
   },
 
-  // QUESTION + OPTIONS
-  questionStage: {
+  // VERTICAL REEL QUESTION + OPTIONS
+  reelViewport: {
     flex: 1,
+    overflow: 'hidden',
+  },
+  questionSlide: {
     paddingHorizontal: 20,
     justifyContent: 'space-between',
     paddingBottom: 12,
   },
-  promptScroll: {
+  promptBody: {
     flex: 1,
-  },
-  promptContent: {
-    flexGrow: 1,
     justifyContent: 'center',
-    paddingVertical: 14,
+    paddingVertical: 10,
     gap: 14,
   },
   metaRow: {
