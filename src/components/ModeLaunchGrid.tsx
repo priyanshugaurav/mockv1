@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import {
   Animated,
   Easing,
+  Image,
   Pressable,
   StyleSheet,
   Text,
@@ -10,6 +11,8 @@ import {
 import Svg, { Circle, G, Line, Path, Rect } from 'react-native-svg';
 import { ArrowRightIcon } from './icons/NavIcons';
 import { ThemePalette } from '../theme/colors';
+
+const RUG_TEXTURE = require('../../assets/rug-texture.png');
 
 export type PracticeModeId =
   | 'ranked-drill'
@@ -155,6 +158,20 @@ function getKeycapPalette(
     return {
       ...base,
       eyebrow: theme.accentWarm,
+      border: dark
+        ? 'rgba(229, 169, 60, 0.24)'
+        : 'rgba(180, 120, 20, 0.22)',
+    };
+  }
+
+  if (id === 'practice') {
+    const sage = dark ? '#56B881' : '#2E7D4F';
+    return {
+      ...base,
+      eyebrow: sage,
+      border: dark
+        ? 'rgba(86, 184, 129, 0.22)'
+        : 'rgba(46, 125, 79, 0.2)',
     };
   }
 
@@ -162,6 +179,20 @@ function getKeycapPalette(
     return {
       ...base,
       eyebrow: theme.accentCrimson,
+      border: dark
+        ? 'rgba(196, 98, 88, 0.26)'
+        : 'rgba(168, 88, 79, 0.22)',
+    };
+  }
+
+  if (id === 'rapid-mock') {
+    const steel = dark ? '#7EA6D6' : '#3E6594';
+    return {
+      ...base,
+      eyebrow: steel,
+      border: dark
+        ? 'rgba(126, 166, 214, 0.24)'
+        : 'rgba(62, 101, 148, 0.2)',
     };
   }
 
@@ -182,34 +213,73 @@ function CardMark({
     const ink = theme.isDark ? '#141215' : '#FAF8F4';
     return (
       <Svg
-        width={96}
-        height={88}
-        viewBox="0 0 96 88"
-        style={styles.markTopRight}
+        width={132}
+        height={118}
+        viewBox="0 0 132 118"
+        style={styles.markHeroRight}
         pointerEvents="none"
       >
+        {/* Ascending Elo Rank Ladder */}
+        <Rect
+          x={14}
+          y={72}
+          width={12}
+          height={24}
+          rx={3}
+          fill={ink}
+          fillOpacity={0.08}
+        />
+        <Rect
+          x={31}
+          y={58}
+          width={12}
+          height={38}
+          rx={3}
+          fill={ink}
+          fillOpacity={0.12}
+        />
+        <Rect
+          x={48}
+          y={42}
+          width={12}
+          height={54}
+          rx={3}
+          fill={theme.accentCrimson}
+          fillOpacity={0.28}
+          stroke={theme.accentCrimson}
+          strokeOpacity={0.5}
+          strokeWidth={1}
+        />
+        {/* Precision Elo Target Dial */}
         <Circle
-          cx={62}
-          cy={32}
-          r={24}
+          cx={92}
+          cy={48}
+          r={29}
           fill="none"
           stroke={ink}
           strokeOpacity={0.12}
           strokeWidth={1.5}
         />
         <Circle
-          cx={62}
-          cy={32}
-          r={14}
+          cx={92}
+          cy={48}
+          r={18}
           fill="none"
           stroke={theme.accentCrimson}
-          strokeOpacity={0.42}
-          strokeWidth={1.6}
+          strokeOpacity={0.48}
+          strokeWidth={1.7}
+        />
+        <Circle
+          cx={92}
+          cy={48}
+          r={5.5}
+          fill={theme.accentCrimson}
+          fillOpacity={0.82}
         />
         <Path
-          d="M62 2 L62 12 M62 52 L62 62 M32 32 L42 32 M82 32 L92 32"
+          d="M92 12 L92 22 M92 74 L92 84 M56 48 L66 48 M118 48 L128 48"
           stroke={ink}
-          strokeOpacity={0.18}
+          strokeOpacity={0.2}
           strokeWidth={1.5}
           strokeLinecap="round"
         />
@@ -219,56 +289,88 @@ function CardMark({
 
   if (id === 'practice') {
     const ink = theme.isDark ? '#F7F5F2' : '#1E1B18';
+    const sage = theme.isDark ? '#56B881' : '#2E7D4F';
     return (
       <Svg
-        width={88}
-        height={84}
-        viewBox="0 0 88 84"
-        style={styles.markTopRight}
+        width={106}
+        height={92}
+        viewBox="0 0 106 92"
+        style={styles.markInlineRight}
         pointerEvents="none"
       >
-        <G rotation={-8} origin="56, 36">
+        <G rotation={-11} origin="48, 46">
           <Rect
-            x={34}
-            y={12}
-            width={34}
-            height={42}
-            rx={6}
+            x={18}
+            y={18}
+            width={38}
+            height={48}
+            rx={7}
             fill="none"
             stroke={ink}
-            strokeOpacity={0.12}
+            strokeOpacity={0.14}
             strokeWidth={1.3}
           />
+        </G>
+        <G rotation={-3} origin="56, 46">
           <Rect
-            x={42}
-            y={18}
-            width={34}
-            height={42}
-            rx={6}
+            x={30}
+            y={16}
+            width={40}
+            height={50}
+            rx={7}
             fill={theme.isDark ? '#1D1C22' : '#F7F3ED'}
             stroke={ink}
-            strokeOpacity={0.22}
+            strokeOpacity={0.24}
             strokeWidth={1.4}
           />
+          <Circle cx={40} cy={27} r={3} fill={sage} fillOpacity={0.85} />
           <Line
-            x1={49}
-            y1={30}
-            x2={69}
-            y2={30}
-            stroke={ink}
-            strokeOpacity={0.35}
+            x1={47}
+            y1={27}
+            x2={61}
+            y2={27}
+            stroke={sage}
+            strokeOpacity={0.6}
             strokeWidth={1.8}
             strokeLinecap="round"
           />
           <Line
-            x1={49}
-            y1={38}
-            x2={65}
-            y2={38}
+            x1={38}
+            y1={37}
+            x2={62}
+            y2={37}
             stroke={ink}
-            strokeOpacity={0.18}
+            strokeOpacity={0.28}
+            strokeWidth={1.7}
+            strokeLinecap="round"
+          />
+          <Line
+            x1={38}
+            y1={45}
+            x2={56}
+            y2={45}
+            stroke={ink}
+            strokeOpacity={0.16}
             strokeWidth={1.5}
             strokeLinecap="round"
+          />
+          <Rect
+            x={38}
+            y={52}
+            width={11}
+            height={6}
+            rx={2}
+            fill={sage}
+            fillOpacity={0.22}
+          />
+          <Rect
+            x={52}
+            y={52}
+            width={11}
+            height={6}
+            rx={2}
+            fill={ink}
+            fillOpacity={0.1}
           />
         </G>
       </Svg>
@@ -277,21 +379,30 @@ function CardMark({
 
   if (id === 'mini-mock') {
     const ink = theme.isDark ? '#F7F5F2' : '#1E1B18';
-    const cx = 64;
-    const cy = 28;
+    const cx = 60;
+    const cy = 34;
     return (
       <Svg
-        width={96}
-        height={88}
-        viewBox="0 0 96 88"
+        width={102}
+        height={94}
+        viewBox="0 0 102 94"
         style={styles.markTopRight}
         pointerEvents="none"
       >
-        {Array.from({ length: 12 }, (_, idx) => {
-          const ang = ((idx / 12) * 360 - 90) * (Math.PI / 180);
-          const isQuarter = idx % 3 === 0;
-          const rIn = isQuarter ? 22 : 26;
-          const rOut = 31;
+        <Circle
+          cx={cx}
+          cy={cy}
+          r={22}
+          fill="none"
+          stroke={ink}
+          strokeOpacity={0.09}
+          strokeWidth={1}
+        />
+        {Array.from({ length: 16 }, (_, idx) => {
+          const ang = ((idx / 16) * 360 - 90) * (Math.PI / 180);
+          const isQuarter = idx % 4 === 0;
+          const rIn = isQuarter ? 25 : 28.5;
+          const rOut = 34;
           return (
             <Line
               key={`tk-${idx}`}
@@ -300,36 +411,75 @@ function CardMark({
               x2={cx + Math.cos(ang) * rOut}
               y2={cy + Math.sin(ang) * rOut}
               stroke={ink}
-              strokeOpacity={isQuarter ? 0.28 : 0.12}
-              strokeWidth={isQuarter ? 1.8 : 1.1}
+              strokeOpacity={isQuarter ? 0.34 : 0.14}
+              strokeWidth={isQuarter ? 1.9 : 1.1}
               strokeLinecap="round"
             />
           );
         })}
         <Path
-          d="M64 -3 A31 31 0 0 1 95 28"
+          d="M60 0 A34 34 0 0 1 94 34"
           stroke={theme.accentCrimson}
-          strokeOpacity={0.62}
-          strokeWidth={2}
+          strokeOpacity={0.82}
+          strokeWidth={2.4}
           strokeLinecap="round"
           fill="none"
         />
+        <Line
+          x1={cx}
+          y1={cy}
+          x2={cx + 15}
+          y2={cy}
+          stroke={theme.accentCrimson}
+          strokeOpacity={0.75}
+          strokeWidth={2}
+          strokeLinecap="round"
+        />
+        <Circle cx={cx} cy={cy} r={2.8} fill={theme.accentCrimson} />
       </Svg>
     );
   }
 
   if (id === 'rapid-mock') {
+    const steel = theme.isDark ? '#7EA6D6' : '#3E6594';
     const ink = theme.isDark
-      ? 'rgba(247, 245, 242, 0.06)'
-      : 'rgba(30, 27, 24, 0.055)';
+      ? 'rgba(247, 245, 242, 0.08)'
+      : 'rgba(30, 27, 24, 0.07)';
     return (
-      <View style={styles.typoMarkWrap} pointerEvents="none">
-        <Text style={[styles.typoMarkText, { color: ink }]}>5m</Text>
-      </View>
+      <>
+        <Svg
+          width={96}
+          height={86}
+          viewBox="0 0 96 86"
+          style={styles.markTopRight}
+          pointerEvents="none"
+        >
+          <Path
+            d="M42 14 A24 24 0 1 1 26 52"
+            stroke={steel}
+            strokeOpacity={0.34}
+            strokeWidth={2}
+            strokeLinecap="round"
+            fill="none"
+          />
+          <Path
+            d="M52 10 L46 24 L56 24 L49 38"
+            stroke={steel}
+            strokeOpacity={0.75}
+            strokeWidth={2}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            fill="none"
+          />
+        </Svg>
+        <View style={styles.typoMarkWrap} pointerEvents="none">
+          <Text style={[styles.typoMarkText, { color: ink }]}>5m</Text>
+        </View>
+      </>
     );
   }
 
-  // Calc Blitz: 3x3 key matrix
+  // Calc Blitz: 3x3 Braun pocket keypad
   const ink = theme.isDark ? '#F7F5F2' : '#1E1B18';
   const amber = theme.accentWarm;
   const keys = [
@@ -348,12 +498,12 @@ function CardMark({
       width={96}
       height={96}
       viewBox="0 0 96 96"
-      style={styles.markMidRight}
+      style={styles.markInlineRight}
       pointerEvents="none"
     >
-      <G rotation={-10} origin="56, 48">
+      <G rotation={-10} origin="52, 48">
         {keys.map((k) => {
-          const x = 24 + k.c * 21;
+          const x = 18 + k.c * 21;
           const y = 16 + k.r * 21;
           return (
             <G key={`k-${k.r}-${k.c}`}>
@@ -364,7 +514,7 @@ function CardMark({
                 height={16.5}
                 rx={4.5}
                 fill={k.accent ? amber : ink}
-                fillOpacity={k.accent ? 0.22 : 0.06}
+                fillOpacity={k.accent ? 0.28 : 0.08}
               />
               <Rect
                 x={x}
@@ -374,8 +524,8 @@ function CardMark({
                 rx={4.5}
                 fill={theme.isDark ? '#1D1C22' : '#F7F3ED'}
                 stroke={k.accent ? amber : ink}
-                strokeOpacity={k.accent ? 0.65 : 0.16}
-                strokeWidth={k.accent ? 1.3 : 1.0}
+                strokeOpacity={k.accent ? 0.85 : 0.2}
+                strokeWidth={k.accent ? 1.4 : 1.0}
               />
             </G>
           );
@@ -486,17 +636,34 @@ function ModeCard({
             accessibilityRole="button"
             accessibilityLabel={`${mode.title}, ${mode.eyebrow}`}
           >
+            <Image
+              source={RUG_TEXTURE}
+              resizeMode="cover"
+              style={[
+                StyleSheet.absoluteFill,
+                { opacity: theme.isDark ? 0.04 : 0.025 },
+              ]}
+              pointerEvents="none"
+            />
             <CardMark id={mode.id} theme={theme} />
 
             {isHorizontal ? (
               <View style={styles.horizontalInner}>
                 <View style={styles.horizontalCopy}>
-                  <Text
-                    style={[styles.eyebrowText, { color: palette.eyebrow }]}
-                    numberOfLines={1}
-                  >
-                    {mode.eyebrow}
-                  </Text>
+                  <View style={styles.eyebrowRow}>
+                    <View
+                      style={[
+                        styles.eyebrowDot,
+                        { backgroundColor: palette.eyebrow },
+                      ]}
+                    />
+                    <Text
+                      style={[styles.eyebrowText, { color: palette.eyebrow }]}
+                      numberOfLines={1}
+                    >
+                      {mode.eyebrow}
+                    </Text>
+                  </View>
                   <Text
                     style={[
                       styles.cardTitle,
@@ -553,12 +720,20 @@ function ModeCard({
             ) : (
               <>
                 <View style={styles.topRow}>
-                  <Text
-                    style={[styles.eyebrowText, { color: palette.eyebrow }]}
-                    numberOfLines={1}
-                  >
-                    {mode.eyebrow}
-                  </Text>
+                  <View style={styles.eyebrowRow}>
+                    <View
+                      style={[
+                        styles.eyebrowDot,
+                        { backgroundColor: palette.eyebrow },
+                      ]}
+                    />
+                    <Text
+                      style={[styles.eyebrowText, { color: palette.eyebrow }]}
+                      numberOfLines={1}
+                    >
+                      {mode.eyebrow}
+                    </Text>
+                  </View>
                 </View>
 
                 <View style={styles.bottomBlock}>
@@ -834,16 +1009,31 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 3,
   },
+  markHeroRight: {
+    position: 'absolute',
+    top: 10,
+    right: 6,
+  },
   markTopRight: {
     position: 'absolute',
     top: 2,
-    right: -4,
+    right: -2,
   },
-  markMidRight: {
+  markInlineRight: {
     position: 'absolute',
-    top: 2,
-    right: 68,
-    opacity: 0.72,
+    top: 4,
+    right: 92,
+    opacity: 0.85,
+  },
+  eyebrowRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  eyebrowDot: {
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
   },
   typoMarkWrap: {
     position: 'absolute',
