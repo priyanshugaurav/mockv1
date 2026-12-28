@@ -9,7 +9,16 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ArrowRight, Bookmark, Check, X } from 'lucide-react-native';
+import {
+  AlertTriangle,
+  ArrowRight,
+  Bookmark,
+  Check,
+  Clock,
+  RotateCcw,
+  X,
+  Zap,
+} from 'lucide-react-native';
 import { MathText } from '../MathText';
 import { ReviseMistakeItem } from '../../utils/reviseStore';
 import { ThemePalette } from '../../theme/colors';
@@ -34,17 +43,18 @@ interface ClearQueueModalProps {
 }
 
 /**
- * Full-screen focused Clear Queue PYQ review session (hides bottom nav bar):
- * - Zero Elo change ("NO ELO PENALTY")
- * - Interactive MCQ options with instant reveal
- * - Inline Shortcut | Visual solution toggle
- * - Marks items cleared as you advance
+ * Guided Mistake Walkthrough (hides bottom nav bar while open):
+ * Opens directly on "What went wrong" instead of a blind MCQ:
+ * 1. Real question
+ * 2. Clear side-by-side comparison ("You picked" vs "Correct answer" OR "Your time" vs "Shortcut time")
+ * 3. Why you missed it (plain-English trap note)
+ * 4. Fastest exam shortcut + clean step-by-step derivation
+ * 5. Optional "Try it again" button to test yourself before hitting "Got it, Mark Fixed →"
  */
 export function ClearQueueModal({
   visible,
   items,
   initialIndex = 0,
-  initialShowSolution = false,
   theme,
   onMarkCleared,
   onToggleSave,
@@ -52,59 +62,65 @@ export function ClearQueueModal({
 }: ClearQueueModalProps) {
   const insets = useSafeAreaInsets();
   const [cursor, setCursor] = useState(initialIndex);
-  const [pickedOption, setPickedOption] = useState<number | null>(null);
-  const [showSolution, setShowSolution] = useState(initialShowSolution);
-  const [solTab, setSolTab] = useState<'shortcut' | 'visual'>('shortcut');
-  const [clearedInRun, setClearedInRun] = useState<Record<string, boolean>>({});
+  const [mode, setMode] = useState<'learn' | 'retry'>('learn');
+  const [retryPick, setRetryPick] = useState<number | null>(null);
+  const [clearedIds, setClearedIds] = useState<Record<string, boolean>>({});
 
   const safeIdx = Math.min(cursor, Math.max(0, items.length - 1));
   const current = items[safeIdx];
   const isDark = theme.isDark;
 
-  const bg = isDark ? '#0A0A0C' : '#ECE8E2';
-  const surface = isDark ? '#141417' : '#FAF8F4';
-  const border = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(30,27,24,0.1)';
+  const bg = isDark ? '#0B0B0D' : '#ECE8E2';
+  const surface = isDark ? '#141418' : '#FAF8F4';
+  const border = isDark ? 'rgba(255,255,255,0.09)' : 'rgba(30,27,24,0.1)';
+  const divider = isDark ? 'rgba(255,255,255,0.07)' : 'rgba(30,27,24,0.08)';
   const emerald = isDark ? '#4C9A7A' : '#2D6E52';
   const crimson = isDark ? '#C86D63' : '#9E473D';
   const amber = isDark ? '#D9A441' : '#B47A16';
 
   const handleClose = () => {
     setCursor(0);
-    setPickedOption(null);
-    setShowSolution(false);
-    setSolTab('shortcut');
-    setClearedInRun({});
+    setMode('learn');
+    setRetryPick(null);
+    setClearedIds({});
     onClose();
   };
 
   if (!visible || !current) return null;
 
   const q = current.question;
-  const alreadyCleared = Boolean(clearedInRun[q.id]);
+  const isWrong = current.reason === 'wrong';
+  const fallbackWrongIdx = (q.correctIndex + 1) % 4;
+  const pickedIdx =
+    typeof current.pickedOptionIndex === 'number' &&
+    current.pickedOptionIndex !== q.correctIndex
+      ? current.pickedOptionIndex
+      : fallbackWrongIdx;
+  const pickedLabel = OPTION_LETTERS[pickedIdx];
+  const correctLabel = OPTION_LETTERS[q.correctIndex];
   const progressPct = Math.round(((safeIdx + 1) / items.length) * 100);
+  const hasMore = safeIdx + 1 < items.length;
 
-  const handlePickOption = (optIdx: number) => {
-    if (pickedOption !== null) return;
-    setPickedOption(optIdx);
-    setShowSolution(true);
-    if (optIdx === q.correctIndex) hapticSuccess();
-    else hapticError();
-  };
-
-  const handleClearAndNext = () => {
+  const handleMarkFixed = () => {
     hapticMedium();
-    if (!alreadyCleared) {
-      setClearedInRun((prev) => ({ ...prev, [q.id]: true }));
+    if (!clearedIds[q.id]) {
+      setClearedIds((prev) => ({ ...prev, [q.id]: true }));
       onMarkCleared(q.id);
     }
-    if (safeIdx + 1 < items.length) {
+    if (hasMore) {
       setCursor(safeIdx + 1);
-      setPickedOption(null);
-      setShowSolution(false);
-      setSolTab('shortcut');
+      setMode('learn');
+      setRetryPick(null);
     } else {
       handleClose();
     }
+  };
+
+  const handleRetryOption = (optIdx: number) => {
+    if (retryPick !== null) return;
+    setRetryPick(optIdx);
+    if (optIdx === q.correctIndex) hapticSuccess();
+    else hapticError();
   };
 
   return (
@@ -138,11 +154,11 @@ export function ClearQueueModal({
           </TouchableOpacity>
 
           <View style={styles.topCenter}>
-            <Text style={[styles.noEloKicker, { color: emerald }]}>
-              NO ELO PENALTY
+            <Text style={[styles.topKicker, { color: isWrong ? crimson : amber }]}>
+              {isWrong ? 'WRONG ANSWER REVIEW' : 'SPEED REVIEW'}
             </Text>
-            <Text style={[styles.counterText, { color: theme.textSecondary }]}>
-              {`${safeIdx + 1} / ${items.length} · ${current.stage}`}
+            <Text style={[styles.counterText, { color: theme.textPrimary }]}>
+              {`Mistake ${safeIdx + 1} of ${items.length}`}
             </Text>
           </View>
 
@@ -163,7 +179,6 @@ export function ClearQueueModal({
           </TouchableOpacity>
         </View>
 
-        {/* Progress track */}
         <View
           style={[
             styles.progressTrack,
@@ -186,249 +201,357 @@ export function ClearQueueModal({
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.scrollContent}
         >
-          {/* Meta row */}
-          <View style={styles.metaRow}>
-            <Text style={[styles.topicTag, { color: theme.textSecondary }]}>
-              {q.topic}
-            </Text>
-            <View
-              style={[
-                styles.reasonChip,
-                {
-                  backgroundColor:
-                    current.reason === 'wrong'
-                      ? 'rgba(200, 109, 99, 0.14)'
-                      : 'rgba(217, 164, 65, 0.14)',
-                },
-              ]}
-            >
-              <Text
-                style={[
-                  styles.reasonText,
-                  { color: current.reason === 'wrong' ? crimson : amber },
-                ]}
-              >
-                {current.reason === 'wrong'
-                  ? 'WRONG'
-                  : `SLOW · ${current.timeSpentSec}s`}
+          {/* Question Card */}
+          <View
+            style={[
+              styles.questionCard,
+              { backgroundColor: surface, borderColor: border },
+            ]}
+          >
+            <View style={styles.topicRow}>
+              <Text style={[styles.topicLabel, { color: theme.textMuted }]}>
+                {q.topic}
+              </Text>
+              <Text style={[styles.pyqLabel, { color: theme.textMuted }]}>
+                {q.pyqTag}
               </Text>
             </View>
-          </View>
-
-          {/* Question */}
-          <View style={[styles.qCard, { backgroundColor: surface, borderColor: border }]}>
             <MathText
               text={q.prompt.ENG}
               color={theme.textPrimary}
               fontSize={18}
-              lineHeight={28}
+              lineHeight={27}
             />
           </View>
 
-          {/* 4 Options */}
-          <View style={styles.optList}>
-            {q.options.map((opt, idx) => {
-              const revealed = pickedOption !== null || showSolution;
-              const isCorrect = idx === q.correctIndex;
-              const isPicked = idx === pickedOption;
-
-              let optBorder = border;
-              let optBg = surface;
-              let letterBg = isDark ? '#1F1F24' : '#ECE7DF';
-              let letterColor = theme.textSecondary;
-
-              if (revealed) {
-                if (isCorrect) {
-                  optBorder = emerald;
-                  optBg = isDark
-                    ? 'rgba(76, 154, 122, 0.12)'
-                    : 'rgba(45, 110, 82, 0.1)';
-                  letterBg = emerald;
-                  letterColor = '#FAF8F4';
-                } else if (isPicked && !isCorrect) {
-                  optBorder = crimson;
-                  optBg = isDark
-                    ? 'rgba(200, 109, 99, 0.12)'
-                    : 'rgba(158, 71, 61, 0.1)';
-                  letterBg = crimson;
-                  letterColor = '#FAF8F4';
-                }
-              }
-
-              return (
-                <Pressable
-                  key={`rq-opt-${idx}`}
-                  onPress={() => handlePickOption(idx)}
-                  style={[
-                    styles.optRow,
-                    { backgroundColor: optBg, borderColor: optBorder },
-                  ]}
-                >
-                  <View style={[styles.letterBadge, { backgroundColor: letterBg }]}>
-                    <Text style={[styles.letterText, { color: letterColor }]}>
-                      {OPTION_LETTERS[idx]}
+          {mode === 'learn' ? (
+            <>
+              {/* Clear Side-by-Side Comparison: What You Did vs Right Way */}
+              {isWrong ? (
+                <View style={styles.compareRow}>
+                  <View
+                    style={[
+                      styles.compareCard,
+                      {
+                        backgroundColor: isDark
+                          ? 'rgba(200, 109, 99, 0.09)'
+                          : 'rgba(158, 71, 61, 0.07)',
+                        borderColor: isDark
+                          ? 'rgba(200, 109, 99, 0.28)'
+                          : 'rgba(158, 71, 61, 0.24)',
+                      },
+                    ]}
+                  >
+                    <Text style={[styles.compareLabel, { color: crimson }]}>
+                      {`YOU PICKED · ${pickedLabel}`}
                     </Text>
-                  </View>
-                  <View style={styles.optBody}>
                     <MathText
-                      text={opt}
-                      color={theme.textPrimary}
-                      fontSize={16}
-                      lineHeight={22}
+                      text={q.options[pickedIdx]}
+                      color={crimson}
+                      fontSize={19}
+                      lineHeight={26}
                       mathMode
                     />
                   </View>
-                </Pressable>
-              );
-            })}
-          </View>
 
-          {/* Toggle solution if not yet shown */}
-          {!showSolution ? (
-            <TouchableOpacity
-              onPress={() => {
-                hapticLight();
-                setShowSolution(true);
-              }}
-              style={[styles.revealBtn, { borderColor: border, backgroundColor: surface }]}
-            >
-              <Text style={[styles.revealText, { color: theme.textSecondary }]}>
-                Show Shortcut & Visual Solution
-              </Text>
-            </TouchableOpacity>
-          ) : (
-            <View
-              style={[
-                styles.solCard,
-                { backgroundColor: surface, borderColor: border },
-              ]}
-            >
-              {/* Shortcut | Visual segmented toggle */}
+                  <View
+                    style={[
+                      styles.compareCard,
+                      {
+                        backgroundColor: isDark
+                          ? 'rgba(76, 154, 122, 0.1)'
+                          : 'rgba(45, 110, 82, 0.08)',
+                        borderColor: isDark
+                          ? 'rgba(76, 154, 122, 0.3)'
+                          : 'rgba(45, 110, 82, 0.25)',
+                      },
+                    ]}
+                  >
+                    <Text style={[styles.compareLabel, { color: emerald }]}>
+                      {`CORRECT · ${correctLabel}`}
+                    </Text>
+                    <MathText
+                      text={q.options[q.correctIndex]}
+                      color={emerald}
+                      fontSize={19}
+                      lineHeight={26}
+                      mathMode
+                    />
+                  </View>
+                </View>
+              ) : (
+                <View style={styles.compareRow}>
+                  <View
+                    style={[
+                      styles.compareCard,
+                      {
+                        backgroundColor: isDark
+                          ? 'rgba(217, 164, 65, 0.09)'
+                          : 'rgba(180, 122, 22, 0.07)',
+                        borderColor: isDark
+                          ? 'rgba(217, 164, 65, 0.28)'
+                          : 'rgba(180, 122, 22, 0.24)',
+                      },
+                    ]}
+                  >
+                    <View style={styles.compareHeaderRow}>
+                      <Clock size={12} color={amber} strokeWidth={2.4} />
+                      <Text style={[styles.compareLabel, { color: amber }]}>
+                        YOUR TIME
+                      </Text>
+                    </View>
+                    <Text style={[styles.timeBig, { color: amber }]}>
+                      {`${current.timeSpentSec}s`}
+                    </Text>
+                  </View>
+
+                  <View
+                    style={[
+                      styles.compareCard,
+                      {
+                        backgroundColor: isDark
+                          ? 'rgba(76, 154, 122, 0.1)'
+                          : 'rgba(45, 110, 82, 0.08)',
+                        borderColor: isDark
+                          ? 'rgba(76, 154, 122, 0.3)'
+                          : 'rgba(45, 110, 82, 0.25)',
+                      },
+                    ]}
+                  >
+                    <View style={styles.compareHeaderRow}>
+                      <Zap size={12} color={emerald} strokeWidth={2.4} />
+                      <Text style={[styles.compareLabel, { color: emerald }]}>
+                        FAST TRICK
+                      </Text>
+                    </View>
+                    <Text style={[styles.timeBig, { color: emerald }]}>
+                      {`${q.topperSeconds}s`}
+                    </Text>
+                  </View>
+                </View>
+              )}
+
+              {/* Why You Missed It */}
               <View
                 style={[
-                  styles.solToggle,
+                  styles.trapCard,
                   {
-                    backgroundColor: isDark ? '#0D0D10' : '#ECE7DF',
+                    backgroundColor: surface,
                     borderColor: border,
                   },
                 ]}
               >
-                <TouchableOpacity
-                  onPress={() => {
-                    hapticLight();
-                    setSolTab('shortcut');
-                  }}
-                  style={[
-                    styles.solSeg,
-                    solTab === 'shortcut' && {
-                      backgroundColor: isDark ? '#202026' : '#FFFFFF',
-                    },
-                  ]}
-                >
+                <View style={styles.sectionHeaderRow}>
+                  <AlertTriangle
+                    size={13}
+                    color={isWrong ? crimson : amber}
+                    strokeWidth={2.3}
+                  />
                   <Text
                     style={[
-                      styles.solSegText,
-                      {
-                        color:
-                          solTab === 'shortcut'
-                            ? theme.textPrimary
-                            : theme.textMuted,
-                      },
+                      styles.sectionLabel,
+                      { color: isWrong ? crimson : amber },
                     ]}
                   >
-                    Shortcut
+                    {isWrong ? 'WHY YOU MISSED IT' : 'WHY IT TOOK LONG'}
                   </Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  onPress={() => {
-                    hapticLight();
-                    setSolTab('visual');
-                  }}
-                  style={[
-                    styles.solSeg,
-                    solTab === 'visual' && {
-                      backgroundColor: isDark ? '#202026' : '#FFFFFF',
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.solSegText,
-                      {
-                        color:
-                          solTab === 'visual'
-                            ? theme.textPrimary
-                            : theme.textMuted,
-                      },
-                    ]}
-                  >
-                    Visual
-                  </Text>
-                </TouchableOpacity>
+                </View>
+                <Text style={[styles.trapText, { color: theme.textPrimary }]}>
+                  {q.trapNote}
+                </Text>
               </View>
 
-              {solTab === 'shortcut' ? (
-                <View style={styles.solBody}>
-                  <Text style={[styles.solLabel, { color: emerald }]}>
-                    EXAM SHORTCUT
-                  </Text>
-                  <MathText
-                    text={q.trick}
-                    color={theme.textPrimary}
-                    fontSize={16}
-                    lineHeight={24}
-                    mathMode
-                  />
-                  <Text style={[styles.trapLine, { color: crimson }]}>
-                    {`Trap: ${q.trapNote}`}
+              {/* Fastest Shortcut */}
+              <View
+                style={[
+                  styles.trickCard,
+                  {
+                    backgroundColor: isDark
+                      ? 'rgba(76, 154, 122, 0.08)'
+                      : 'rgba(45, 110, 82, 0.06)',
+                    borderColor: isDark
+                      ? 'rgba(76, 154, 122, 0.26)'
+                      : 'rgba(45, 110, 82, 0.22)',
+                  },
+                ]}
+              >
+                <View style={styles.sectionHeaderRow}>
+                  <Zap size={13} color={emerald} strokeWidth={2.4} />
+                  <Text style={[styles.sectionLabel, { color: emerald }]}>
+                    {`FASTEST SHORTCUT · ~${q.topperSeconds}s`}
                   </Text>
                 </View>
-              ) : (
-                <View style={styles.solBody}>
-                  {q.solutionSteps.map((st, idx) => (
-                    <View key={`st-${idx}`} style={styles.stepRow}>
-                      <Text style={[styles.stepNum, { color: emerald }]}>
-                        {String(idx + 1).padStart(2, '0')}
+                <MathText
+                  text={q.trick}
+                  color={theme.textPrimary}
+                  fontSize={16.5}
+                  lineHeight={25}
+                  mathMode
+                />
+              </View>
+
+              {/* Step-by-Step Solution */}
+              <View
+                style={[
+                  styles.stepsCard,
+                  { backgroundColor: surface, borderColor: border },
+                ]}
+              >
+                <Text style={[styles.sectionLabel, { color: theme.textMuted }]}>
+                  STEP-BY-STEP
+                </Text>
+                {q.solutionSteps.map((st, idx) => (
+                  <View
+                    key={`st-${idx}`}
+                    style={[
+                      styles.stepRow,
+                      idx < q.solutionSteps.length - 1 && {
+                        borderBottomWidth: StyleSheet.hairlineWidth,
+                        borderBottomColor: divider,
+                        paddingBottom: 10,
+                      },
+                    ]}
+                  >
+                    <Text style={[styles.stepNum, { color: emerald }]}>
+                      {String(idx + 1).padStart(2, '0')}
+                    </Text>
+                    <View style={styles.stepContent}>
+                      <Text style={[styles.stepTitle, { color: theme.textPrimary }]}>
+                        {st.title}
                       </Text>
-                      <View style={styles.stepContent}>
-                        <Text style={[styles.stepTitle, { color: theme.textPrimary }]}>
-                          {st.title}
-                        </Text>
-                        <MathText
-                          text={st.math}
-                          color={theme.textSecondary}
-                          fontSize={14}
-                          lineHeight={21}
-                          mathMode
-                        />
-                      </View>
+                      <MathText
+                        text={st.math}
+                        color={theme.textSecondary}
+                        fontSize={14.5}
+                        lineHeight={22}
+                        mathMode
+                      />
                     </View>
-                  ))}
-                </View>
-              )}
+                  </View>
+                ))}
+              </View>
+            </>
+          ) : (
+            /* Optional Retry Mode (only if the user taps "Try again") */
+            <View style={styles.retryWrap}>
+              <Text style={[styles.retryHint, { color: theme.textSecondary }]}>
+                Pick the right option without peeking
+              </Text>
+              {q.options.map((opt, idx) => {
+                const revealed = retryPick !== null;
+                const isCorrect = idx === q.correctIndex;
+                const isPicked = idx === retryPick;
+
+                let optBorder = border;
+                let optBg = surface;
+                let letterBg = isDark ? '#202026' : '#EBE6DE';
+                let letterColor = theme.textSecondary;
+
+                if (revealed) {
+                  if (isCorrect) {
+                    optBorder = emerald;
+                    optBg = isDark
+                      ? 'rgba(76, 154, 122, 0.14)'
+                      : 'rgba(45, 110, 82, 0.1)';
+                    letterBg = emerald;
+                    letterColor = '#FAF8F4';
+                  } else if (isPicked && !isCorrect) {
+                    optBorder = crimson;
+                    optBg = isDark
+                      ? 'rgba(200, 109, 99, 0.14)'
+                      : 'rgba(158, 71, 61, 0.1)';
+                    letterBg = crimson;
+                    letterColor = '#FAF8F4';
+                  }
+                }
+
+                return (
+                  <Pressable
+                    key={`rt-${idx}`}
+                    onPress={() => handleRetryOption(idx)}
+                    style={[
+                      styles.optRow,
+                      { backgroundColor: optBg, borderColor: optBorder },
+                    ]}
+                  >
+                    <View
+                      style={[styles.letterBadge, { backgroundColor: letterBg }]}
+                    >
+                      <Text style={[styles.letterText, { color: letterColor }]}>
+                        {OPTION_LETTERS[idx]}
+                      </Text>
+                    </View>
+                    <View style={styles.optBody}>
+                      <MathText
+                        text={opt}
+                        color={theme.textPrimary}
+                        fontSize={16}
+                        lineHeight={23}
+                        mathMode
+                      />
+                    </View>
+                  </Pressable>
+                );
+              })}
+
+              {retryPick !== null ? (
+                <Text
+                  style={[
+                    styles.retryVerdict,
+                    { color: retryPick === q.correctIndex ? emerald : crimson },
+                  ]}
+                >
+                  {retryPick === q.correctIndex
+                    ? 'Nailed it! Ready to mark this fixed.'
+                    : `Close — the right answer is ${correctLabel}. Check the explanation again.`}
+                </Text>
+              ) : null}
             </View>
           )}
         </ScrollView>
 
-        {/* Bottom primary button */}
-        <TouchableOpacity
-          onPress={handleClearAndNext}
-          activeOpacity={0.85}
-          style={[styles.clearBtn, { backgroundColor: emerald }]}
-        >
-          {safeIdx + 1 < items.length ? (
-            <>
-              <Check size={16} color="#F2F5F3" strokeWidth={2.6} />
-              <Text style={styles.clearBtnText}>Mark Cleared & Next</Text>
-              <ArrowRight size={15} color="#F2F5F3" strokeWidth={2.5} />
-            </>
-          ) : (
-            <>
-              <Check size={16} color="#F2F5F3" strokeWidth={2.6} />
-              <Text style={styles.clearBtnText}>Mark Cleared & Done</Text>
-            </>
-          )}
-        </TouchableOpacity>
+        {/* Bottom Actions: Optional Retry + Primary "Got it, Mark Fixed" */}
+        <View style={styles.footerRow}>
+          <TouchableOpacity
+            activeOpacity={0.8}
+            onPress={() => {
+              hapticLight();
+              if (mode === 'learn') {
+                setRetryPick(null);
+                setMode('retry');
+              } else {
+                setMode('learn');
+              }
+            }}
+            style={[
+              styles.secondaryBtn,
+              { backgroundColor: surface, borderColor: border },
+            ]}
+          >
+            <RotateCcw
+              size={14}
+              color={theme.textPrimary}
+              strokeWidth={2.2}
+            />
+            <Text style={[styles.secondaryText, { color: theme.textPrimary }]}>
+              {mode === 'learn' ? 'Try again' : 'See steps'}
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={handleMarkFixed}
+            style={[styles.primaryBtn, { backgroundColor: emerald }]}
+          >
+            <Check size={15} color="#F2F5F3" strokeWidth={2.6} />
+            <Text style={styles.primaryText}>
+              {hasMore ? 'Got it · Next' : 'Got it · Done'}
+            </Text>
+            {hasMore ? (
+              <ArrowRight size={14} color="#F2F5F3" strokeWidth={2.5} />
+            ) : null}
+          </TouchableOpacity>
+        </View>
       </View>
     </Modal>
   );
@@ -457,14 +580,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 1,
   },
-  noEloKicker: {
+  topKicker: {
     fontFamily: 'PlusJakartaSans_700Bold',
     fontSize: 9.5,
-    letterSpacing: 1.3,
+    letterSpacing: 1.2,
   },
   counterText: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 12.5,
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontSize: 13.5,
     fontVariant: ['tabular-nums'],
   },
   progressTrack: {
@@ -477,38 +600,120 @@ const styles = StyleSheet.create({
     borderRadius: 2,
   },
   scrollContent: {
-    gap: 12,
-    paddingBottom: 12,
+    gap: 11,
+    paddingBottom: 14,
   },
-  metaRow: {
+  questionCard: {
+    borderRadius: 18,
+    borderWidth: 1,
+    paddingHorizontal: 16,
+    paddingVertical: 15,
+    gap: 8,
+  },
+  topicRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  topicTag: {
+  topicLabel: {
     fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 10.5,
+    fontSize: 10,
     letterSpacing: 1.2,
   },
-  reasonChip: {
-    paddingHorizontal: 9,
-    paddingVertical: 3,
-    borderRadius: 999,
+  pyqLabel: {
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontSize: 10.5,
   },
-  reasonText: {
+  compareRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  compareCard: {
+    flex: 1,
+    borderRadius: 16,
+    borderWidth: 1,
+    paddingHorizontal: 13,
+    paddingVertical: 12,
+    gap: 5,
+  },
+  compareHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  compareLabel: {
     fontFamily: 'PlusJakartaSans_700Bold',
     fontSize: 9.5,
-    letterSpacing: 0.8,
+    letterSpacing: 1.0,
+  },
+  timeBig: {
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontSize: 22,
     fontVariant: ['tabular-nums'],
   },
-  qCard: {
-    borderRadius: 18,
+  trapCard: {
+    borderRadius: 16,
     borderWidth: 1,
-    paddingHorizontal: 16,
-    paddingVertical: 16,
+    paddingHorizontal: 15,
+    paddingVertical: 13,
+    gap: 6,
   },
-  optList: {
-    gap: 8,
+  trickCard: {
+    borderRadius: 16,
+    borderWidth: 1,
+    paddingHorizontal: 15,
+    paddingVertical: 13,
+    gap: 7,
+  },
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  sectionLabel: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 9.5,
+    letterSpacing: 1.2,
+  },
+  trapText: {
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontSize: 13.5,
+    lineHeight: 19,
+  },
+  stepsCard: {
+    borderRadius: 16,
+    borderWidth: 1,
+    paddingHorizontal: 15,
+    paddingVertical: 14,
+    gap: 10,
+  },
+  stepRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  stepNum: {
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontSize: 12,
+    width: 22,
+    fontVariant: ['tabular-nums'],
+    paddingTop: 1,
+  },
+  stepContent: {
+    flex: 1,
+    gap: 2,
+  },
+  stepTitle: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 13,
+  },
+  retryWrap: {
+    gap: 9,
+    paddingTop: 2,
+  },
+  retryHint: {
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontSize: 12.5,
+    paddingHorizontal: 2,
   },
   optRow: {
     flexDirection: 'row',
@@ -533,83 +738,42 @@ const styles = StyleSheet.create({
   optBody: {
     flex: 1,
   },
-  revealBtn: {
-    borderRadius: 14,
-    borderWidth: 1,
-    paddingVertical: 12,
-    alignItems: 'center',
-  },
-  revealText: {
+  retryVerdict: {
     fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 12.5,
+    fontSize: 13,
+    textAlign: 'center',
+    marginTop: 4,
   },
-  solCard: {
-    borderRadius: 18,
-    borderWidth: 1,
-    padding: 14,
-    gap: 12,
-  },
-  solToggle: {
-    flexDirection: 'row',
-    borderRadius: 11,
-    borderWidth: 1,
-    padding: 3,
-    gap: 4,
-  },
-  solSeg: {
-    flex: 1,
-    paddingVertical: 7,
-    borderRadius: 8,
-    alignItems: 'center',
-  },
-  solSegText: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 12,
-  },
-  solBody: {
-    gap: 8,
-  },
-  solLabel: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 9.5,
-    letterSpacing: 1.2,
-  },
-  trapLine: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontSize: 12,
-    lineHeight: 17,
-    marginTop: 2,
-  },
-  stepRow: {
+  footerRow: {
     flexDirection: 'row',
     gap: 10,
   },
-  stepNum: {
-    fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 12,
-    width: 22,
-    fontVariant: ['tabular-nums'],
-    paddingTop: 1,
-  },
-  stepContent: {
-    flex: 1,
-    gap: 2,
-  },
-  stepTitle: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 12.5,
-  },
-  clearBtn: {
-    height: 52,
-    borderRadius: 16,
+  secondaryBtn: {
+    height: 50,
+    borderRadius: 15,
+    borderWidth: 1,
+    paddingHorizontal: 16,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    gap: 6,
   },
-  clearBtnText: {
+  secondaryText: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 13.5,
+  },
+  primaryBtn: {
+    flex: 1,
+    height: 50,
+    borderRadius: 15,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+  },
+  primaryText: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 14.5,
+    fontSize: 14,
     color: '#F2F5F3',
   },
 });

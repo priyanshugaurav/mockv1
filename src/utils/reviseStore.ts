@@ -11,6 +11,7 @@ export interface ReviseMistakeItem {
   stage: ReviewStage;
   timeSpentSec: number;
   targetSec: number;
+  pickedOptionIndex?: number;
   patternTag: string;
   saved: boolean;
 }
@@ -96,6 +97,7 @@ const SEEDED_DUE_ITEMS: {
   reason: MistakeReason;
   stage: ReviewStage;
   timeSpentSec: number;
+  pickedOptionIndex?: number;
   patternTag: string;
 }[] = [
   {
@@ -103,6 +105,7 @@ const SEEDED_DUE_ITEMS: {
     reason: 'wrong',
     stage: 'D1',
     timeSpentSec: 38,
+    pickedOptionIndex: 0, // √2 + 1 (tan θ) vs correct √2 − 1 (cot θ)
     patternTag: 'Sign flip: tan θ vs cot θ',
   },
   {
@@ -110,6 +113,7 @@ const SEEDED_DUE_ITEMS: {
     reason: 'wrong',
     stage: 'D1',
     timeSpentSec: 41,
+    pickedOptionIndex: 3, // 50° vs correct 25°
     patternTag: 'Half-angle tangent property',
   },
   {
@@ -124,6 +128,7 @@ const SEEDED_DUE_ITEMS: {
     reason: 'wrong',
     stage: 'D1',
     timeSpentSec: 29,
+    pickedOptionIndex: 2, // 125 vs correct 110 (forgot -3k)
     patternTag: 'Forgot subtracting 3k',
   },
   {
@@ -138,6 +143,7 @@ const SEEDED_DUE_ITEMS: {
     reason: 'wrong',
     stage: 'D7',
     timeSpentSec: 52,
+    pickedOptionIndex: 1,
     patternTag: 'R² − r² factoring slip',
   },
   {
@@ -175,6 +181,7 @@ export function getReviseSnapshot(): {
       stage: seed.stage,
       timeSpentSec: seed.timeSpentSec,
       targetSec: q.avgSeconds,
+      pickedOptionIndex: seed.pickedOptionIndex,
       patternTag: seed.patternTag,
       saved: savedSet.has(q.id),
     });
