@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useId, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Animated,
   BackHandler,
@@ -15,17 +15,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, {
-  Circle,
-  Defs,
-  LinearGradient,
-  Path,
-  Polygon,
-  RadialGradient,
-  Rect,
-  Stop,
-} from 'react-native-svg';
-import { ArrowRight, Bell, Check, Flame, Swords, Users } from 'lucide-react-native';
+import { ArrowRight, Bell, Check } from 'lucide-react-native';
 import { CloseIcon } from '../icons/NavIcons';
 import {
   SprintWindowState,
@@ -36,6 +26,9 @@ import { ThemePalette } from '../../theme/colors';
 import { hapticLight, hapticMedium } from '../../utils/haptics';
 
 const RUG_TEXTURE = require('../../../assets/rug-texture.png');
+
+const RANK_EMERALD_DARK = '#3DA67A';
+const RANK_EMERALD_LIGHT = '#2A7A58';
 
 interface RankLobbySheetProps {
   visible: boolean;
@@ -52,135 +45,9 @@ interface RankLobbySheetProps {
   onClose: () => void;
 }
 
-function ArenaCardShell({
-  topColor,
-  bottomColor,
-  ledgeColor,
-  borderColor,
-  bevelColor,
-  glowColor,
-  entranceAnim,
-  onPress,
-  style,
-  children,
-}: {
-  topColor: string;
-  bottomColor: string;
-  ledgeColor: string;
-  borderColor: string;
-  bevelColor: string;
-  glowColor: string;
-  entranceAnim?: Animated.Value;
-  onPress: () => void;
-  style?: object;
-  children: React.ReactNode;
-}) {
-  const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
-  const gradId = `arl-g-${uid}`;
-  const glowId = `arl-r-${uid}`;
-  const [press] = useState(() => new Animated.Value(0));
-
-  const pressIn = () => {
-    hapticLight();
-    Animated.timing(press, {
-      toValue: 1,
-      duration: 50,
-      easing: Easing.out(Easing.quad),
-      useNativeDriver: true,
-    }).start();
-  };
-  const pressOut = () => {
-    Animated.spring(press, {
-      toValue: 0,
-      damping: 12,
-      stiffness: 380,
-      useNativeDriver: true,
-    }).start();
-  };
-
-  const translateY = press.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0, 4],
-  });
-  const scale = press.interpolate({
-    inputRange: [0, 1],
-    outputRange: [1, 0.986],
-  });
-
-  const entranceStyle = entranceAnim
-    ? {
-        opacity: entranceAnim,
-        transform: [
-          {
-            translateY: entranceAnim.interpolate({
-              inputRange: [0, 1],
-              outputRange: [18, 0],
-            }),
-          },
-          {
-            scale: entranceAnim.interpolate({
-              inputRange: [0, 1],
-              outputRange: [0.95, 1],
-            }),
-          },
-        ],
-      }
-    : undefined;
-
-  return (
-    <Animated.View style={entranceStyle}>
-      <View
-        style={{
-          borderRadius: 23,
-          paddingBottom: 5,
-          backgroundColor: ledgeColor,
-        }}
-      >
-        <Animated.View style={{ transform: [{ translateY }, { scale }] }}>
-          <Pressable
-            onPressIn={pressIn}
-            onPressOut={pressOut}
-            onPress={() => {
-              hapticMedium();
-              onPress();
-            }}
-            style={[
-              styles.cardBase,
-              { borderColor, borderTopColor: bevelColor },
-              style,
-            ]}
-          >
-            <Svg style={StyleSheet.absoluteFill} pointerEvents="none">
-              <Defs>
-                <LinearGradient id={gradId} x1="0" y1="0" x2="1" y2="1">
-                  <Stop offset="0%" stopColor={topColor} />
-                  <Stop offset="100%" stopColor={bottomColor} />
-                </LinearGradient>
-                <RadialGradient id={glowId} cx="90%" cy="22%" rx="55%" ry="65%">
-                  <Stop offset="0%" stopColor={glowColor} stopOpacity="0.28" />
-                  <Stop offset="100%" stopColor={glowColor} stopOpacity="0" />
-                </RadialGradient>
-              </Defs>
-              <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${gradId})`} />
-              <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${glowId})`} />
-            </Svg>
-            <Image
-              source={RUG_TEXTURE}
-              resizeMode="cover"
-              style={[StyleSheet.absoluteFill, { opacity: 0.03 }]}
-              pointerEvents="none"
-            />
-            {children}
-          </Pressable>
-        </Animated.View>
-      </View>
-    </Animated.View>
-  );
-}
-
 /**
- * Emerald & forged-gold Arena Match Select popup — distinct competitive game
- * identity from Home's warm parchment GameLobbySheet.
+ * Minimal matte Ranked Match Select popup using the single sage-emerald
+ * Rank theme color (no rainbow cards, no neon glows).
  */
 export function RankLobbySheet({
   visible,
@@ -222,13 +89,13 @@ export function RankLobbySheet({
       Animated.sequence([
         Animated.timing(pulse, {
           toValue: 1,
-          duration: 1000,
+          duration: 1100,
           easing: Easing.inOut(Easing.sin),
           useNativeDriver: true,
         }),
         Animated.timing(pulse, {
           toValue: 0,
-          duration: 1000,
+          duration: 1100,
           easing: Easing.inOut(Easing.sin),
           useNativeDriver: true,
         }),
@@ -284,11 +151,11 @@ export function RankLobbySheet({
           useNativeDriver: true,
         }),
         Animated.stagger(
-          30,
+          25,
           cardAnims.map((anim) =>
             Animated.timing(anim, {
               toValue: 1,
-              duration: 160,
+              duration: 150,
               easing: Easing.out(Easing.cubic),
               useNativeDriver: true,
             })
@@ -347,15 +214,32 @@ export function RankLobbySheet({
   if (!mounted) return null;
 
   const isDark = theme.isDark;
-  const emerald = '#34D399';
-  const gold = '#F5B841';
-  const crimson = '#F87171';
+  const accent = isDark ? RANK_EMERALD_DARK : RANK_EMERALD_LIGHT;
+  const sheetBg = isDark ? '#0D0D10' : '#EFECE7';
+  const cardBg = isDark ? '#151519' : '#FAF8F4';
+  const border = isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(30, 27, 24, 0.09)';
+  const accentBorder = isDark
+    ? 'rgba(61, 166, 122, 0.28)'
+    : 'rgba(42, 122, 88, 0.24)';
 
   const launchAndClose = (fn: () => void) => {
+    hapticMedium();
     setMounted(false);
     onClose();
     fn();
   };
+
+  const animStyle = (a: Animated.Value) => ({
+    opacity: a,
+    transform: [
+      {
+        translateY: a.interpolate({
+          inputRange: [0, 1],
+          outputRange: [14, 0],
+        }),
+      },
+    ],
+  });
 
   return (
     <Modal
@@ -369,7 +253,7 @@ export function RankLobbySheet({
         <Animated.View
           style={[
             StyleSheet.absoluteFill,
-            { backgroundColor: 'rgba(2, 8, 6, 0.72)', opacity: backdropOpacity },
+            { backgroundColor: 'rgba(0, 0, 0, 0.62)', opacity: backdropOpacity },
           ]}
         >
           <Pressable style={StyleSheet.absoluteFill} onPress={animateClose} />
@@ -380,30 +264,43 @@ export function RankLobbySheet({
             styles.sheet,
             {
               maxHeight: maxSheetHeight,
-              backgroundColor: isDark ? '#09110E' : '#10241D',
-              borderColor: 'rgba(52, 211, 153, 0.28)',
-              borderTopColor: 'rgba(110, 231, 183, 0.45)',
+              backgroundColor: sheetBg,
+              borderColor: border,
               paddingBottom: Math.max(insets.bottom, 16) + 8,
               transform: [{ translateY }],
             },
           ]}
         >
+          <Image
+            source={RUG_TEXTURE}
+            resizeMode="cover"
+            style={[StyleSheet.absoluteFill, { opacity: isDark ? 0.028 : 0.018 }]}
+            pointerEvents="none"
+          />
+
           <View {...handlePanResponder.panHandlers} style={styles.dragArea}>
-            <View style={styles.handlePill} />
+            <View style={[styles.handlePill, { backgroundColor: border }]} />
             <View style={styles.headerRow}>
               <View style={styles.titleBlock}>
-                <Text style={styles.eyebrow}>MULTIPLAYER QUEUE</Text>
-                <Text style={styles.title}>Select Arena</Text>
-                <Text style={styles.metaSub}>
-                  {`${liveRp.toLocaleString('en-US')} RP · #${leagueRank} Weekly League`}
+                <Text style={[styles.eyebrow, { color: accent }]}>
+                  RANKED QUEUE
+                </Text>
+                <Text style={[styles.title, { color: theme.textPrimary }]}>
+                  Play Match
+                </Text>
+                <Text style={[styles.metaSub, { color: theme.textMuted }]}>
+                  {`${liveRp.toLocaleString('en-US')} RP · #${leagueRank} Weekly`}
                 </Text>
               </View>
               <TouchableOpacity
-                onPress={animateClose}
-                style={styles.closeBtn}
+                onPress={() => {
+                  hapticLight();
+                  animateClose();
+                }}
+                style={[styles.closeBtn, { backgroundColor: cardBg, borderColor: border }]}
                 hitSlop={8}
               >
-                <CloseIcon size={14} color="#ECFDF5" strokeWidth={2.2} />
+                <CloseIcon size={14} color={theme.textPrimary} strokeWidth={2.2} />
               </TouchableOpacity>
             </View>
           </View>
@@ -413,242 +310,228 @@ export function RankLobbySheet({
             contentContainerStyle={styles.scrollBody}
             bounces={false}
           >
-            {/* 1. LIVE ARENA: Forged Gold & Deep Jade Tournament Card */}
-            <ArenaCardShell
-              topColor="#2B2110"
-              bottomColor="#14110B"
-              ledgeColor="#080603"
-              borderColor="rgba(245, 184, 65, 0.45)"
-              bevelColor="#FDE68A"
-              glowColor={gold}
-              entranceAnim={cardAnims[0]}
-              style={styles.sprintCard}
-              onPress={() => {
-                if (sprintWindow === 'upcoming') {
-                  onSprintAction();
-                } else {
-                  launchAndClose(onSprintAction);
-                }
-              }}
-            >
-              <Svg
-                width={94}
-                height={94}
-                viewBox="0 0 94 94"
-                style={styles.sprintDeco}
-                pointerEvents="none"
+            {/* 1. Primary Hero Card: 9 PM Sprint */}
+            <Animated.View style={animStyle(cardAnims[0])}>
+              <Pressable
+                onPress={() => {
+                  if (sprintWindow === 'upcoming') {
+                    hapticLight();
+                    onSprintAction();
+                  } else {
+                    launchAndClose(onSprintAction);
+                  }
+                }}
+                style={({ pressed }) => [
+                  styles.sprintCard,
+                  {
+                    backgroundColor: isDark ? '#131A17' : '#FAF8F4',
+                    borderColor: accentBorder,
+                    opacity: pressed ? 0.85 : 1,
+                  },
+                ]}
               >
-                <Circle
-                  cx="52"
-                  cy="44"
-                  r="30"
-                  fill="none"
-                  stroke="rgba(245,184,65,0.22)"
-                  strokeWidth="1.5"
-                />
-                <Path
-                  d="M52 14 A30 30 0 0 1 82 44"
-                  stroke="#F5B841"
-                  strokeWidth="2.5"
-                  strokeLinecap="round"
-                  fill="none"
-                />
-                <Polygon
-                  points="52,29 61,44 52,59 43,44"
-                  fill="rgba(245,184,65,0.26)"
-                  stroke="#F5B841"
-                  strokeWidth="1.2"
-                />
-              </Svg>
+                <View style={styles.sprintLeft}>
+                  <Text style={[styles.kicker, { color: accent }]}>
+                    {sprintWindow === 'live'
+                      ? 'LIVE NOW · ±RP (K=36)'
+                      : 'NIGHTLY DROP · ±RP (K=36)'}
+                  </Text>
+                  <Text style={[styles.sprintTitle, { color: theme.textPrimary }]}>
+                    9 PM Sprint
+                  </Text>
+                  <Text style={[styles.sprintTimer, { color: theme.textSecondary }]}>
+                    {sprintWindow === 'live'
+                      ? `Closes in ${sprintCountdown}`
+                      : `${sprintCountdown} to 21:00 IST`}
+                  </Text>
+                </View>
 
-              <View style={styles.kickerRow}>
-                <Flame size={12} color={gold} strokeWidth={2.4} />
-                <Text style={[styles.kicker, { color: gold }]}>
-                  {sprintWindow === 'live'
-                    ? 'LIVE NOW · ±RP (K=36)'
-                    : 'NIGHTLY DROP · ±RP (K=36)'}
-                </Text>
-              </View>
-
-              <Text style={styles.sprintTitle}>9 PM Sprint</Text>
-              <Text style={styles.sprintTimer}>
-                {sprintWindow === 'live'
-                  ? `Closes in ${sprintCountdown}`
-                  : `${sprintCountdown} until 21:00 IST`}
-              </Text>
-
-              <View style={[styles.ctaLedge, { backgroundColor: '#92400E' }]}>
                 <View
                   style={[
-                    styles.ctaPill,
-                    { backgroundColor: gold, borderColor: '#FDE68A' },
+                    styles.actionBtn,
+                    { backgroundColor: accent },
                   ]}
                 >
                   {sprintWindow === 'upcoming' ? (
                     sprintReminded ? (
                       <>
-                        <Check size={12} color="#1C1408" strokeWidth={2.8} />
-                        <Text style={[styles.ctaText, { color: '#1C1408' }]}>
-                          Reminded
+                        <Check
+                          size={12}
+                          color={isDark ? '#07140E' : '#FAF8F4'}
+                          strokeWidth={2.8}
+                        />
+                        <Text
+                          style={[
+                            styles.actionBtnText,
+                            { color: isDark ? '#07140E' : '#FAF8F4' },
+                          ]}
+                        >
+                          Saved
                         </Text>
                       </>
                     ) : (
                       <>
-                        <Bell size={12} color="#1C1408" strokeWidth={2.4} />
-                        <Text style={[styles.ctaText, { color: '#1C1408' }]}>
+                        <Bell
+                          size={12}
+                          color={isDark ? '#07140E' : '#FAF8F4'}
+                          strokeWidth={2.4}
+                        />
+                        <Text
+                          style={[
+                            styles.actionBtnText,
+                            { color: isDark ? '#07140E' : '#FAF8F4' },
+                          ]}
+                        >
                           Remind
                         </Text>
                       </>
                     )
-                  ) : sprintWindow === 'live' ? (
-                    <>
-                      <Text style={[styles.ctaText, { color: '#1C1408' }]}>
-                        Enter Arena
-                      </Text>
-                      <ArrowRight size={13} color="#1C1408" strokeWidth={2.6} />
-                    </>
                   ) : (
                     <>
-                      <Text style={[styles.ctaText, { color: '#1C1408' }]}>
-                        Results
+                      <Text
+                        style={[
+                          styles.actionBtnText,
+                          { color: isDark ? '#07140E' : '#FAF8F4' },
+                        ]}
+                      >
+                        {sprintWindow === 'live' ? 'Enter' : 'Results'}
                       </Text>
-                      <ArrowRight size={13} color="#1C1408" strokeWidth={2.6} />
+                      <ArrowRight
+                        size={12}
+                        color={isDark ? '#07140E' : '#FAF8F4'}
+                        strokeWidth={2.6}
+                      />
                     </>
                   )}
                 </View>
-              </View>
-            </ArenaCardShell>
+              </Pressable>
+            </Animated.View>
 
-            {/* 2. MULTIPLAYER: Side-by-side 1v1 Duel & Group Fight */}
+            {/* 2. Side-by-side 1v1 Duel & Group Fight */}
             <View style={styles.dualRow}>
-              <View style={styles.flexOne}>
-                <ArenaCardShell
-                  topColor="#241315"
-                  bottomColor="#120B0D"
-                  ledgeColor="#070405"
-                  borderColor="rgba(248, 113, 113, 0.36)"
-                  bevelColor="rgba(252, 165, 165, 0.5)"
-                  glowColor={crimson}
-                  entranceAnim={cardAnims[1]}
-                  style={styles.dualCard}
+              <Animated.View style={[styles.flexOne, animStyle(cardAnims[1])]}>
+                <Pressable
                   onPress={() => launchAndClose(onStartDuel)}
-                >
-                  <View style={styles.dualTopRow}>
-                    <Text style={[styles.kicker, { color: crimson }]}>
-                      ±RP · K=32
-                    </Text>
-                    <Swords size={15} color={crimson} strokeWidth={2.3} />
-                  </View>
-                  <View style={styles.dualBottom}>
-                    <Text style={styles.dualTitle}>1v1 Duel</Text>
-                    <Text style={styles.dualMeta}>5s match · ghost ready</Text>
-                    <View style={[styles.ctaLedge, { backgroundColor: '#7F1D1D' }]}>
-                      <View
-                        style={[
-                          styles.ctaPill,
-                          { backgroundColor: '#EF4444', borderColor: '#FCA5A5' },
-                        ]}
-                      >
-                        <Text style={[styles.ctaText, { color: '#FFFFFF' }]}>
-                          Fight
-                        </Text>
-                        <ArrowRight size={12} color="#FFFFFF" strokeWidth={2.6} />
-                      </View>
-                    </View>
-                  </View>
-                </ArenaCardShell>
-              </View>
-
-              <View style={styles.flexOne}>
-                <ArenaCardShell
-                  topColor="#12211C"
-                  bottomColor="#0A120F"
-                  ledgeColor="#050908"
-                  borderColor="rgba(52, 211, 153, 0.36)"
-                  bevelColor="rgba(110, 231, 183, 0.45)"
-                  glowColor={emerald}
-                  entranceAnim={cardAnims[2]}
-                  style={styles.dualCard}
-                  onPress={() => launchAndClose(onOpenGroupFight)}
-                >
-                  <View style={styles.dualTopRow}>
-                    <Text style={[styles.kicker, { color: emerald }]}>
-                      ±RP · K=28
-                    </Text>
-                    <Users size={15} color={emerald} strokeWidth={2.3} />
-                  </View>
-                  <View style={styles.dualBottom}>
-                    <Text style={styles.dualTitle}>Group Fight</Text>
-                    <Text style={styles.dualMeta}>10 players · friend code</Text>
-                    <View style={[styles.ctaLedge, { backgroundColor: '#065F46' }]}>
-                      <View
-                        style={[
-                          styles.ctaPill,
-                          { backgroundColor: '#10B981', borderColor: '#6EE7B7' },
-                        ]}
-                      >
-                        <Text style={[styles.ctaText, { color: '#042217' }]}>
-                          Join
-                        </Text>
-                        <ArrowRight size={12} color="#042217" strokeWidth={2.6} />
-                      </View>
-                    </View>
-                  </View>
-                </ArenaCardShell>
-              </View>
-            </View>
-
-            {/* 3. QUIET PRESENCE: Study Room #142 */}
-            <ArenaCardShell
-              topColor="#0F1D18"
-              bottomColor="#0A110F"
-              ledgeColor="#040807"
-              borderColor="rgba(52, 211, 153, 0.24)"
-              bevelColor="rgba(110, 231, 183, 0.28)"
-              glowColor={emerald}
-              entranceAnim={cardAnims[3]}
-              style={styles.quietCard}
-              onPress={() => launchAndClose(onEnterStudyRoom)}
-            >
-              <View style={styles.quietLeft}>
-                <View style={styles.kickerRow}>
-                  <Animated.View
-                    style={[
-                      styles.liveDot,
-                      { backgroundColor: emerald, opacity: pulseOpacity },
-                    ]}
-                  />
-                  <Text style={[styles.kicker, { color: emerald }]}>
-                    {`${STUDY_ROOM_ONLINE_COUNT} STUDYING NOW · CHILL`}
-                  </Text>
-                </View>
-                <Text style={styles.quietTitle}>
-                  {`Study Room #${STUDY_ROOM_ID}`}
-                </Text>
-                <Text style={styles.dualMeta}>
-                  Silent timer + #pyq chat · no RP risk
-                </Text>
-              </View>
-
-              <View style={[styles.ctaLedge, { backgroundColor: '#0A2E23' }]}>
-                <View
-                  style={[
-                    styles.ctaPill,
+                  style={({ pressed }) => [
+                    styles.dualCard,
                     {
-                      backgroundColor: '#133D30',
-                      borderColor: 'rgba(110, 231, 183, 0.45)',
+                      backgroundColor: cardBg,
+                      borderColor: border,
+                      opacity: pressed ? 0.85 : 1,
                     },
                   ]}
                 >
-                  <Text style={[styles.ctaText, { color: '#A7F3D0' }]}>
+                  <Text style={[styles.kicker, { color: accent }]}>
+                    ±RP · K=32
+                  </Text>
+                  <View style={styles.dualBottom}>
+                    <Text style={[styles.dualTitle, { color: theme.textPrimary }]}>
+                      1v1 Duel
+                    </Text>
+                    <Text style={[styles.dualMeta, { color: theme.textMuted }]}>
+                      5s match · ghost ready
+                    </Text>
+                    <View
+                      style={[
+                        styles.ghostBtn,
+                        { borderColor: border, backgroundColor: isDark ? '#1D1D22' : '#FFFFFF' },
+                      ]}
+                    >
+                      <Text style={[styles.ghostBtnText, { color: theme.textPrimary }]}>
+                        Fight
+                      </Text>
+                      <ArrowRight size={12} color={theme.textPrimary} strokeWidth={2.4} />
+                    </View>
+                  </View>
+                </Pressable>
+              </Animated.View>
+
+              <Animated.View style={[styles.flexOne, animStyle(cardAnims[2])]}>
+                <Pressable
+                  onPress={() => launchAndClose(onOpenGroupFight)}
+                  style={({ pressed }) => [
+                    styles.dualCard,
+                    {
+                      backgroundColor: cardBg,
+                      borderColor: border,
+                      opacity: pressed ? 0.85 : 1,
+                    },
+                  ]}
+                >
+                  <Text style={[styles.kicker, { color: accent }]}>
+                    ±RP · K=28
+                  </Text>
+                  <View style={styles.dualBottom}>
+                    <Text style={[styles.dualTitle, { color: theme.textPrimary }]}>
+                      Group Fight
+                    </Text>
+                    <Text style={[styles.dualMeta, { color: theme.textMuted }]}>
+                      10 players · room code
+                    </Text>
+                    <View
+                      style={[
+                        styles.ghostBtn,
+                        { borderColor: border, backgroundColor: isDark ? '#1D1D22' : '#FFFFFF' },
+                      ]}
+                    >
+                      <Text style={[styles.ghostBtnText, { color: theme.textPrimary }]}>
+                        Join
+                      </Text>
+                      <ArrowRight size={12} color={theme.textPrimary} strokeWidth={2.4} />
+                    </View>
+                  </View>
+                </Pressable>
+              </Animated.View>
+            </View>
+
+            {/* 3. Study Room #142 */}
+            <Animated.View style={animStyle(cardAnims[3])}>
+              <Pressable
+                onPress={() => launchAndClose(onEnterStudyRoom)}
+                style={({ pressed }) => [
+                  styles.quietCard,
+                  {
+                    backgroundColor: cardBg,
+                    borderColor: border,
+                    opacity: pressed ? 0.85 : 1,
+                  },
+                ]}
+              >
+                <View style={styles.quietLeft}>
+                  <View style={styles.kickerRow}>
+                    <Animated.View
+                      style={[
+                        styles.liveDot,
+                        { backgroundColor: accent, opacity: pulseOpacity },
+                      ]}
+                    />
+                    <Text style={[styles.kicker, { color: accent }]}>
+                      {`${STUDY_ROOM_ONLINE_COUNT} STUDYING · CHILL`}
+                    </Text>
+                  </View>
+                  <Text style={[styles.quietTitle, { color: theme.textPrimary }]}>
+                    {`Study Room #${STUDY_ROOM_ID}`}
+                  </Text>
+                  <Text style={[styles.dualMeta, { color: theme.textMuted }]}>
+                    Silent timer + #pyq chat
+                  </Text>
+                </View>
+
+                <View
+                  style={[
+                    styles.ghostBtn,
+                    { borderColor: border, backgroundColor: isDark ? '#1D1D22' : '#FFFFFF' },
+                  ]}
+                >
+                  <Text style={[styles.ghostBtnText, { color: theme.textPrimary }]}>
                     Enter
                   </Text>
-                  <ArrowRight size={12} color="#A7F3D0" strokeWidth={2.6} />
+                  <ArrowRight size={12} color={theme.textPrimary} strokeWidth={2.4} />
                 </View>
-              </View>
-            </ArenaCardShell>
+              </Pressable>
+            </Animated.View>
 
-            <Text style={styles.footerCaption}>
+            <Text style={[styles.footerCaption, { color: theme.textMuted }]}>
               Only 1v1, Group Fights & 9 PM Sprint affect your RP
             </Text>
           </ScrollView>
@@ -666,9 +549,9 @@ const styles = StyleSheet.create({
   },
   sheet: {
     width: '100%',
-    borderTopLeftRadius: 30,
-    borderTopRightRadius: 30,
-    borderTopWidth: 1.5,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    borderTopWidth: 1,
     borderLeftWidth: 1,
     borderRightWidth: 1,
     overflow: 'hidden',
@@ -683,7 +566,6 @@ const styles = StyleSheet.create({
     height: 4,
     borderRadius: 2,
     alignSelf: 'center',
-    backgroundColor: 'rgba(110, 231, 183, 0.28)',
     marginBottom: 14,
   },
   headerRow: {
@@ -696,21 +578,18 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   eyebrow: {
-    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontFamily: 'PlusJakartaSans_700Bold',
     fontSize: 10,
-    letterSpacing: 1.5,
-    color: '#34D399',
+    letterSpacing: 1.4,
   },
   title: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 25,
+    fontSize: 24,
     letterSpacing: -0.6,
-    color: '#F4FBF8',
   },
   metaSub: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontFamily: 'PlusJakartaSans_500Medium',
     fontSize: 12,
-    color: '#86A398',
     fontVariant: ['tabular-nums'],
     marginTop: 1,
   },
@@ -719,8 +598,6 @@ const styles = StyleSheet.create({
     height: 34,
     borderRadius: 17,
     borderWidth: 1,
-    borderColor: 'rgba(110, 231, 183, 0.22)',
-    backgroundColor: '#11211B',
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 2,
@@ -728,135 +605,126 @@ const styles = StyleSheet.create({
   scrollBody: {
     paddingHorizontal: 18,
     paddingBottom: 10,
-    gap: 13,
-  },
-  cardBase: {
-    borderRadius: 22,
-    borderWidth: 1,
-    borderTopWidth: 1.5,
-    overflow: 'hidden',
-    position: 'relative',
+    gap: 12,
   },
   sprintCard: {
+    borderRadius: 20,
+    borderWidth: 1,
     paddingHorizontal: 18,
     paddingVertical: 16,
-    gap: 6,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
   },
-  sprintDeco: {
-    position: 'absolute',
-    top: 8,
-    right: 6,
+  sprintLeft: {
+    flex: 1,
+    gap: 2,
   },
   kickerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    zIndex: 2,
   },
   kicker: {
-    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontFamily: 'PlusJakartaSans_700Bold',
     fontSize: 9.5,
     letterSpacing: 1.1,
   },
   sprintTitle: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 22,
+    fontSize: 21,
     letterSpacing: -0.5,
-    color: '#FFFBEB',
     marginTop: 2,
-    zIndex: 2,
   },
   sprintTimer: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 12.5,
-    color: '#FDE68A',
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontSize: 12,
     fontVariant: ['tabular-nums'],
-    marginBottom: 8,
-    zIndex: 2,
+    marginTop: 1,
+  },
+  actionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 999,
+  },
+  actionBtnText: {
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontSize: 12.5,
   },
   dualRow: {
     flexDirection: 'row',
-    gap: 11,
+    gap: 10,
   },
   flexOne: {
     flex: 1,
   },
   dualCard: {
-    minHeight: 152,
-    paddingHorizontal: 14,
-    paddingVertical: 14,
+    minHeight: 138,
+    borderRadius: 20,
+    borderWidth: 1,
+    paddingHorizontal: 15,
+    paddingVertical: 15,
     justifyContent: 'space-between',
-  },
-  dualTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    zIndex: 2,
   },
   dualBottom: {
-    gap: 4,
-    zIndex: 2,
+    gap: 3,
   },
   dualTitle: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 17,
+    fontSize: 16.5,
     letterSpacing: -0.4,
-    color: '#F8FAFC',
   },
   dualMeta: {
     fontFamily: 'PlusJakartaSans_500Medium',
     fontSize: 11,
-    color: '#94A39B',
-    marginBottom: 6,
+    marginBottom: 8,
+  },
+  ghostBtn: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  ghostBtnText: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 12,
   },
   quietCard: {
+    borderRadius: 20,
+    borderWidth: 1,
     paddingHorizontal: 16,
     paddingVertical: 14,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 10,
+    gap: 12,
   },
   quietLeft: {
     flex: 1,
     gap: 2,
-    zIndex: 2,
   },
   quietTitle: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 17,
+    fontSize: 16.5,
     letterSpacing: -0.4,
-    color: '#ECFDF5',
-    marginTop: 2,
+    marginTop: 1,
   },
   liveDot: {
     width: 6,
     height: 6,
     borderRadius: 3,
   },
-  ctaLedge: {
-    alignSelf: 'flex-start',
-    borderRadius: 999,
-    paddingBottom: 2.5,
-    zIndex: 2,
-  },
-  ctaPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 13,
-    paddingVertical: 6,
-    borderRadius: 999,
-    borderWidth: 1,
-  },
-  ctaText: {
-    fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 12,
-  },
   footerCaption: {
     fontFamily: 'PlusJakartaSans_500Medium',
     fontSize: 11.5,
-    color: '#739186',
     textAlign: 'center',
     paddingTop: 4,
   },
