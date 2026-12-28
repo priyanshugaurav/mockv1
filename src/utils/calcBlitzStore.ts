@@ -1,11 +1,14 @@
 import Storage from 'expo-sqlite/kv-store';
 
-export type BlitzDuration = 30 | 60 | 90;
+export type TimedBlitzDuration = 30 | 60 | 90;
+export type BlitzDuration = TimedBlitzDuration | 'infinite';
 
 export interface CalcBlitzStats {
-  bestQpmByDuration: Partial<Record<BlitzDuration, number>>;
+  bestQpmByDuration: Partial<Record<TimedBlitzDuration, number>>;
   bestQpmOverall: number;
   bestCombo: number;
+  bestInfiniteStreak: number;
+  bestInfiniteSolved: number;
   totalSolved: number;
   totalRuns: number;
   xp: number;
@@ -16,6 +19,7 @@ export interface CalcBlitzStats {
 
 export interface CalcBlitzRunInput {
   durationSec: BlitzDuration;
+  elapsedSec: number;
   solved: number;
   qpm: number;
   accuracy: number;
@@ -36,6 +40,8 @@ const DEFAULT_STATS: CalcBlitzStats = {
   bestQpmByDuration: {},
   bestQpmOverall: 0,
   bestCombo: 0,
+  bestInfiniteStreak: 0,
+  bestInfiniteSolved: 0,
   totalSolved: 0,
   totalRuns: 0,
   xp: 0,
@@ -89,6 +95,14 @@ export function loadCalcBlitzStats(): CalcBlitzStats {
       bestQpmOverall:
         typeof parsed.bestQpmOverall === 'number' ? parsed.bestQpmOverall : 0,
       bestCombo: typeof parsed.bestCombo === 'number' ? parsed.bestCombo : 0,
+      bestInfiniteStreak:
+        typeof parsed.bestInfiniteStreak === 'number'
+          ? parsed.bestInfiniteStreak
+          : 0,
+      bestInfiniteSolved:
+        typeof parsed.bestInfiniteSolved === 'number'
+          ? parsed.bestInfiniteSolved
+          : 0,
       totalSolved:
         typeof parsed.totalSolved === 'number' ? parsed.totalSolved : 0,
       totalRuns: typeof parsed.totalRuns === 'number' ? parsed.totalRuns : 0,
@@ -117,8 +131,16 @@ export function recordCalcBlitzRun(
   run: CalcBlitzRunInput
 ): CalcBlitzRecordResult {
   const prev = loadCalcBlitzStats();
-  const prevDurBest = prev.bestQpmByDuration[run.durationSec] ?? 0;
-  const isNewPb = run.solved > 0 && run.qpm > prevDurBest;
+  const isInfinite = run.durationSec === 'infinite';
+
+  const prevDurBest =
+    run.durationSec === 'infinite'
+      ? prev.bestInfiniteStreak
+      : (prev.bestQpmByDuration[run.durationSec] ?? 0);
+
+  const isNewPb = isInfinite
+    ? run.solved > 0 && run.bestCombo > prev.bestInfiniteStreak
+    : run.solved > 0 && run.qpm > prevDurBest;
 
   const xpEarned =
     run.solved * 10 +
@@ -143,13 +165,25 @@ export function recordCalcBlitzRun(
     }
   }
 
+  const nextBestByDuration = isInfinite
+    ? prev.bestQpmByDuration
+    : {
+        ...prev.bestQpmByDuration,
+        [run.durationSec]: Math.max(prevDurBest, run.qpm),
+      };
+
   const nextStats: CalcBlitzStats = {
-    bestQpmByDuration: {
-      ...prev.bestQpmByDuration,
-      [run.durationSec]: Math.max(prevDurBest, run.qpm),
-    },
-    bestQpmOverall: Math.max(prev.bestQpmOverall, run.qpm),
+    bestQpmByDuration: nextBestByDuration,
+    bestQpmOverall: isInfinite
+      ? prev.bestQpmOverall
+      : Math.max(prev.bestQpmOverall, run.qpm),
     bestCombo: Math.max(prev.bestCombo, run.bestCombo),
+    bestInfiniteStreak: isInfinite
+      ? Math.max(prev.bestInfiniteStreak, run.bestCombo)
+      : prev.bestInfiniteStreak,
+    bestInfiniteSolved: isInfinite
+      ? Math.max(prev.bestInfiniteSolved, run.solved)
+      : prev.bestInfiniteSolved,
     totalSolved: prev.totalSolved + run.solved,
     totalRuns: prev.totalRuns + 1,
     xp: nextXp,

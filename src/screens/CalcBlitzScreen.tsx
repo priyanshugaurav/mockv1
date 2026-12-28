@@ -20,18 +20,23 @@ import Animated, {
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
+import Svg, { Circle, G, Path, Rect } from 'react-native-svg';
 import * as Haptics from 'expo-haptics';
 import {
   ArrowLeft,
   ArrowRight,
+  Check,
   Delete,
   Flame,
+  Infinity as InfinityIcon,
   RotateCcw,
   SkipForward,
   Swords,
   Trophy,
   X,
+  Zap,
 } from 'lucide-react-native';
+import { CharacterMascot } from '../components/CharacterMascot';
 import {
   CALC_CATEGORIES,
   CalcCategory,
@@ -55,6 +60,7 @@ type BlitzPhase = 'setup' | 'playing' | 'result';
 export interface CalcBlitzRunSummary {
   category: CalcCategory;
   durationSec: BlitzDuration;
+  elapsedSec: number;
   solved: number;
   attempts: number;
   skipped: number;
@@ -73,11 +79,26 @@ interface CalcBlitzScreenProps {
   onChallengeDuel?: (summary: CalcBlitzRunSummary) => void;
 }
 
-const DURATIONS: BlitzDuration[] = [30, 60, 90];
+const DURATION_OPTIONS: { key: BlitzDuration; label: string }[] = [
+  { key: 30, label: '30s' },
+  { key: 60, label: '60s' },
+  { key: 90, label: '90s' },
+  { key: 'infinite', label: '∞' },
+];
+
+const CATEGORY_GLYPHS: Record<CalcCategory, string> = {
+  mix: '✦',
+  mul_div: '×÷',
+  pct_frac: '%',
+  sq_cube: 'x²',
+  add_sub: '+−',
+  mixed: '( )',
+};
+
 const TRACK_PAD = 3;
 
 function formatClock(sec: number): string {
-  const safe = Math.max(0, Math.ceil(sec));
+  const safe = Math.max(0, Math.floor(sec));
   const m = Math.floor(safe / 60);
   const s = safe % 60;
   return `${m}:${String(s).padStart(2, '0')}`;
@@ -85,27 +106,121 @@ function formatClock(sec: number): string {
 
 function getExpressionFontSize(expr: string, compact: boolean): number {
   const len = expr.length;
-  if (len <= 7) return compact ? 44 : 50;
+  if (len <= 7) return compact ? 44 : 52;
   if (len <= 10) return compact ? 40 : 46;
   if (len <= 13) return compact ? 34 : 40;
   return compact ? 30 : 35;
 }
 
+/**
+ * Braun pocket-calculator tilted 3×3 key matrix echoing ModeLaunchGrid's
+ * Calc Blitz card identity as a subtle editorial hero watermark.
+ */
+const BraunKeyMatrixMark = React.memo(function BraunKeyMatrixMark({
+  theme,
+  size = 116,
+}: {
+  theme: ThemePalette;
+  size?: number;
+}) {
+  const ink = theme.isDark ? '#F7F5F2' : '#1E1B18';
+  const amber = theme.accentWarm;
+  const cells = [
+    { r: 0, c: 0, accent: false },
+    { r: 0, c: 1, accent: false },
+    { r: 0, c: 2, accent: false },
+    { r: 1, c: 0, accent: false },
+    { r: 1, c: 1, accent: true },
+    { r: 1, c: 2, accent: false },
+    { r: 2, c: 0, accent: false },
+    { r: 2, c: 1, accent: false },
+    { r: 2, c: 2, accent: false },
+  ];
+
+  return (
+    <Svg width={size} height={size} viewBox="0 0 96 96" pointerEvents="none">
+      <G rotation={-11} origin="48, 48">
+        {cells.map((k) => {
+          const x = 16 + k.c * 22;
+          const y = 16 + k.r * 22;
+          return (
+            <G key={`m-${k.r}-${k.c}`}>
+              <Rect
+                x={x}
+                y={y + 2}
+                width={17}
+                height={17}
+                rx={4.5}
+                fill={k.accent ? amber : ink}
+                fillOpacity={k.accent ? 0.18 : 0.04}
+              />
+              <Rect
+                x={x}
+                y={y}
+                width={17}
+                height={17}
+                rx={4.5}
+                fill={k.accent ? amber : ink}
+                fillOpacity={
+                  k.accent
+                    ? theme.isDark
+                      ? 0.28
+                      : 0.2
+                    : theme.isDark
+                      ? 0.065
+                      : 0.05
+                }
+                stroke={k.accent ? amber : ink}
+                strokeOpacity={k.accent ? 0.5 : 0.1}
+                strokeWidth={1}
+              />
+              {k.accent ? (
+                <Path
+                  d={`M${x + 5.2} ${y + 8.5} H${x + 11.8} M${x + 8.5} ${y + 5.2} V${y + 11.8}`}
+                  stroke={amber}
+                  strokeOpacity={0.92}
+                  strokeWidth={1.6}
+                  strokeLinecap="round"
+                />
+              ) : (
+                <Circle
+                  cx={x + 8.5}
+                  cy={y + 8.5}
+                  r={1.7}
+                  fill={ink}
+                  fillOpacity={0.2}
+                />
+              )}
+            </G>
+          );
+        })}
+      </G>
+    </Svg>
+  );
+});
+
 interface DurationSliderProps {
   value: BlitzDuration;
   onChange: (next: BlitzDuration) => void;
   theme: ThemePalette;
+  amber: string;
 }
 
 const DurationSlider = React.memo(function DurationSlider({
   value,
   onChange,
   theme,
+  amber,
 }: DurationSliderProps) {
-  const activeIdx = Math.max(0, DURATIONS.indexOf(value));
+  const activeIdx = Math.max(
+    0,
+    DURATION_OPTIONS.findIndex((o) => o.key === value)
+  );
   const [trackW, setTrackW] = useState(0);
   const segW =
-    trackW > TRACK_PAD * 2 ? (trackW - TRACK_PAD * 2) / DURATIONS.length : 0;
+    trackW > TRACK_PAD * 2
+      ? (trackW - TRACK_PAD * 2) / DURATION_OPTIONS.length
+      : 0;
 
   const thumbX = useSharedValue(0);
   const measured = useSharedValue(false);
@@ -119,8 +234,8 @@ const DurationSlider = React.memo(function DurationSlider({
     } else {
       thumbX.value = withSpring(target, {
         damping: 22,
-        stiffness: 380,
-        mass: 0.6,
+        stiffness: 390,
+        mass: 0.58,
       });
     }
   }, [activeIdx, measured, segW, thumbX]);
@@ -134,15 +249,15 @@ const DurationSlider = React.memo(function DurationSlider({
     transform: [{ translateX: thumbX.value }],
   }));
 
+  const activeInk = theme.isDark ? '#141215' : '#FAF8F4';
+
   return (
     <View
       onLayout={handleLayout}
       style={[
         styles.durationTrack,
         {
-          backgroundColor: theme.isDark
-            ? 'rgba(255, 255, 255, 0.04)'
-            : 'rgba(30, 27, 24, 0.05)',
+          backgroundColor: theme.isDark ? '#15141A' : '#EFEAE2',
           borderColor: theme.border,
         },
       ]}
@@ -152,38 +267,48 @@ const DurationSlider = React.memo(function DurationSlider({
           pointerEvents="none"
           style={[
             styles.durationThumb,
-            { width: segW, backgroundColor: theme.accentCrimson },
+            { width: segW, backgroundColor: amber },
             thumbStyle,
           ]}
         />
       ) : null}
 
-      {DURATIONS.map((sec) => {
-        const active = sec === value;
+      {DURATION_OPTIONS.map((opt) => {
+        const active = opt.key === value;
+        const isInf = opt.key === 'infinite';
         return (
           <Pressable
-            key={sec}
+            key={String(opt.key)}
             onPress={() => {
               hapticSelection();
-              if (sec !== value) onChange(sec);
+              if (opt.key !== value) onChange(opt.key);
             }}
             style={styles.durationBtn}
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}
+            accessibilityLabel={isInf ? 'Infinite practice mode' : `${opt.label} Blitz`}
           >
-            <Text
-              style={[
-                styles.durationLabel,
-                {
-                  color: active ? '#FAF8F4' : theme.textSecondary,
-                  fontFamily: active
-                    ? 'PlusJakartaSans_800ExtraBold'
-                    : 'PlusJakartaSans_600SemiBold',
-                },
-              ]}
-            >
-              {sec}s
-            </Text>
+            {isInf ? (
+              <InfinityIcon
+                size={20}
+                color={active ? activeInk : theme.textSecondary}
+                strokeWidth={active ? 2.6 : 2.1}
+              />
+            ) : (
+              <Text
+                style={[
+                  styles.durationLabel,
+                  {
+                    color: active ? activeInk : theme.textSecondary,
+                    fontFamily: active
+                      ? 'PlusJakartaSans_800ExtraBold'
+                      : 'PlusJakartaSans_600SemiBold',
+                  },
+                ]}
+              >
+                {opt.label}
+              </Text>
+            )}
           </Pressable>
         );
       })}
@@ -196,6 +321,7 @@ interface NumpadKeyProps {
   variant?: 'digit' | 'skip' | 'backspace';
   theme: ThemePalette;
   keyHeight: number;
+  accentDot?: boolean;
   onTrigger: () => void;
   accessibilityLabel: string;
 }
@@ -205,6 +331,7 @@ const NumpadKey = React.memo(function NumpadKey({
   variant = 'digit',
   theme,
   keyHeight,
+  accentDot = false,
   onTrigger,
   accessibilityLabel,
 }: NumpadKeyProps) {
@@ -213,7 +340,7 @@ const NumpadKey = React.memo(function NumpadKey({
   const idleBg =
     variant === 'digit'
       ? theme.isDark
-        ? '#18171D'
+        ? '#1A1920'
         : '#FAF8F4'
       : theme.isDark
         ? 'rgba(255, 255, 255, 0.032)'
@@ -222,25 +349,27 @@ const NumpadKey = React.memo(function NumpadKey({
   const activeBg =
     variant === 'digit'
       ? theme.isDark
-        ? '#26242D'
-        : '#ECE6DE'
+        ? '#29262E'
+        : '#EBE4DA'
       : theme.isDark
-        ? 'rgba(255, 255, 255, 0.08)'
-        : 'rgba(30, 27, 24, 0.1)';
+        ? 'rgba(245, 158, 11, 0.12)'
+        : 'rgba(217, 119, 6, 0.12)';
 
   const animStyle = useAnimatedStyle(() => ({
     backgroundColor: interpolateColor(pressSV.value, [0, 1], [idleBg, activeBg]),
-    transform: [{ scale: 1 - pressSV.value * 0.05 }],
+    transform: [{ scale: 1 - pressSV.value * 0.048 }],
   }));
 
   const handlePressIn = useCallback(() => {
-    pressSV.set(withTiming(1, { duration: 40 }));
+    pressSV.set(withTiming(1, { duration: 38 }));
     hapticSelection();
     onTrigger();
   }, [onTrigger, pressSV]);
 
   const handlePressOut = useCallback(() => {
-    pressSV.set(withTiming(0, { duration: 110, easing: Easing.out(Easing.cubic) }));
+    pressSV.set(
+      withTiming(0, { duration: 110, easing: Easing.out(Easing.cubic) })
+    );
   }, [pressSV]);
 
   return (
@@ -264,9 +393,16 @@ const NumpadKey = React.memo(function NumpadKey({
         ]}
       >
         {variant === 'digit' ? (
-          <Text style={[styles.numKeyDigit, { color: theme.textPrimary }]}>
-            {label}
-          </Text>
+          <View style={styles.digitInner}>
+            <Text style={[styles.numKeyDigit, { color: theme.textPrimary }]}>
+              {label}
+            </Text>
+            {accentDot ? (
+              <View
+                style={[styles.braunDot, { backgroundColor: theme.accentWarm }]}
+              />
+            ) : null}
+          </View>
         ) : variant === 'skip' ? (
           <View style={styles.skipKeyInner}>
             <SkipForward
@@ -287,10 +423,9 @@ const NumpadKey = React.memo(function NumpadKey({
 });
 
 /**
- * Full-screen, dopamine-heavy Matiks-style Calc Blitz speed-math screen.
- * Shares the app's single obsidian/parchment AtmosphericBackground with zero
- * green tint, reserving emerald strictly for 80ms correct flashes and crimson
- * for errors / under-10s urgency.
+ * Calc Blitz flagship screen blending Home's woven Knight mascot & matte
+ * obsidian/parchment minimalism with Calc Blitz's signature Braun amber/brass
+ * keycap personality, plus Timed (30s/60s/90s) and Infinite (∞) practice modes.
  */
 export function CalcBlitzScreen({
   theme,
@@ -299,28 +434,29 @@ export function CalcBlitzScreen({
 }: CalcBlitzScreenProps) {
   const insets = useSafeAreaInsets();
   const { height: screenHeight } = useWindowDimensions();
-  const isCompact = screenHeight < 700;
+  const isCompact = screenHeight < 710;
 
   const [phase, setPhase] = useState<BlitzPhase>('setup');
   const [durationSec, setDurationSec] = useState<BlitzDuration>(60);
   const [category, setCategory] = useState<CalcCategory>('mix');
   const [stats, setStats] = useState<CalcBlitzStats>(() => loadCalcBlitzStats());
 
-  // Playing UI state (updated minimally to avoid 60Hz JS renders)
+  // Playing UI state (low-frequency updates only)
   const [question, setQuestion] = useState<CalcQuestion>(() =>
     generateCalcQuestion('mix', 0)
   );
   const [typedInput, setTypedInput] = useState('');
-  const [secondsLeft, setSecondsLeft] = useState<number>(60);
+  const [clockSec, setClockSec] = useState<number>(60);
   const [solved, setSolved] = useState(0);
   const [score, setScore] = useState(0);
   const [streak, setStreak] = useState(0);
-  const [lastPopText, setLastPopText] = useState<string>('');
+  const [lastPopText, setLastPopText] = useState('');
   const [result, setResult] = useState<CalcBlitzRunSummary | null>(null);
   const [duelHintVisible, setDuelHintVisible] = useState(false);
 
-  // Authoritative refs so ultra-fast two-thumb taps never see stale state
+  // Authoritative refs for rapid zero-latency two-thumb taps
   const runActiveRef = useRef(false);
+  const startTimeRef = useRef(0);
   const endTimeRef = useRef(0);
   const tickTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const questionRef = useRef<CalcQuestion>(question);
@@ -335,6 +471,7 @@ export function CalcBlitzScreen({
   const durationRef = useRef<BlitzDuration>(durationSec);
 
   // UI-thread Reanimated values
+  const mascotFloatY = useSharedValue(0);
   const timerProgress = useSharedValue(1);
   const inputShakeX = useSharedValue(0);
   const inputScale = useSharedValue(1);
@@ -347,6 +484,13 @@ export function CalcBlitzScreen({
   const caretOpacity = useSharedValue(1);
   const timerPulse = useSharedValue(1);
 
+  const amber = theme.isDark ? '#E8A530' : '#C97B0E';
+  const amberSoft = theme.isDark
+    ? 'rgba(232, 165, 48, 0.14)'
+    : 'rgba(201, 123, 14, 0.1)';
+  const amberBorder = theme.isDark
+    ? 'rgba(232, 165, 48, 0.42)'
+    : 'rgba(201, 123, 14, 0.36)';
   const emerald = theme.isDark ? '#3CA368' : '#2E7D4F';
   const emeraldBg = theme.isDark
     ? 'rgba(60, 163, 104, 0.22)'
@@ -355,7 +499,8 @@ export function CalcBlitzScreen({
   const crimsonBg = theme.isDark
     ? 'rgba(201, 90, 82, 0.2)'
     : 'rgba(169, 63, 57, 0.12)';
-  const amber = theme.accentWarm;
+  const ctaBg = theme.isDark ? '#EFECE6' : '#1E1B18';
+  const ctaInk = theme.isDark ? '#141215' : '#FAF8F4';
 
   const stopTimer = useCallback(() => {
     if (tickTimerRef.current) {
@@ -364,18 +509,43 @@ export function CalcBlitzScreen({
     }
   }, []);
 
+  // Gentle Knight idle breathing on setup/result screens only
+  useEffect(() => {
+    if (phase === 'playing') {
+      mascotFloatY.set(0);
+      return;
+    }
+    mascotFloatY.set(
+      withRepeat(
+        withSequence(
+          withTiming(-4, { duration: 1700, easing: Easing.inOut(Easing.sin) }),
+          withTiming(0, { duration: 1700, easing: Easing.inOut(Easing.sin) })
+        ),
+        -1,
+        true
+      )
+    );
+  }, [mascotFloatY, phase]);
+
   const finishRun = useCallback(() => {
     if (!runActiveRef.current) return;
     runActiveRef.current = false;
     stopTimer();
 
     const dur = durationRef.current;
+    const isInf = dur === 'infinite';
+    const elapsedSec = Math.max(
+      1,
+      Math.round((Date.now() - startTimeRef.current) / 1000)
+    );
+    const effectiveSec = isInf ? elapsedSec : dur;
+
     const totalSolved = solvedRef.current;
     const totalAttempts = attemptsRef.current;
     const totalSkipped = skippedRef.current;
     const finalScore = scoreRef.current;
     const bestCombo = bestComboRef.current;
-    const qpm = Math.round((totalSolved / dur) * 60);
+    const qpm = Math.round((totalSolved / effectiveSec) * 60);
     const accuracy =
       totalAttempts > 0
         ? Math.min(100, Math.round((totalSolved / totalAttempts) * 100))
@@ -383,6 +553,7 @@ export function CalcBlitzScreen({
 
     const recorded = recordCalcBlitzRun({
       durationSec: dur,
+      elapsedSec: effectiveSec,
       solved: totalSolved,
       qpm,
       accuracy,
@@ -394,6 +565,7 @@ export function CalcBlitzScreen({
     setResult({
       category: categoryRef.current,
       durationSec: dur,
+      elapsedSec: effectiveSec,
       solved: totalSolved,
       attempts: totalAttempts,
       skipped: totalSkipped,
@@ -417,6 +589,7 @@ export function CalcBlitzScreen({
     stopTimer();
     const cat = category;
     const dur = durationSec;
+    const isInf = dur === 'infinite';
     categoryRef.current = cat;
     durationRef.current = dur;
 
@@ -432,7 +605,7 @@ export function CalcBlitzScreen({
 
     setQuestion(firstQ);
     setTypedInput('');
-    setSecondsLeft(dur);
+    setClockSec(isInf ? 0 : dur);
     setSolved(0);
     setScore(0);
     setStreak(0);
@@ -443,15 +616,9 @@ export function CalcBlitzScreen({
 
     runActiveRef.current = true;
     const now = Date.now();
-    endTimeRef.current = now + dur * 1000;
+    startTimeRef.current = now;
+    endTimeRef.current = isInf ? 0 : now + dur * 1000;
 
-    timerProgress.set(1);
-    timerProgress.set(
-      withTiming(0, {
-        duration: dur * 1000,
-        easing: Easing.linear,
-      })
-    );
     correctFlash.set(0);
     errorFlash.set(0);
     inputShakeX.set(0);
@@ -460,21 +627,41 @@ export function CalcBlitzScreen({
     popOpacity.set(0);
     timerPulse.set(1);
 
-    let lastShownSec: number = dur;
-    tickTimerRef.current = setInterval(() => {
-      if (!runActiveRef.current) return;
-      const remMs = endTimeRef.current - Date.now();
-      if (remMs <= 0) {
-        setSecondsLeft(0);
-        finishRun();
-        return;
-      }
-      const nextSec = Math.ceil(remMs / 1000);
-      if (nextSec !== lastShownSec) {
-        lastShownSec = nextSec;
-        setSecondsLeft(nextSec);
-      }
-    }, 100);
+    if (isInf) {
+      timerProgress.set(1);
+      let lastElapsed = 0;
+      tickTimerRef.current = setInterval(() => {
+        if (!runActiveRef.current) return;
+        const nextElapsed = Math.floor((Date.now() - startTimeRef.current) / 1000);
+        if (nextElapsed !== lastElapsed) {
+          lastElapsed = nextElapsed;
+          setClockSec(nextElapsed);
+        }
+      }, 200);
+    } else {
+      timerProgress.set(1);
+      timerProgress.set(
+        withTiming(0, {
+          duration: dur * 1000,
+          easing: Easing.linear,
+        })
+      );
+      let lastShownSec: number = dur;
+      tickTimerRef.current = setInterval(() => {
+        if (!runActiveRef.current) return;
+        const remMs = endTimeRef.current - Date.now();
+        if (remMs <= 0) {
+          setClockSec(0);
+          finishRun();
+          return;
+        }
+        const nextSec = Math.ceil(remMs / 1000);
+        if (nextSec !== lastShownSec) {
+          lastShownSec = nextSec;
+          setClockSec(nextSec);
+        }
+      }, 100);
+    }
   }, [
     category,
     correctFlash,
@@ -497,7 +684,6 @@ export function CalcBlitzScreen({
     };
   }, [stopTimer]);
 
-  // Blinking thin caret only while actively playing
   useEffect(() => {
     if (phase !== 'playing') {
       caretOpacity.set(1);
@@ -515,9 +701,14 @@ export function CalcBlitzScreen({
     );
   }, [caretOpacity, phase]);
 
-  // Subtle urgency pulse under 10s
+  // Urgency pulse under 10s (timed mode only)
   useEffect(() => {
-    if (phase === 'playing' && secondsLeft <= 10 && secondsLeft > 0) {
+    if (
+      phase === 'playing' &&
+      durationSec !== 'infinite' &&
+      clockSec <= 10 &&
+      clockSec > 0
+    ) {
       timerPulse.set(
         withSequence(
           withTiming(1.1, { duration: 90, easing: Easing.out(Easing.cubic) }),
@@ -525,15 +716,18 @@ export function CalcBlitzScreen({
         )
       );
     }
-  }, [phase, secondsLeft, timerPulse]);
+  }, [clockSec, durationSec, phase, timerPulse]);
 
-  // Hardware back support
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       if (phase === 'playing') {
-        runActiveRef.current = false;
-        stopTimer();
-        setPhase('setup');
+        if (durationRef.current === 'infinite' && solvedRef.current > 0) {
+          finishRun();
+        } else {
+          runActiveRef.current = false;
+          stopTimer();
+          setPhase('setup');
+        }
         return true;
       }
       if (phase === 'result') {
@@ -544,7 +738,7 @@ export function CalcBlitzScreen({
       return true;
     });
     return () => sub.remove();
-  }, [onExit, phase, stopTimer]);
+  }, [finishRun, onExit, phase, stopTimer]);
 
   const loadNextQuestion = useCallback(
     (nextStreak: number) => {
@@ -575,9 +769,7 @@ export function CalcBlitzScreen({
       setStreak(0);
       attemptsRef.current += 1;
 
-      if (skipToNext) {
-        skippedRef.current += 1;
-      }
+      if (skipToNext) skippedRef.current += 1;
 
       inputShakeX.set(
         withSequence(
@@ -610,16 +802,13 @@ export function CalcBlitzScreen({
     (digit: string) => {
       if (!runActiveRef.current) return;
       const cur = inputRef.current;
-      // Ignore leading zero since every generated answer is a positive integer
       if (digit === '0' && cur.length === 0) return;
-      // Soft cap to prevent unbounded string growth
       if (cur.length >= 6) return;
 
       const next = cur + digit;
       const target = questionRef.current.answer;
       const targetLen = String(target).length;
 
-      // Exact millisecond match -> auto-submit immediately!
       if (Number(next) === target) {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
         const nextStreak = streakRef.current + 1;
@@ -639,7 +828,6 @@ export function CalcBlitzScreen({
         setScore(scoreRef.current);
         setLastPopText(mult > 1 ? `+${points} · ×${mult}` : `+${points}`);
 
-        // 80ms emerald flash + crisp dopamine pop
         correctFlash.set(1);
         correctFlash.set(
           withDelay(
@@ -658,10 +846,9 @@ export function CalcBlitzScreen({
         popY.set(
           withTiming(-24, { duration: 420, easing: Easing.out(Easing.cubic) })
         );
-        popOpacity.set(
-          withDelay(180, withTiming(0, { duration: 240 }))
-        );
-        if (nextStreak === 3 || nextStreak === 7 || nextStreak === 12 || nextStreak > 3) {
+        popOpacity.set(withDelay(180, withTiming(0, { duration: 240 })));
+
+        if (nextStreak >= 3) {
           comboPop.set(
             withSequence(
               withTiming(1.22, { duration: 70 }),
@@ -674,7 +861,6 @@ export function CalcBlitzScreen({
         return;
       }
 
-      // Length exceeded target digits -> short error haptic + 6px shake + auto-clear
       if (next.length > targetLen) {
         triggerErrorShake(false);
         return;
@@ -695,8 +881,7 @@ export function CalcBlitzScreen({
   );
 
   const handleBackspace = useCallback(() => {
-    if (!runActiveRef.current) return;
-    if (inputRef.current.length === 0) return;
+    if (!runActiveRef.current || inputRef.current.length === 0) return;
     const next = inputRef.current.slice(0, -1);
     inputRef.current = next;
     setTypedInput(next);
@@ -707,19 +892,27 @@ export function CalcBlitzScreen({
     triggerErrorShake(true);
   }, [triggerErrorShake]);
 
-  const handleAbort = useCallback(() => {
+  const handleLeftAction = useCallback(() => {
+    if (durationRef.current === 'infinite' && solvedRef.current > 0) {
+      finishRun();
+      return;
+    }
     runActiveRef.current = false;
     stopTimer();
     setPhase('setup');
-  }, [stopTimer]);
+  }, [finishRun, stopTimer]);
 
   // Animated styles
+  const mascotFloatStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: mascotFloatY.value }],
+  }));
+
   const progressBarStyle = useAnimatedStyle(() => ({
     transform: [{ scaleX: timerProgress.value }],
     backgroundColor: interpolateColor(
       timerProgress.value,
-      [0, 0.16, 0.35, 1],
-      [crimson, crimson, amber, theme.accentCrimson]
+      [0, 0.16, 0.38, 1],
+      [crimson, crimson, amber, amber]
     ),
   }));
 
@@ -735,35 +928,16 @@ export function CalcBlitzScreen({
   const inputBoxAnimStyle = useAnimatedStyle(() => {
     const borderCol =
       correctFlash.value > errorFlash.value
-        ? interpolateColor(
-            correctFlash.value,
-            [0, 1],
-            [theme.border, emerald]
-          )
-        : interpolateColor(
-            errorFlash.value,
-            [0, 1],
-            [theme.border, crimson]
-          );
+        ? interpolateColor(correctFlash.value, [0, 1], [theme.border, emerald])
+        : interpolateColor(errorFlash.value, [0, 1], [theme.border, crimson]);
     const bgCol =
       correctFlash.value > errorFlash.value
-        ? interpolateColor(
-            correctFlash.value,
-            [0, 1],
-            [theme.surface, emeraldBg]
-          )
-        : interpolateColor(
-            errorFlash.value,
-            [0, 1],
-            [theme.surface, crimsonBg]
-          );
+        ? interpolateColor(correctFlash.value, [0, 1], [theme.surface, emeraldBg])
+        : interpolateColor(errorFlash.value, [0, 1], [theme.surface, crimsonBg]);
     return {
       borderColor: borderCol,
       backgroundColor: bgCol,
-      transform: [
-        { translateX: inputShakeX.value },
-        { scale: inputScale.value },
-      ],
+      transform: [{ translateX: inputShakeX.value }, { scale: inputScale.value }],
     };
   });
 
@@ -781,12 +955,27 @@ export function CalcBlitzScreen({
   }));
 
   const levelInfo = useMemo(() => getBlitzLevelInfo(stats.xp), [stats.xp]);
-  const selectedDurPb = stats.bestQpmByDuration[durationSec] ?? 0;
+  const isInfiniteSelected = durationSec === 'infinite';
+  const selectedDurPb = isInfiniteSelected
+    ? stats.bestInfiniteStreak
+    : (stats.bestQpmByDuration[durationSec] ?? 0);
+  const isPlayingInfinite = durationSec === 'infinite';
   const comboMult = getComboMultiplier(streak);
   const exprFontSize = getExpressionFontSize(question.expression, isCompact);
-  const numKeyHeight = Math.max(62, Math.min(72, Math.round(screenHeight * 0.088)));
-  const isUrgent = secondsLeft <= 10;
+  const numKeyHeight = Math.max(
+    62,
+    Math.min(72, Math.round(screenHeight * 0.088))
+  );
+  const isUrgent = !isPlayingInfinite && clockSec <= 10;
+  const heroRingSize = isCompact ? 132 : 156;
+  const mascotSize = Math.round(heroRingSize * 0.72);
+  const heroEyebrow = isInfiniteSelected
+    ? 'ENDLESS · ZEN NUMPAD'
+    : `${durationSec}S NUMPAD · SPEED MATH`;
 
+  // ══════════════════════════════════════════════════════════════════
+  // PLAYING PHASE (Full-screen, bottom nav hidden, Braun numpad)
+  // ══════════════════════════════════════════════════════════════════
   if (phase === 'playing') {
     return (
       <View
@@ -798,7 +987,6 @@ export function CalcBlitzScreen({
           },
         ]}
       >
-        {/* Top ~15%: Thin depleting progress bar + compact HUD */}
         <View style={styles.playTopSection}>
           <View
             style={[
@@ -810,39 +998,76 @@ export function CalcBlitzScreen({
               },
             ]}
           >
-            <Animated.View style={[styles.progressFill, progressBarStyle]} />
+            {isPlayingInfinite ? (
+              <View
+                style={[
+                  styles.progressFill,
+                  { backgroundColor: amber, opacity: 0.65 },
+                ]}
+              />
+            ) : (
+              <Animated.View style={[styles.progressFill, progressBarStyle]} />
+            )}
           </View>
 
           <View style={styles.hudRow}>
             <View style={styles.hudSideLeft}>
-              <Pressable
-                onPress={handleAbort}
-                hitSlop={10}
-                style={({ pressed }) => [
-                  styles.abortBtn,
-                  {
-                    borderColor: theme.border,
-                    backgroundColor: theme.surface,
-                    opacity: pressed ? 0.65 : 1,
-                  },
-                ]}
-                accessibilityLabel="End Blitz early"
-              >
-                <X size={16} color={theme.textSecondary} strokeWidth={2.2} />
-              </Pressable>
+              {isPlayingInfinite && solved > 0 ? (
+                <Pressable
+                  onPress={handleLeftAction}
+                  hitSlop={8}
+                  style={({ pressed }) => [
+                    styles.finishPillBtn,
+                    {
+                      borderColor: amberBorder,
+                      backgroundColor: amberSoft,
+                      opacity: pressed ? 0.7 : 1,
+                    },
+                  ]}
+                  accessibilityLabel="Finish infinite session and view summary"
+                >
+                  <Check size={13} color={amber} strokeWidth={2.6} />
+                  <Text style={[styles.finishPillText, { color: amber }]}>
+                    Finish
+                  </Text>
+                </Pressable>
+              ) : (
+                <Pressable
+                  onPress={handleLeftAction}
+                  hitSlop={10}
+                  style={({ pressed }) => [
+                    styles.abortBtn,
+                    {
+                      borderColor: theme.border,
+                      backgroundColor: theme.surface,
+                      opacity: pressed ? 0.65 : 1,
+                    },
+                  ]}
+                  accessibilityLabel="End Blitz early"
+                >
+                  <X size={16} color={theme.textSecondary} strokeWidth={2.2} />
+                </Pressable>
+              )}
             </View>
 
             <Animated.View style={[styles.clockWrap, timerTextAnimStyle]}>
-              <Text
-                style={[
-                  styles.clockText,
-                  {
-                    color: isUrgent ? crimson : theme.textPrimary,
-                  },
-                ]}
-              >
-                {formatClock(secondsLeft)}
-              </Text>
+              {isPlayingInfinite ? (
+                <View style={styles.infClockRow}>
+                  <InfinityIcon size={15} color={amber} strokeWidth={2.3} />
+                  <Text style={[styles.clockText, { color: theme.textPrimary }]}>
+                    {formatClock(clockSec)}
+                  </Text>
+                </View>
+              ) : (
+                <Text
+                  style={[
+                    styles.clockText,
+                    { color: isUrgent ? crimson : theme.textPrimary },
+                  ]}
+                >
+                  {formatClock(clockSec)}
+                </Text>
+              )}
             </Animated.View>
 
             <View style={[styles.hudSideRight, styles.hudRightStats]}>
@@ -851,29 +1076,14 @@ export function CalcBlitzScreen({
                   style={[
                     styles.comboPill,
                     {
-                      backgroundColor:
-                        comboMult >= 5
-                          ? 'rgba(245, 158, 11, 0.16)'
-                          : theme.isDark
-                            ? 'rgba(168, 88, 79, 0.18)'
-                            : 'rgba(148, 76, 68, 0.12)',
-                      borderColor:
-                        comboMult >= 5 ? amber : theme.accentCrimson,
+                      backgroundColor: amberSoft,
+                      borderColor: amberBorder,
                     },
                     comboAnimStyle,
                   ]}
                 >
-                  <Flame
-                    size={11}
-                    color={comboMult >= 5 ? amber : theme.accentCrimson}
-                    strokeWidth={2.4}
-                  />
-                  <Text
-                    style={[
-                      styles.comboPillText,
-                      { color: comboMult >= 5 ? amber : theme.accentCrimson },
-                    ]}
-                  >
+                  <Flame size={11} color={amber} strokeWidth={2.4} />
+                  <Text style={[styles.comboPillText, { color: amber }]}>
                     ×{comboMult}
                   </Text>
                 </Animated.View>
@@ -893,9 +1103,7 @@ export function CalcBlitzScreen({
                 >
                   {solved}
                 </Text>
-                <Text
-                  style={[styles.scoreBadgeSep, { color: theme.textMuted }]}
-                >
+                <Text style={[styles.scoreBadgeSep, { color: theme.textMuted }]}>
                   ·
                 </Text>
                 <Text
@@ -910,7 +1118,7 @@ export function CalcBlitzScreen({
 
         {/* Middle ~45%: Giant expression + crisp live input box */}
         <View style={styles.playMiddleSection}>
-          <Text style={[styles.catEyebrow, { color: theme.textMuted }]}>
+          <Text style={[styles.catEyebrow, { color: amber }]}>
             {getCalcCategoryBadge(question.category)}
           </Text>
 
@@ -953,7 +1161,7 @@ export function CalcBlitzScreen({
                   <Animated.View
                     style={[
                       styles.caret,
-                      { backgroundColor: theme.accentCrimson },
+                      { backgroundColor: amber },
                       caretAnimStyle,
                     ]}
                   />
@@ -963,7 +1171,7 @@ export function CalcBlitzScreen({
                   style={[
                     styles.caret,
                     styles.caretIdle,
-                    { backgroundColor: theme.accentCrimson },
+                    { backgroundColor: amber },
                     caretAnimStyle,
                   ]}
                 />
@@ -972,79 +1180,27 @@ export function CalcBlitzScreen({
           </View>
         </View>
 
-        {/* Bottom ~40%: Edge-to-edge custom 3×4 in-app numpad (zero system keyboard) */}
+        {/* Bottom ~40%: Braun-styled 3×4 edge-to-edge in-app numpad */}
         <View style={styles.numpadWrap}>
-          <View style={styles.numpadRow}>
-            <NumpadKey
-              label="1"
-              theme={theme}
-              keyHeight={numKeyHeight}
-              onTrigger={() => handleDigit('1')}
-              accessibilityLabel="1"
-            />
-            <NumpadKey
-              label="2"
-              theme={theme}
-              keyHeight={numKeyHeight}
-              onTrigger={() => handleDigit('2')}
-              accessibilityLabel="2"
-            />
-            <NumpadKey
-              label="3"
-              theme={theme}
-              keyHeight={numKeyHeight}
-              onTrigger={() => handleDigit('3')}
-              accessibilityLabel="3"
-            />
-          </View>
-
-          <View style={styles.numpadRow}>
-            <NumpadKey
-              label="4"
-              theme={theme}
-              keyHeight={numKeyHeight}
-              onTrigger={() => handleDigit('4')}
-              accessibilityLabel="4"
-            />
-            <NumpadKey
-              label="5"
-              theme={theme}
-              keyHeight={numKeyHeight}
-              onTrigger={() => handleDigit('5')}
-              accessibilityLabel="5"
-            />
-            <NumpadKey
-              label="6"
-              theme={theme}
-              keyHeight={numKeyHeight}
-              onTrigger={() => handleDigit('6')}
-              accessibilityLabel="6"
-            />
-          </View>
-
-          <View style={styles.numpadRow}>
-            <NumpadKey
-              label="7"
-              theme={theme}
-              keyHeight={numKeyHeight}
-              onTrigger={() => handleDigit('7')}
-              accessibilityLabel="7"
-            />
-            <NumpadKey
-              label="8"
-              theme={theme}
-              keyHeight={numKeyHeight}
-              onTrigger={() => handleDigit('8')}
-              accessibilityLabel="8"
-            />
-            <NumpadKey
-              label="9"
-              theme={theme}
-              keyHeight={numKeyHeight}
-              onTrigger={() => handleDigit('9')}
-              accessibilityLabel="9"
-            />
-          </View>
+          {[
+            ['1', '2', '3'],
+            ['4', '5', '6'],
+            ['7', '8', '9'],
+          ].map((row, rIdx) => (
+            <View key={rIdx} style={styles.numpadRow}>
+              {row.map((d) => (
+                <NumpadKey
+                  key={d}
+                  label={d}
+                  theme={theme}
+                  keyHeight={numKeyHeight}
+                  accentDot={d === '5'}
+                  onTrigger={() => handleDigit(d)}
+                  accessibilityLabel={d}
+                />
+              ))}
+            </View>
+          ))}
 
           <View style={styles.numpadRow}>
             <NumpadKey
@@ -1074,7 +1230,11 @@ export function CalcBlitzScreen({
     );
   }
 
+  // ══════════════════════════════════════════════════════════════════
+  // RESULT PHASE (Knight badge + amber PB card + inverted keycap CTA)
+  // ══════════════════════════════════════════════════════════════════
   if (phase === 'result' && result) {
+    const wasInfinite = result.durationSec === 'infinite';
     return (
       <View
         style={[
@@ -1111,9 +1271,13 @@ export function CalcBlitzScreen({
               { backgroundColor: theme.surface, borderColor: theme.border },
             ]}
           >
-            <Text style={[styles.pbChipLabel, { color: theme.textMuted }]}>
-              {result.durationSec}s
-            </Text>
+            {wasInfinite ? (
+              <InfinityIcon size={13} color={amber} strokeWidth={2.3} />
+            ) : (
+              <Text style={[styles.pbChipLabel, { color: amber }]}>
+                {result.durationSec}s
+              </Text>
+            )}
             <Text style={[styles.pbChipValue, { color: theme.textPrimary }]}>
               {CALC_CATEGORIES.find((c) => c.key === result.category)?.label}
             </Text>
@@ -1121,6 +1285,22 @@ export function CalcBlitzScreen({
         </View>
 
         <View style={styles.resultCenter}>
+          <View style={styles.resultMascotRow}>
+            <View
+              style={[
+                styles.miniMedallion,
+                {
+                  backgroundColor: theme.medallionCenter,
+                  borderColor: result.isNewPb ? emerald : theme.border,
+                },
+              ]}
+            >
+              <Animated.View style={mascotFloatStyle}>
+                <CharacterMascot size={62} />
+              </Animated.View>
+            </View>
+          </View>
+
           <View
             style={[
               styles.resultCard,
@@ -1131,8 +1311,8 @@ export function CalcBlitzScreen({
             ]}
           >
             <View style={styles.resultTopRow}>
-              <Text style={[styles.resultEyebrow, { color: theme.textMuted }]}>
-                BLITZ COMPLETE
+              <Text style={[styles.resultEyebrow, { color: amber }]}>
+                {wasInfinite ? 'ENDLESS RUN SAVED' : 'BLITZ COMPLETE'}
               </Text>
               {result.isNewPb ? (
                 <View
@@ -1143,7 +1323,7 @@ export function CalcBlitzScreen({
                 >
                   <Trophy size={11} color={emerald} strokeWidth={2.4} />
                   <Text style={[styles.newPbText, { color: emerald }]}>
-                    New PB!
+                    {wasInfinite ? 'Best Streak!' : 'New PB!'}
                   </Text>
                 </View>
               ) : null}
@@ -1151,21 +1331,19 @@ export function CalcBlitzScreen({
 
             <View style={styles.heroQpmRow}>
               <Text style={[styles.heroQpmValue, { color: theme.textPrimary }]}>
-                {result.qpm}
+                {wasInfinite ? result.solved : result.qpm}
               </Text>
               <Text style={[styles.heroQpmUnit, { color: theme.textSecondary }]}>
-                Q/min
+                {wasInfinite ? `solved · ${result.qpm}/m` : 'Q/min'}
               </Text>
             </View>
 
             <View style={styles.xpRow}>
-              <Text
-                style={[styles.xpBadgeText, { color: theme.accentCrimson }]}
-              >
+              <Text style={[styles.xpBadgeText, { color: amber }]}>
                 +{result.xpEarned} Blitz XP
               </Text>
               {result.leveledUp ? (
-                <Text style={[styles.levelUpText, { color: amber }]}>
+                <Text style={[styles.levelUpText, { color: emerald }]}>
                   · Level {levelInfo.level}!
                 </Text>
               ) : (
@@ -1175,26 +1353,19 @@ export function CalcBlitzScreen({
               )}
             </View>
 
-            <View
-              style={[styles.xpBarTrack, { backgroundColor: theme.track }]}
-            >
+            <View style={[styles.xpBarTrack, { backgroundColor: theme.track }]}>
               <View
                 style={[
                   styles.xpBarFill,
                   {
                     width: `${Math.round(levelInfo.progress * 100)}%`,
-                    backgroundColor: theme.accentCrimson,
+                    backgroundColor: amber,
                   },
                 ]}
               />
             </View>
 
-            <View
-              style={[
-                styles.statGrid,
-                { borderTopColor: theme.border },
-              ]}
-            >
+            <View style={[styles.statGrid, { borderTopColor: theme.border }]}>
               <View
                 style={[
                   styles.statCell,
@@ -1203,32 +1374,23 @@ export function CalcBlitzScreen({
                 ]}
               >
                 <Text style={[styles.statLabel, { color: theme.textMuted }]}>
-                  SOLVED
+                  {wasInfinite ? 'TIME' : 'SOLVED'}
                 </Text>
-                <Text
-                  style={[styles.statValue, { color: theme.textPrimary }]}
-                >
-                  {result.solved}
+                <Text style={[styles.statValue, { color: theme.textPrimary }]}>
+                  {wasInfinite ? formatClock(result.elapsedSec) : result.solved}
                 </Text>
               </View>
               <View style={styles.statCell}>
                 <Text style={[styles.statLabel, { color: theme.textMuted }]}>
                   ACCURACY
                 </Text>
-                <Text
-                  style={[styles.statValue, { color: theme.textPrimary }]}
-                >
+                <Text style={[styles.statValue, { color: theme.textPrimary }]}>
                   {result.accuracy}%
                 </Text>
               </View>
             </View>
 
-            <View
-              style={[
-                styles.statGrid,
-                { borderTopColor: theme.border },
-              ]}
-            >
+            <View style={[styles.statGrid, { borderTopColor: theme.border }]}>
               <View
                 style={[
                   styles.statCell,
@@ -1239,9 +1401,7 @@ export function CalcBlitzScreen({
                 <Text style={[styles.statLabel, { color: theme.textMuted }]}>
                   BEST COMBO
                 </Text>
-                <Text
-                  style={[styles.statValue, { color: theme.textPrimary }]}
-                >
+                <Text style={[styles.statValue, { color: theme.textPrimary }]}>
                   {result.bestCombo}
                 </Text>
               </View>
@@ -1249,9 +1409,7 @@ export function CalcBlitzScreen({
                 <Text style={[styles.statLabel, { color: theme.textMuted }]}>
                   SCORE
                 </Text>
-                <Text
-                  style={[styles.statValue, { color: theme.textPrimary }]}
-                >
+                <Text style={[styles.statValue, { color: theme.textPrimary }]}>
                   {result.score}
                 </Text>
               </View>
@@ -1277,7 +1435,7 @@ export function CalcBlitzScreen({
             ]}
             accessibilityRole="button"
           >
-            <Swords size={15} color={theme.textSecondary} strokeWidth={2.1} />
+            <Swords size={15} color={amber} strokeWidth={2.1} />
             <Text style={[styles.duelStubText, { color: theme.textSecondary }]}>
               {duelHintVisible
                 ? '1v1 Calc Duels coming soon'
@@ -1295,15 +1453,17 @@ export function CalcBlitzScreen({
             style={({ pressed }) => [
               styles.primaryCta,
               {
-                backgroundColor: theme.accentCrimson,
-                opacity: pressed ? 0.86 : 1,
+                backgroundColor: ctaBg,
+                opacity: pressed ? 0.88 : 1,
                 transform: [{ scale: pressed ? 0.985 : 1 }],
               },
             ]}
             accessibilityRole="button"
           >
-            <RotateCcw size={17} color="#FAF8F4" strokeWidth={2.4} />
-            <Text style={styles.primaryCtaText}>Play Again</Text>
+            <RotateCcw size={17} color={amber} strokeWidth={2.5} />
+            <Text style={[styles.primaryCtaText, { color: ctaInk }]}>
+              Play Again
+            </Text>
           </Pressable>
 
           <Pressable
@@ -1332,100 +1492,156 @@ export function CalcBlitzScreen({
     );
   }
 
-  // SETUP PHASE
+  // ══════════════════════════════════════════════════════════════════
+  // SETUP PHASE (Knight Medallion + Braun Matrix + Amber Keycaps)
+  // ══════════════════════════════════════════════════════════════════
   return (
     <View
       style={[
         styles.root,
         styles.setupPad,
         {
-          paddingTop: Math.max(insets.top, 14) + 6,
+          paddingTop: Math.max(insets.top, 12) + 6,
           paddingBottom: Math.max(insets.bottom, 16) + 8,
         },
       ]}
     >
-      {/* Minimal Header: Back + Title + Best Q/min PB pill */}
+      {/* Top Bar: Minimal back + Calc Blitz + dynamic PB / Best Streak chip */}
       <View style={styles.setupHeader}>
-        <View style={styles.setupTitleGroup}>
-          <Pressable
-            onPress={() => {
-              hapticSelection();
-              onExit();
-            }}
-            hitSlop={10}
-            style={({ pressed }) => [
-              styles.bareBackBtn,
-              { opacity: pressed ? 0.6 : 1 },
-            ]}
-            accessibilityLabel="Back to Home"
-          >
-            <ArrowLeft size={19} color={theme.textPrimary} strokeWidth={2.2} />
-            <Text style={[styles.setupTitle, { color: theme.textPrimary }]}>
-              Calc Blitz
-            </Text>
-          </Pressable>
-        </View>
+        <Pressable
+          onPress={() => {
+            hapticSelection();
+            onExit();
+          }}
+          hitSlop={10}
+          style={({ pressed }) => [
+            styles.bareBackBtn,
+            { opacity: pressed ? 0.6 : 1 },
+          ]}
+          accessibilityLabel="Back to Home"
+        >
+          <ArrowLeft size={19} color={theme.textPrimary} strokeWidth={2.2} />
+          <Text style={[styles.bareBackText, { color: theme.textSecondary }]}>
+            Home
+          </Text>
+        </Pressable>
 
         <View
           style={[
             styles.pbChip,
-            { backgroundColor: theme.surface, borderColor: theme.border },
+            {
+              backgroundColor: theme.surface,
+              borderColor: selectedDurPb > 0 ? amberBorder : theme.border,
+            },
           ]}
         >
-          <Trophy size={12} color={theme.accentWarm} strokeWidth={2.3} />
+          {isInfiniteSelected ? (
+            <InfinityIcon size={13} color={amber} strokeWidth={2.3} />
+          ) : (
+            <Trophy size={12} color={amber} strokeWidth={2.3} />
+          )}
           <Text style={[styles.pbChipValue, { color: theme.textPrimary }]}>
-            {selectedDurPb > 0 ? `${selectedDurPb}/m` : 'PB —'}
+            {isInfiniteSelected
+              ? selectedDurPb > 0
+                ? `BEST ${selectedDurPb}`
+                : 'ZEN'
+              : selectedDurPb > 0
+                ? `${selectedDurPb}/m`
+                : 'PB —'}
           </Text>
         </View>
       </View>
 
-      {/* Main Setup Controls */}
-      <View style={styles.setupBody}>
-        {/* Quiet Blitz Level & Streak strip (never touches Solo PYQ Elo) */}
-        <View
-          style={[
-            styles.blitzMetaCard,
-            {
-              backgroundColor: theme.surface,
-              borderColor: theme.border,
-            },
-          ]}
-        >
-          <View style={styles.blitzMetaTop}>
-            <Text style={[styles.blitzLevelLabel, { color: theme.textPrimary }]}>
-              LV {levelInfo.level}
-            </Text>
-            <Text style={[styles.blitzMetaRight, { color: theme.textMuted }]}>
-              {stats.totalSolved} solved · {stats.dailyStreak}d streak
-            </Text>
+      {/* Flagship Hero Stage: Woven Knight Medallion + Braun 3×3 Watermark */}
+      <View style={styles.heroStage}>
+        <View style={styles.heroVisualWrap}>
+          <View style={styles.braunWatermark}>
+            <BraunKeyMatrixMark theme={theme} size={isCompact ? 104 : 122} />
           </View>
-          <View style={[styles.xpBarTrack, { backgroundColor: theme.track }]}>
+
+          <View
+            style={[
+              styles.medallionRing,
+              {
+                width: heroRingSize,
+                height: heroRingSize,
+                borderRadius: heroRingSize / 2,
+                backgroundColor: theme.medallionCenter,
+                borderColor: theme.isDark
+                  ? 'rgba(255, 255, 255, 0.09)'
+                  : 'rgba(30, 27, 24, 0.1)',
+              },
+            ]}
+          >
+            <View
+              style={[
+                styles.medallionInnerRing,
+                {
+                  borderRadius: heroRingSize / 2,
+                  borderColor: amberBorder,
+                },
+              ]}
+            />
+            <Animated.View style={mascotFloatStyle}>
+              <CharacterMascot size={mascotSize} />
+            </Animated.View>
+          </View>
+        </View>
+
+        <Text style={[styles.heroEyebrow, { color: amber }]}>
+          {heroEyebrow}
+        </Text>
+        <Text style={[styles.heroTitle, { color: theme.textPrimary }]}>
+          Calc Blitz
+        </Text>
+
+        {/* Quiet 1-line Blitz XP/Level strip (separate from Solo PYQ Elo) */}
+        <View style={styles.heroMetaBar}>
+          <Text style={[styles.heroLevelText, { color: theme.textPrimary }]}>
+            LV {levelInfo.level}
+          </Text>
+          <View style={[styles.miniXpTrack, { backgroundColor: theme.track }]}>
             <View
               style={[
                 styles.xpBarFill,
                 {
-                  width: `${Math.round(levelInfo.progress * 100)}%`,
-                  backgroundColor: theme.accentCrimson,
+                  width: `${Math.max(4, Math.round(levelInfo.progress * 100))}%`,
+                  backgroundColor: amber,
                 },
               ]}
             />
           </View>
-        </View>
-
-        <View style={styles.setupSection}>
-          <Text style={[styles.sectionEyebrow, { color: theme.textMuted }]}>
-            DURATION
+          <Text style={[styles.heroStatsText, { color: theme.textMuted }]}>
+            {stats.totalSolved} solved
+            {stats.dailyStreak > 0 ? ` · ${stats.dailyStreak}d` : ''}
           </Text>
+        </View>
+      </View>
+
+      {/* Controls */}
+      <View style={styles.controlsStack}>
+        <View style={styles.setupSection}>
+          <View style={styles.eyebrowRow}>
+            <Text style={[styles.sectionEyebrow, { color: theme.textMuted }]}>
+              MODE
+            </Text>
+            <Text style={[styles.sectionHint, { color: theme.textMuted }]}>
+              {isInfiniteSelected
+                ? 'No timer · finish anytime'
+                : `${durationSec}s sprint · auto-submit`}
+            </Text>
+          </View>
           <DurationSlider
             value={durationSec}
             onChange={setDurationSec}
             theme={theme}
+            amber={amber}
           />
         </View>
 
         <View style={styles.setupSection}>
           <Text style={[styles.sectionEyebrow, { color: theme.textMuted }]}>
-            CATEGORY
+            DRILL FOCUS
           </Text>
           <View style={styles.categoryGrid}>
             {[0, 1].map((rowIdx) => (
@@ -1441,22 +1657,25 @@ export function CalcBlitzScreen({
                           setCategory(item.key);
                         }}
                         style={({ pressed }) => [
-                          styles.categoryChip,
+                          styles.categoryKeycap,
                           {
-                            backgroundColor: active
-                              ? theme.isDark
-                                ? 'rgba(168, 88, 79, 0.16)'
-                                : 'rgba(148, 76, 68, 0.1)'
-                              : theme.surface,
-                            borderColor: active
-                              ? theme.accentCrimson
-                              : theme.border,
+                            backgroundColor: active ? amberSoft : theme.surface,
+                            borderColor: active ? amberBorder : theme.border,
                             opacity: pressed ? 0.78 : 1,
+                            transform: [{ scale: pressed ? 0.96 : 1 }],
                           },
                         ]}
                         accessibilityRole="tab"
                         accessibilityState={{ selected: active }}
                       >
+                        <Text
+                          style={[
+                            styles.categoryGlyph,
+                            { color: active ? amber : theme.textMuted },
+                          ]}
+                        >
+                          {CATEGORY_GLYPHS[item.key]}
+                        </Text>
                         <Text
                           style={[
                             styles.categoryChipText,
@@ -1481,13 +1700,9 @@ export function CalcBlitzScreen({
             ))}
           </View>
         </View>
-
-        <Text style={[styles.setupFootnote, { color: theme.textMuted }]}>
-          Auto-submits the instant your answer matches · zero Enter key
-        </Text>
       </View>
 
-      {/* Primary CTA */}
+      {/* Signature Inverted Keycap Primary CTA */}
       <Pressable
         onPress={() => {
           hapticSelection();
@@ -1496,15 +1711,22 @@ export function CalcBlitzScreen({
         style={({ pressed }) => [
           styles.primaryCta,
           {
-            backgroundColor: theme.accentCrimson,
-            opacity: pressed ? 0.88 : 1,
-            transform: [{ scale: pressed ? 0.985 : 1 }],
+            backgroundColor: ctaBg,
+            opacity: pressed ? 0.9 : 1,
+            transform: [{ scale: pressed ? 0.98 : 1 }],
           },
         ]}
         accessibilityRole="button"
       >
-        <Text style={styles.primaryCtaText}>Start Blitz</Text>
-        <ArrowRight size={18} color="#FAF8F4" strokeWidth={2.5} />
+        {isInfiniteSelected ? (
+          <InfinityIcon size={18} color={amber} strokeWidth={2.6} />
+        ) : (
+          <Zap size={17} color={amber} fill={amber} strokeWidth={2.2} />
+        )}
+        <Text style={[styles.primaryCtaText, { color: ctaInk }]}>
+          {isInfiniteSelected ? 'Start Endless' : 'Start Blitz'}
+        </Text>
+        <ArrowRight size={18} color={ctaInk} strokeWidth={2.5} />
       </Pressable>
     </View>
   );
@@ -1522,16 +1744,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    minHeight: 40,
-  },
-  setupTitleGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    minHeight: 38,
   },
   bareBackBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
     height: 36,
     paddingRight: 8,
   },
@@ -1539,74 +1757,115 @@ const styles = StyleSheet.create({
     fontFamily: 'PlusJakartaSans_600SemiBold',
     fontSize: 14,
   },
-  setupTitle: {
-    fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 22,
-    letterSpacing: -0.5,
-  },
   pbChip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    height: 34,
+    height: 33,
     paddingHorizontal: 11,
     borderRadius: 12,
     borderWidth: 1,
   },
   pbChipLabel: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontFamily: 'PlusJakartaSans_700Bold',
     fontSize: 11.5,
     fontVariant: ['tabular-nums'],
   },
   pbChipValue: {
     fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 12.5,
-    fontVariant: ['tabular-nums'],
-  },
-  setupBody: {
-    gap: 24,
-  },
-  blitzMetaCard: {
-    borderRadius: 14,
-    borderWidth: 1,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    gap: 9,
-  },
-  blitzMetaTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  blitzLevelLabel: {
-    fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 12.5,
-    letterSpacing: 0.6,
-    fontVariant: ['tabular-nums'],
-  },
-  blitzMetaRight: {
-    fontFamily: 'PlusJakartaSans_500Medium',
     fontSize: 12,
     fontVariant: ['tabular-nums'],
   },
-  xpBarTrack: {
+
+  // HERO STAGE (Knight + Braun 3×3 key matrix)
+  heroStage: {
+    alignItems: 'center',
+    paddingVertical: 4,
+  },
+  heroVisualWrap: {
+    position: 'relative',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 14,
+  },
+  braunWatermark: {
+    position: 'absolute',
+    right: -54,
+    top: -10,
+    opacity: 0.92,
+  },
+  medallionRing: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+  },
+  medallionInnerRing: {
+    position: 'absolute',
+    top: 6,
+    right: 6,
+    bottom: 6,
+    left: 6,
+    borderWidth: 1,
+    opacity: 0.45,
+  },
+  heroEyebrow: {
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontSize: 10.5,
+    letterSpacing: 1.5,
+    marginBottom: 4,
+  },
+  heroTitle: {
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontSize: 32,
+    letterSpacing: -1,
+    lineHeight: 36,
+  },
+  heroMetaBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginTop: 10,
+    paddingHorizontal: 8,
+  },
+  heroLevelText: {
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontSize: 11.5,
+    letterSpacing: 0.5,
+    fontVariant: ['tabular-nums'],
+  },
+  miniXpTrack: {
+    width: 82,
     height: 4,
     borderRadius: 2,
     overflow: 'hidden',
-    width: '100%',
   },
-  xpBarFill: {
-    height: '100%',
-    borderRadius: 2,
+  heroStatsText: {
+    fontFamily: 'PlusJakartaSans_500Medium',
+    fontSize: 11.5,
+    fontVariant: ['tabular-nums'],
+  },
+
+  controlsStack: {
+    gap: 18,
   },
   setupSection: {
-    gap: 10,
+    gap: 9,
+  },
+  eyebrowRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 2,
   },
   sectionEyebrow: {
     fontFamily: 'PlusJakartaSans_700Bold',
     fontSize: 10.5,
     letterSpacing: 1.25,
     paddingHorizontal: 2,
+  },
+  sectionHint: {
+    fontFamily: 'PlusJakartaSans_500Medium',
+    fontSize: 11,
   },
   durationTrack: {
     position: 'relative',
@@ -1625,56 +1884,66 @@ const styles = StyleSheet.create({
   },
   durationBtn: {
     flex: 1,
-    paddingVertical: 11,
+    height: 44,
     alignItems: 'center',
     justifyContent: 'center',
   },
   durationLabel: {
-    fontSize: 15,
+    fontSize: 14.5,
     fontVariant: ['tabular-nums'],
   },
   categoryGrid: {
-    gap: 9,
+    gap: 8,
   },
   categoryRow: {
     flexDirection: 'row',
-    gap: 9,
+    gap: 8,
   },
-  categoryChip: {
+  categoryKeycap: {
     flex: 1,
-    minHeight: 48,
+    minHeight: 58,
     borderRadius: 13,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 8,
+    gap: 2,
+    paddingHorizontal: 6,
+  },
+  categoryGlyph: {
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontSize: 13.5,
+    letterSpacing: -0.2,
   },
   categoryChipText: {
-    fontSize: 13,
-  },
-  setupFootnote: {
-    fontFamily: 'PlusJakartaSans_500Medium',
     fontSize: 12,
-    textAlign: 'center',
+  },
+  xpBarTrack: {
+    height: 4,
+    borderRadius: 2,
+    overflow: 'hidden',
+    width: '100%',
+  },
+  xpBarFill: {
+    height: '100%',
+    borderRadius: 2,
   },
   primaryCta: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    gap: 9,
     minHeight: 56,
     borderRadius: 16,
   },
   primaryCtaText: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
     fontSize: 16,
-    color: '#FAF8F4',
     letterSpacing: -0.2,
   },
   secondaryCta: {
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: 50,
+    minHeight: 48,
     borderRadius: 14,
     borderWidth: 1,
   },
@@ -1721,27 +1990,45 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  finishPillBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    height: 34,
+    paddingHorizontal: 11,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  finishPillText: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 12.5,
+  },
   clockWrap: {
     alignItems: 'center',
     flexShrink: 0,
   },
+  infClockRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
   clockText: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 22,
+    fontSize: 21,
     letterSpacing: -0.4,
     fontVariant: ['tabular-nums'],
   },
   hudRightStats: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 7,
+    gap: 6,
   },
   comboPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3,
     height: 30,
-    paddingHorizontal: 9,
+    paddingHorizontal: 8,
     borderRadius: 999,
     borderWidth: 1,
   },
@@ -1781,7 +2068,7 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   catEyebrow: {
-    fontFamily: 'PlusJakartaSans_700Bold',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     fontSize: 11,
     letterSpacing: 1.5,
   },
@@ -1789,7 +2076,7 @@ const styles = StyleSheet.create({
     width: '100%',
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: 62,
+    minHeight: 64,
   },
   expressionText: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
@@ -1859,10 +2146,22 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  digitInner: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   numKeyDigit: {
     fontFamily: 'PlusJakartaSans_700Bold',
     fontSize: 26,
     fontVariant: ['tabular-nums'],
+  },
+  braunDot: {
+    position: 'absolute',
+    bottom: -6,
+    width: 4,
+    height: 4,
+    borderRadius: 2,
+    opacity: 0.85,
   },
   skipKeyInner: {
     flexDirection: 'row',
@@ -1876,12 +2175,25 @@ const styles = StyleSheet.create({
 
   // RESULT PHASE
   resultCenter: {
-    gap: 14,
+    gap: 12,
+  },
+  resultMascotRow: {
+    alignItems: 'center',
+    marginBottom: -28,
+    zIndex: 2,
+  },
+  miniMedallion: {
+    width: 82,
+    height: 82,
+    borderRadius: 41,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   resultCard: {
     borderRadius: 20,
     borderWidth: 1,
-    paddingTop: 20,
+    paddingTop: 38,
     overflow: 'hidden',
   },
   resultTopRow: {
@@ -1891,7 +2203,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
   },
   resultEyebrow: {
-    fontFamily: 'PlusJakartaSans_700Bold',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     fontSize: 10.5,
     letterSpacing: 1.35,
   },
@@ -1913,7 +2225,7 @@ const styles = StyleSheet.create({
     alignItems: 'baseline',
     gap: 8,
     paddingHorizontal: 20,
-    marginTop: 8,
+    marginTop: 6,
   },
   heroQpmValue: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
@@ -1924,7 +2236,7 @@ const styles = StyleSheet.create({
   },
   heroQpmUnit: {
     fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 17,
+    fontSize: 16,
   },
   xpRow: {
     flexDirection: 'row',
@@ -1955,7 +2267,7 @@ const styles = StyleSheet.create({
   statCell: {
     flex: 1,
     paddingHorizontal: 20,
-    paddingVertical: 15,
+    paddingVertical: 14,
     gap: 3,
   },
   statCellRightBorder: {
