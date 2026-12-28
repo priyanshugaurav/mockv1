@@ -51,6 +51,7 @@ import {
   TopicsBottomSheet,
 } from './src/components/TopicsBottomSheet';
 import { PracticeScreen } from './src/screens/PracticeScreen';
+import { CalcBlitzScreen } from './src/screens/CalcBlitzScreen';
 import { FeedScreen } from './src/screens/FeedScreen';
 import { PracticeSplash } from './src/components/PracticeSplash';
 import {
@@ -717,19 +718,23 @@ function HomeScreen() {
           ]}
           pointerEvents={practiceTouchReady ? 'auto' : 'none'}
         >
-          <PracticeScreen
-            theme={theme}
-            isDark={isDark}
-            onToggleTheme={handleToggleTheme}
-            language={selectedLang}
-            onLanguageChange={setSelectedLang}
-            chapters={chapters}
-            topicCount={selectedCount}
-            onOpenTopics={handleOpenTopicsSheet}
-            liveElo={displayedElo}
-            onDeltaElo={handleDeltaElo}
-            onExit={handleExitPractice}
-          />
+          {activeMode.id === 'calc-blitz' ? (
+            <CalcBlitzScreen theme={theme} onExit={handleExitPractice} />
+          ) : (
+            <PracticeScreen
+              theme={theme}
+              isDark={isDark}
+              onToggleTheme={handleToggleTheme}
+              language={selectedLang}
+              onLanguageChange={setSelectedLang}
+              chapters={chapters}
+              topicCount={selectedCount}
+              onOpenTopics={handleOpenTopicsSheet}
+              liveElo={displayedElo}
+              onDeltaElo={handleDeltaElo}
+              onExit={handleExitPractice}
+            />
+          )}
         </Animated.View>
       ) : null}
 
