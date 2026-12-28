@@ -63,14 +63,16 @@ export const SkipOrSolveShareCard = React.memo(function SkipOrSolveShareCard({
 
   const badge = getJudgmentBadge(data.judgmentPct);
   const emerald = isDark ? '#3EB370' : '#2E7D4F';
-  const slate = isDark ? '#64A8CC' : '#2A6B8C';
+  const warmAccent = theme.accentCrimson;
   const neutralAccent = theme.textSecondary;
 
   const badgeColor =
     badge.tier === 'high'
       ? emerald
       : badge.tier === 'mid'
-        ? slate
+        ? isDark
+          ? '#E8A530'
+          : '#C97B0E'
         : neutralAccent;
   const badgeBg =
     badge.tier === 'high'
@@ -79,8 +81,8 @@ export const SkipOrSolveShareCard = React.memo(function SkipOrSolveShareCard({
         : 'rgba(46, 125, 79, 0.1)'
       : badge.tier === 'mid'
         ? isDark
-          ? 'rgba(100, 168, 204, 0.14)'
-          : 'rgba(42, 107, 140, 0.1)'
+          ? 'rgba(232, 165, 48, 0.13)'
+          : 'rgba(201, 123, 14, 0.09)'
         : isDark
           ? 'rgba(255, 255, 255, 0.055)'
           : 'rgba(30, 27, 24, 0.055)';
@@ -88,7 +90,9 @@ export const SkipOrSolveShareCard = React.memo(function SkipOrSolveShareCard({
     badge.tier === 'high'
       ? emerald
       : badge.tier === 'mid'
-        ? slate
+        ? isDark
+          ? '#E8A530'
+          : '#C97B0E'
         : theme.border;
 
   const cardLedge = isDark ? '#070609' : '#C9BFB2';
@@ -176,7 +180,7 @@ export const SkipOrSolveShareCard = React.memo(function SkipOrSolveShareCard({
           <View
             style={[
               styles.modeDot,
-              { backgroundColor: slate },
+              { backgroundColor: warmAccent },
             ]}
           />
           <Text style={[styles.modeBadgeText, { color: theme.textSecondary }]}>

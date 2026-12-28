@@ -17,9 +17,9 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
   Easing,
-  interpolateColor,
   useAnimatedStyle,
   useSharedValue,
+  withSequence,
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
@@ -27,7 +27,6 @@ import Svg, {
   Circle,
   Defs,
   Ellipse,
-  Line,
   RadialGradient,
   Stop,
 } from 'react-native-svg';
@@ -40,7 +39,7 @@ import {
   ChevronDown,
   ChevronUp,
   Clock,
-  Crosshair,
+  Flame,
   RotateCcw,
   Share2,
   Trophy,
@@ -66,18 +65,24 @@ import { ThemePalette } from '../theme/colors';
 import { hapticSelection, hapticSuccess, hapticWarning } from '../utils/haptics';
 
 type SkipPhase = 'setup' | 'playing' | 'result';
-type UserDecision = 'skip' | 'solve' | 'timeout';
+type PlaySubPhase = 'judge' | 'solving' | 'reveal';
+type UserDecision = 'skip' | 'solve_right' | 'solve_wrong' | 'bail' | 'timeout';
 
 interface RoundRecord {
   question: SkipQuestion;
   decision: UserDecision;
   correct: boolean;
+  yellowDelta: number;
 }
 
-interface FeedbackBannerState {
+interface RevealState {
   correct: boolean;
-  label: string;
+  title: string;
+  delta: number;
+  timeNote: string;
   reason: string;
+  pickedIndex?: number;
+  questionWasSkipped: boolean;
 }
 
 interface SkipResultSummary {
@@ -88,6 +93,7 @@ interface SkipResultSummary {
   trapsDodged: number;
   totalTraps: number;
   missedEasy: number;
+  finalYellow: number;
   isNewPb: boolean;
   records: RoundRecord[];
 }
@@ -99,18 +105,19 @@ interface SkipOrSolveScreenProps {
 
 const SET_SIZES: SkipSetSize[] = [5, 10, 15];
 const TIMER_SPEEDS: SkipTimerSec[] = [5, 8];
+const SOLVE_WINDOW_SEC = 15;
+const START_YELLOW = 100;
+const MAX_YELLOW = 250;
 const TRACK_PAD = 3;
-const SWIPE_THRESHOLD = 76;
-const AUTO_ADVANCE_MS = 1650;
+const SWIPE_THRESHOLD = 72;
+const REVEAL_AUTO_MS = 2100;
+const OPTION_LETTERS = ['A', 'B', 'C', 'D'] as const;
 
-function getReadableQuestionFont(text: string): {
-  fontSize: number;
-  lineHeight: number;
-} {
+function getQuestionType(text: string): { fontSize: number; lineHeight: number } {
   const len = text.length;
-  if (len <= 65) return { fontSize: 23, lineHeight: 33 };
-  if (len <= 115) return { fontSize: 20, lineHeight: 29 };
-  return { fontSize: 17.5, lineHeight: 26 };
+  if (len <= 60) return { fontSize: 25, lineHeight: 35 };
+  if (len <= 105) return { fontSize: 22, lineHeight: 31 };
+  return { fontSize: 19, lineHeight: 28 };
 }
 
 interface SegmentedOptionRailProps<T extends number> {
@@ -163,8 +170,6 @@ function SegmentedOptionRail<T extends number>({
     transform: [{ translateX: thumbX.value }],
   }));
 
-  const activeInk = theme.isDark ? '#0D1317' : '#FAF8F4';
-
   return (
     <View
       onLayout={handleLayout}
@@ -204,7 +209,7 @@ function SegmentedOptionRail<T extends number>({
               style={[
                 styles.railLabel,
                 {
-                  color: active ? activeInk : theme.textSecondary,
+                  color: active ? '#FAF8F4' : theme.textSecondary,
                   fontFamily: active
                     ? 'PlusJakartaSans_800ExtraBold'
                     : 'PlusJakartaSans_600SemiBold',
@@ -220,23 +225,17 @@ function SegmentedOptionRail<T extends number>({
   );
 }
 
-/**
- * Pure radial-lit Knight medallion echoing Calc Blitz & Home, accented with
- * Skip-or-Solve's signature tactical slate-blue (#64A8CC dark / #2A6B8C light).
- */
 const SkipMedallion = React.memo(function SkipMedallion({
   theme,
   size,
   progress,
-  accent,
 }: {
   theme: ThemePalette;
   size: number;
   progress: number;
-  accent: string;
 }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
-  const gradId = `sosMed-${uid}`;
+  const gradId = `sosWarm-${uid}`;
   const center = size / 2;
   const strokeW = 4.5;
   const radius = center - strokeW - 5;
@@ -247,6 +246,7 @@ const SkipMedallion = React.memo(function SkipMedallion({
   const tipAngle = clamped * 2 * Math.PI - Math.PI / 2;
   const tipX = center + radius * Math.cos(tipAngle);
   const tipY = center + radius * Math.sin(tipAngle);
+  const accent = theme.accentCrimson;
 
   return (
     <View
@@ -314,7 +314,7 @@ const SkipMedallion = React.memo(function SkipMedallion({
           strokeLinecap="round"
           transform={`rotate(-90 ${center} ${center})`}
         />
-        <Circle cx={tipX} cy={tipY} r={strokeW * 1.9} fill={accent} opacity={0.2} />
+        <Circle cx={tipX} cy={tipY} r={strokeW * 1.9} fill={accent} opacity={0.18} />
         <Circle cx={tipX} cy={tipY} r={strokeW * 0.95} fill={accent} />
       </Svg>
 
@@ -324,83 +324,37 @@ const SkipMedallion = React.memo(function SkipMedallion({
 });
 
 /**
- * Subtle tactical crosshair motif etched cleanly into the right edge of the
- * Start Drill launch card (Skip-or-Solve equivalent of Calc Blitz's Braun mark).
+ * Full-screen swipe handler so dragging left (SKIP) or right (SOLVE) works
+ * literally anywhere across the screen during judge phase.
  */
-const CrosshairLaunchMark = React.memo(function CrosshairLaunchMark({
-  ink,
-  accent,
-}: {
-  ink: string;
-  accent: string;
-}) {
-  return (
-    <Svg
-      width={92}
-      height={92}
-      viewBox="0 0 92 92"
-      style={styles.launchMark}
-      pointerEvents="none"
-    >
-      <Circle
-        cx={56}
-        cy={46}
-        r={32}
-        fill="none"
-        stroke={ink}
-        strokeOpacity={0.07}
-        strokeWidth={1.2}
-      />
-      <Circle
-        cx={56}
-        cy={46}
-        r={18}
-        fill="none"
-        stroke={accent}
-        strokeOpacity={0.35}
-        strokeWidth={1.3}
-      />
-      <Line x1={56} y1={8} x2={56} y2={26} stroke={ink} strokeOpacity={0.14} strokeWidth={1.2} />
-      <Line x1={56} y1={66} x2={56} y2={84} stroke={ink} strokeOpacity={0.14} strokeWidth={1.2} />
-      <Line x1={18} y1={46} x2={36} y2={46} stroke={ink} strokeOpacity={0.14} strokeWidth={1.2} />
-      <Line x1={76} y1={46} x2={92} y2={46} stroke={ink} strokeOpacity={0.14} strokeWidth={1.2} />
-      <Circle cx={56} cy={46} r={3.5} fill={accent} opacity={0.85} />
-    </Svg>
-  );
-});
-
-/**
- * Full-screen swipe surface so dragging ANYWHERE on the play area tilts and
- * commits left (SKIP) or right (SOLVE). Kept pure for React Compiler lint safety.
- */
-const FullScreenSwipeCanvas = React.memo(function FullScreenSwipeCanvas({
+const FullScreenSwipeStage = React.memo(function FullScreenSwipeStage({
   panX,
-  disabled,
-  onSwipeDecision,
+  enabled,
+  onSwipe,
   children,
 }: {
   panX: RNAnimated.Value;
-  disabled: boolean;
-  onSwipeDecision: (decision: 'skip' | 'solve') => void;
+  enabled: boolean;
+  onSwipe: (dir: 'skip' | 'solve') => void;
   children: React.ReactNode;
 }) {
-  const panResponder = useMemo(
+  const responder = useMemo(
     () =>
       PanResponder.create({
         onMoveShouldSetPanResponder: (_, g) =>
-          !disabled &&
+          enabled &&
           Math.abs(g.dx) > 10 &&
-          Math.abs(g.dx) > Math.abs(g.dy) * 1.15,
+          Math.abs(g.dx) > Math.abs(g.dy) * 1.1,
         onPanResponderMove: (_, g) => {
-          if (disabled) return;
+          if (!enabled) return;
           panX.setValue(g.dx);
         },
         onPanResponderRelease: (_, g) => {
-          if (disabled) return;
-          if (g.dx <= -SWIPE_THRESHOLD || (g.dx < -38 && g.vx < -0.55)) {
-            onSwipeDecision('skip');
-          } else if (g.dx >= SWIPE_THRESHOLD || (g.dx > 38 && g.vx > 0.55)) {
-            onSwipeDecision('solve');
+          if (!enabled) return;
+          if (g.dx <= -SWIPE_THRESHOLD || (g.dx < -34 && g.vx < -0.5)) {
+            onSwipe('skip');
+          } else if (g.dx >= SWIPE_THRESHOLD || (g.dx > 34 && g.vx > 0.5)) {
+            onSwipe('solve');
           } else {
             RNAnimated.spring(panX, {
               toValue: 0,
@@ -411,7 +365,7 @@ const FullScreenSwipeCanvas = React.memo(function FullScreenSwipeCanvas({
           }
         },
         onPanResponderTerminate: () => {
-          if (disabled) return;
+          if (!enabled) return;
           RNAnimated.spring(panX, {
             toValue: 0,
             damping: 18,
@@ -420,20 +374,23 @@ const FullScreenSwipeCanvas = React.memo(function FullScreenSwipeCanvas({
           }).start();
         },
       }),
-    [disabled, onSwipeDecision, panX]
+    [enabled, onSwipe, panX]
   );
 
   return (
-    <View style={styles.fullSwipeZone} {...panResponder.panHandlers}>
+    <View style={styles.fullSwipeStage} {...responder.panHandlers}>
       {children}
     </View>
   );
 });
 
 /**
- * Skip-or-Solve tactical judgment drill with its own slate-blue identity
- * (#64A8CC dark / #2A6B8C light), clear instructions on setup, full-screen
- * swipe play area, ultra-readable typography, and clean collectible result card.
+ * High-risk, high-reward Skip-or-Solve game (zero blue!).
+ * - Warm obsidian, parchment, terracotta accent, and a live surging/crashing
+ *   golden yellow score meter (starts at 100).
+ * - Swipe anywhere left (SKIP) → question fades out cleanly so you can read why.
+ * - Swipe anywhere right (SOLVE) → commits to real 4-option MCQ solve under 15s
+ *   for big yellow swings (+25/+40 or harsh −25/−45 crash!).
  */
 export function SkipOrSolveScreen({ theme, onExit }: SkipOrSolveScreenProps) {
   const insets = useSafeAreaInsets();
@@ -441,6 +398,7 @@ export function SkipOrSolveScreen({ theme, onExit }: SkipOrSolveScreenProps) {
   const isCompact = screenHeight < 710;
 
   const [phase, setPhase] = useState<SkipPhase>('setup');
+  const [subPhase, setSubPhase] = useState<PlaySubPhase>('judge');
   const [setSize, setSetSize] = useState<SkipSetSize>(10);
   const [timerSec, setTimerSec] = useState<SkipTimerSec>(5);
   const [stats, setStats] = useState<SkipOrSolveStats>(() => loadSkipStats());
@@ -448,7 +406,9 @@ export function SkipOrSolveScreen({ theme, onExit }: SkipOrSolveScreenProps) {
   const [deck, setDeck] = useState<SkipQuestion[]>([]);
   const [currentIdx, setCurrentIdx] = useState(0);
   const [timeLeftMs, setTimeLeftMs] = useState<number>(5000);
-  const [feedback, setFeedback] = useState<FeedbackBannerState | null>(null);
+  const [yellowScore, setYellowScore] = useState<number>(START_YELLOW);
+  const [deltaPop, setDeltaPop] = useState<string>('');
+  const [reveal, setReveal] = useState<RevealState | null>(null);
   const [result, setResult] = useState<SkipResultSummary | null>(null);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [isSharing, setIsSharing] = useState(false);
@@ -458,6 +418,7 @@ export function SkipOrSolveScreen({ theme, onExit }: SkipOrSolveScreenProps) {
   const idxRef = useRef(0);
   const timerSecRef = useRef<SkipTimerSec>(5);
   const setSizeRef = useRef<SkipSetSize>(10);
+  const yellowRef = useRef(START_YELLOW);
   const recordsRef = useRef<RoundRecord[]>([]);
   const lockedRef = useRef(false);
   const runningRef = useRef(false);
@@ -466,30 +427,33 @@ export function SkipOrSolveScreen({ theme, onExit }: SkipOrSolveScreenProps) {
   const advanceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [panX] = useState(() => new RNAnimated.Value(0));
-  const [cardOpacity] = useState(() => new RNAnimated.Value(1));
+  const [qOpacity] = useState(() => new RNAnimated.Value(1));
 
-  const timerProgress = useSharedValue(1);
+  const yellowBarSV = useSharedValue(START_YELLOW / MAX_YELLOW);
+  const yellowShakeX = useSharedValue(0);
+  const deltaOpacitySV = useSharedValue(0);
+  const deltaYSV = useSharedValue(0);
   const ctaPressSV = useSharedValue(0);
   const sharePressSV = useSharedValue(0);
 
-  // Distinct tactical slate-blue accent for Skip-or-Solve (vs Calc Blitz amber)
-  const slate = theme.isDark ? '#64A8CC' : '#2A6B8C';
-  const slateSoft = theme.isDark
-    ? 'rgba(100, 168, 204, 0.14)'
-    : 'rgba(42, 107, 140, 0.1)';
+  // Zero blue: warm terracotta + dramatic surging gold yellow + semantic emerald/crimson
+  const terracotta = theme.accentCrimson;
+  const gold = theme.isDark ? '#F0AD3A' : '#C97B0E';
+  const goldSoft = theme.isDark
+    ? 'rgba(240, 173, 58, 0.14)'
+    : 'rgba(201, 123, 14, 0.1)';
   const emerald = theme.isDark ? '#3EB370' : '#2E7D4F';
   const emeraldBg = theme.isDark
-    ? 'rgba(62, 179, 112, 0.15)'
+    ? 'rgba(62, 179, 112, 0.14)'
     : 'rgba(46, 125, 79, 0.1)';
   const crimson = theme.isDark ? '#D06259' : '#A93F39';
   const crimsonBg = theme.isDark
-    ? 'rgba(208, 98, 89, 0.15)'
+    ? 'rgba(208, 98, 89, 0.14)'
     : 'rgba(169, 63, 57, 0.1)';
   const ctaBg = theme.isDark ? '#EFECE6' : '#1E1B18';
   const ctaLedge = theme.isDark ? '#B7AEA0' : '#090807';
   const ctaBorder = theme.isDark ? '#E2DBD0' : '#2D2926';
   const ctaInk = theme.isDark ? '#141215' : '#FAF8F4';
-  const ctaMuted = theme.isDark ? '#6C655D' : '#A8A29E';
 
   const clearTimers = useCallback(() => {
     if (tickRef.current) {
@@ -501,6 +465,42 @@ export function SkipOrSolveScreen({ theme, onExit }: SkipOrSolveScreenProps) {
       advanceRef.current = null;
     }
   }, []);
+
+  const applyYellowDelta = useCallback(
+    (delta: number) => {
+      const next = Math.max(0, yellowRef.current + delta);
+      yellowRef.current = next;
+      setYellowScore(next);
+
+      const ratio = Math.min(1, Math.max(0.03, next / MAX_YELLOW));
+      yellowBarSV.set(
+        withTiming(ratio, {
+          duration: 320,
+          easing: Easing.bezier(0.22, 1, 0.36, 1),
+        })
+      );
+
+      setDeltaPop(delta >= 0 ? `+${delta}` : `${delta}`);
+      deltaOpacitySV.set(1);
+      deltaYSV.set(0);
+      deltaYSV.set(
+        withTiming(-16, { duration: 680, easing: Easing.out(Easing.cubic) })
+      );
+      deltaOpacitySV.set(withTiming(0, { duration: 750 }));
+
+      if (delta < 0) {
+        yellowShakeX.set(
+          withSequence(
+            withTiming(-6, { duration: 38 }),
+            withTiming(6, { duration: 48 }),
+            withTiming(-4, { duration: 38 }),
+            withTiming(0, { duration: 38 })
+          )
+        );
+      }
+    },
+    [deltaOpacitySV, deltaYSV, yellowBarSV, yellowShakeX]
+  );
 
   const finalizeRun = useCallback(() => {
     runningRef.current = false;
@@ -541,10 +541,11 @@ export function SkipOrSolveScreen({ theme, onExit }: SkipOrSolveScreenProps) {
       trapsDodged,
       totalTraps,
       missedEasy,
+      finalYellow: yellowRef.current,
       isNewPb: saved.isNewPb,
       records: [...recs],
     });
-    setFeedback(null);
+    setReveal(null);
     setReviewOpen(false);
     setPhase('result');
   }, [clearTimers]);
@@ -565,21 +566,31 @@ export function SkipOrSolveScreen({ theme, onExit }: SkipOrSolveScreenProps) {
     idxRef.current = nextIdx;
     lockedRef.current = false;
     panX.setValue(0);
-    cardOpacity.setValue(0);
+    qOpacity.setValue(0);
+    setReveal(null);
     setTimeLeftMs(timerSecRef.current * 1000);
-    setFeedback(null);
     setCurrentIdx(nextIdx);
-    RNAnimated.timing(cardOpacity, {
+    setSubPhase('judge');
+
+    RNAnimated.timing(qOpacity, {
       toValue: 1,
       duration: 150,
       easing: RNEasing.out(RNEasing.cubic),
       useNativeDriver: true,
     }).start();
-  }, [cardOpacity, finalizeRun, panX]);
+  }, [finalizeRun, panX, qOpacity]);
 
-  const handleJudge = useCallback(
-    (decision: UserDecision) => {
-      if (!runningRef.current || lockedRef.current) return;
+  const commitReveal = useCallback(
+    (
+      decision: UserDecision,
+      correct: boolean,
+      title: string,
+      delta: number,
+      timeNote: string,
+      reason: string,
+      questionWasSkipped: boolean,
+      pickedIndex?: number
+    ) => {
       const q = deckRef.current[idxRef.current];
       if (!q) return;
 
@@ -589,70 +600,190 @@ export function SkipOrSolveScreen({ theme, onExit }: SkipOrSolveScreenProps) {
         tickRef.current = null;
       }
 
-      const frozenFrac = Math.max(
-        0,
-        Math.min(1, (endTimeRef.current - Date.now()) / (timerSecRef.current * 1000))
-      );
-      timerProgress.set(frozenFrac);
+      recordsRef.current.push({
+        question: q,
+        decision,
+        correct,
+        yellowDelta: delta,
+      });
 
-      const isCorrect =
-        (decision === 'skip' && q.shouldSkip) ||
-        (decision === 'solve' && !q.shouldSkip);
+      applyYellowDelta(delta);
+      if (correct) hapticSuccess();
+      else hapticWarning();
 
-      recordsRef.current.push({ question: q, decision, correct: isCorrect });
+      // Fade the question smoothly away so the player can cleanly read WHY
+      RNAnimated.timing(qOpacity, {
+        toValue: 0,
+        duration: 130,
+        easing: RNEasing.out(RNEasing.quad),
+        useNativeDriver: true,
+      }).start();
 
-      let label: string;
-      if (decision === 'timeout') {
-        label = q.shouldSkip
-          ? `TIME'S UP · TRAP ~${q.estTimeSec}s`
-          : `TIME'S UP · EASY ~${q.estTimeSec}s`;
-      } else if (isCorrect && q.shouldSkip) {
-        label = `TRAP DODGED · +${q.estTimeSec}s saved`;
-      } else if (isCorrect && !q.shouldSkip) {
-        label = `GOOD PICK · ~${q.estTimeSec}s`;
-      } else if (!isCorrect && q.shouldSkip) {
-        label = `TIME TRAP · ~${q.estTimeSec}s`;
-      } else {
-        label = `FREE MARK LOST · ~${q.estTimeSec}s`;
+      setReveal({
+        correct,
+        title,
+        delta,
+        timeNote,
+        reason,
+        pickedIndex,
+        questionWasSkipped,
+      });
+      setSubPhase('reveal');
+      advanceRef.current = setTimeout(advanceToNext, REVEAL_AUTO_MS);
+    },
+    [advanceToNext, applyYellowDelta, qOpacity]
+  );
+
+  // Triggered when player swipes left/right or taps SKIP / SOLVE
+  const handleJudgeAction = useCallback(
+    (action: 'skip' | 'solve' | 'timeout') => {
+      if (!runningRef.current || lockedRef.current) return;
+      const q = deckRef.current[idxRef.current];
+      if (!q) return;
+
+      if (action === 'solve') {
+        // High-risk commit: transition cleanly into REAL 4-option solve under 15s!
+        hapticSelection();
+        panX.setValue(0);
+        setTimeLeftMs(SOLVE_WINDOW_SEC * 1000);
+        setSubPhase('solving');
+        return;
       }
 
-      if (isCorrect) {
-        hapticSuccess();
-      } else {
-        hapticWarning();
-      }
-
-      if (decision !== 'timeout') {
-        const targetX =
-          decision === 'skip' ? -screenWidth * 1.1 : screenWidth * 1.1;
+      if (action === 'skip') {
         RNAnimated.timing(panX, {
-          toValue: targetX,
-          duration: 190,
+          toValue: -screenWidth * 0.9,
+          duration: 180,
           easing: RNEasing.out(RNEasing.cubic),
           useNativeDriver: true,
         }).start();
+
+        if (q.shouldSkip) {
+          commitReveal(
+            'skip',
+            true,
+            'SMART SKIP',
+            12,
+            `Saved ~${q.estTimeSec}s`,
+            q.reason,
+            true
+          );
+        } else {
+          commitReveal(
+            'skip',
+            false,
+            'MISSED EASY MARK',
+            -12,
+            `Only took ~${q.estTimeSec}s`,
+            q.reason,
+            true
+          );
+        }
+        return;
       }
 
-      setFeedback({ correct: isCorrect, label, reason: q.reason });
-      advanceRef.current = setTimeout(advanceToNext, AUTO_ADVANCE_MS);
+      // Timeout during initial judgment window
+      commitReveal(
+        'timeout',
+        false,
+        q.shouldSkip ? 'STALLED ON TRAP' : 'TOO SLOW',
+        q.shouldSkip ? -30 : -20,
+        `~${q.estTimeSec}s question`,
+        q.reason,
+        true
+      );
     },
-    [advanceToNext, panX, screenWidth, timerProgress]
+    [commitReveal, panX, screenWidth]
   );
 
-  // Per-question countdown effect
+  // Triggered when player picks one of the 4 MCQ options after committing to SOLVE
+  const handlePickOption = useCallback(
+    (optIndex: number) => {
+      if (!runningRef.current || lockedRef.current) return;
+      const q = deckRef.current[idxRef.current];
+      if (!q) return;
+
+      const isRight = optIndex === q.correctIndex;
+      if (isRight) {
+        if (q.shouldSkip) {
+          commitReveal(
+            'solve_right',
+            true,
+            'CLUTCH SOLVE',
+            40,
+            `Beat a ~${q.estTimeSec}s trap!`,
+            q.reason,
+            false,
+            optIndex
+          );
+        } else {
+          commitReveal(
+            'solve_right',
+            true,
+            'GREAT PICK',
+            25,
+            `Fast ~${q.estTimeSec}s scorer`,
+            q.reason,
+            false,
+            optIndex
+          );
+        }
+      } else {
+        if (q.shouldSkip) {
+          commitReveal(
+            'solve_wrong',
+            false,
+            'TRAPPED',
+            -45,
+            `Costly ~${q.estTimeSec}s sink`,
+            q.reason,
+            false,
+            optIndex
+          );
+        } else {
+          commitReveal(
+            'solve_wrong',
+            false,
+            'WRONG ANSWER',
+            -25,
+            `Answer: ${q.options[q.correctIndex]}`,
+            q.reason,
+            false,
+            optIndex
+          );
+        }
+      }
+    },
+    [commitReveal]
+  );
+
+  // Mid-solve bail out (better than eating a full −45 crash!)
+  const handleBailOut = useCallback(() => {
+    if (!runningRef.current || lockedRef.current) return;
+    const q = deckRef.current[idxRef.current];
+    if (!q) return;
+    commitReveal(
+      'bail',
+      q.shouldSkip,
+      q.shouldSkip ? 'GOOD BAIL' : 'BAILED EARLY',
+      q.shouldSkip ? -8 : -15,
+      q.shouldSkip ? 'Cut losses before the sink' : `Was only ~${q.estTimeSec}s`,
+      q.reason,
+      true
+    );
+  }, [commitReveal]);
+
+  // Countdown effect for BOTH 'judge' (5s/8s) and 'solving' (15s)
   useEffect(() => {
-    if (phase !== 'playing' || feedback) return;
+    if (phase !== 'playing' || subPhase === 'reveal') return;
     if (tickRef.current) {
       clearInterval(tickRef.current);
       tickRef.current = null;
     }
-    const totalMs = timerSecRef.current * 1000;
-    endTimeRef.current = Date.now() + totalMs;
 
-    timerProgress.set(1);
-    timerProgress.set(
-      withTiming(0, { duration: totalMs, easing: Easing.linear })
-    );
+    const durSec = subPhase === 'solving' ? SOLVE_WINDOW_SEC : timerSecRef.current;
+    const totalMs = durSec * 1000;
+    endTimeRef.current = Date.now() + totalMs;
 
     let lastTenths = Math.ceil(totalMs / 100);
     tickRef.current = setInterval(() => {
@@ -664,7 +795,22 @@ export function SkipOrSolveScreen({ theme, onExit }: SkipOrSolveScreenProps) {
         setTimeLeftMs(tenths * 100);
       }
       if (rem <= 0) {
-        handleJudge('timeout');
+        if (subPhase === 'solving') {
+          const q = deckRef.current[idxRef.current];
+          if (q) {
+            commitReveal(
+              'timeout',
+              false,
+              q.shouldSkip ? 'TIME TRAP CRASH' : 'SOLVE TIMED OUT',
+              q.shouldSkip ? -45 : -25,
+              `~${q.estTimeSec}s needed`,
+              q.reason,
+              false
+            );
+          }
+        } else {
+          handleJudgeAction('timeout');
+        }
       }
     }, 60);
 
@@ -674,7 +820,7 @@ export function SkipOrSolveScreen({ theme, onExit }: SkipOrSolveScreenProps) {
         tickRef.current = null;
       }
     };
-  }, [currentIdx, feedback, handleJudge, phase, timerProgress]);
+  }, [commitReveal, currentIdx, handleJudgeAction, phase, subPhase]);
 
   const startRun = useCallback(() => {
     clearTimers();
@@ -683,20 +829,37 @@ export function SkipOrSolveScreen({ theme, onExit }: SkipOrSolveScreenProps) {
     idxRef.current = 0;
     timerSecRef.current = timerSec;
     setSizeRef.current = setSize;
+    yellowRef.current = START_YELLOW;
     recordsRef.current = [];
     lockedRef.current = false;
     runningRef.current = true;
 
     panX.setValue(0);
-    cardOpacity.setValue(1);
+    qOpacity.setValue(1);
+    yellowBarSV.set(START_YELLOW / MAX_YELLOW);
+    yellowShakeX.set(0);
+    deltaOpacitySV.set(0);
+
     setDeck(newDeck);
     setCurrentIdx(0);
+    setYellowScore(START_YELLOW);
+    setDeltaPop('');
     setTimeLeftMs(timerSec * 1000);
-    setFeedback(null);
+    setReveal(null);
     setResult(null);
     setReviewOpen(false);
+    setSubPhase('judge');
     setPhase('playing');
-  }, [cardOpacity, clearTimers, panX, setSize, timerSec]);
+  }, [
+    clearTimers,
+    deltaOpacitySV,
+    panX,
+    qOpacity,
+    setSize,
+    timerSec,
+    yellowBarSV,
+    yellowShakeX,
+  ]);
 
   useEffect(() => {
     return () => {
@@ -743,48 +906,23 @@ export function SkipOrSolveScreen({ theme, onExit }: SkipOrSolveScreenProps) {
       throw new Error('File sharing unavailable');
     } catch {
       await Share.share({
-        message: `Skip-or-Solve · ${result.setSize} Qs (${result.timerSec}s)\nJudgment: ${result.judgmentPct}%\nTime Saved: ${formatSavedTime(result.timeSavedSec)} · Traps Dodged: ${result.trapsDodged}/${result.totalTraps}`,
+        message: `Skip-or-Solve · ${result.setSize} Qs (${result.timerSec}s)\nJudgment: ${result.judgmentPct}% · Final Stake: ${result.finalYellow}\nTime Saved: ${formatSavedTime(result.timeSavedSec)} · Traps Dodged: ${result.trapsDodged}/${result.totalTraps}`,
       }).catch(() => {});
     } finally {
       setIsSharing(false);
     }
   }, [isSharing, result]);
 
-  const cardRotate = panX.interpolate({
-    inputRange: [-220, 0, 220],
-    outputRange: ['-7deg', '0deg', '7deg'],
-    extrapolate: 'clamp',
-  });
-  const skipOverlayOpacity = panX.interpolate({
-    inputRange: [-110, -22, 0],
-    outputRange: [1, 0.2, 0],
-    extrapolate: 'clamp',
-  });
-  const solveOverlayOpacity = panX.interpolate({
-    inputRange: [0, 22, 110],
-    outputRange: [0, 0.2, 1],
-    extrapolate: 'clamp',
-  });
-  const leftEdgeGlow = panX.interpolate({
-    inputRange: [-120, -18, 0],
-    outputRange: [0.85, 0.25, 0],
-    extrapolate: 'clamp',
-  });
-  const rightEdgeGlow = panX.interpolate({
-    inputRange: [0, 18, 120],
-    outputRange: [0, 0.25, 0.85],
-    extrapolate: 'clamp',
-  });
-
-  const timerBarStyle = useAnimatedStyle(() => ({
-    transform: [{ scaleX: timerProgress.value }],
-    backgroundColor: interpolateColor(
-      timerProgress.value,
-      [0, 0.35, 1],
-      [crimson, crimson, slate]
-    ),
+  const yellowBarStyle = useAnimatedStyle(() => ({
+    transform: [{ scaleX: yellowBarSV.value }],
   }));
-
+  const yellowWrapStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: yellowShakeX.value }],
+  }));
+  const deltaPopStyle = useAnimatedStyle(() => ({
+    opacity: deltaOpacitySV.value,
+    transform: [{ translateY: deltaYSV.value }],
+  }));
   const ctaFaceStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: ctaPressSV.value * 4 }],
   }));
@@ -805,15 +943,32 @@ export function SkipOrSolveScreen({ theme, onExit }: SkipOrSolveScreenProps) {
     sharePressSV.set(withSpring(0, { damping: 17, stiffness: 420 }));
   }, [sharePressSV]);
 
+  const skipTint = panX.interpolate({
+    inputRange: [-130, -20, 0],
+    outputRange: [0.95, 0.25, 0],
+    extrapolate: 'clamp',
+  });
+  const solveTint = panX.interpolate({
+    inputRange: [0, 20, 130],
+    outputRange: [0, 0.25, 0.95],
+    extrapolate: 'clamp',
+  });
+  const dragRotate = panX.interpolate({
+    inputRange: [-240, 0, 240],
+    outputRange: ['-6deg', '0deg', '6deg'],
+    extrapolate: 'clamp',
+  });
+
   const activeQ = deck[currentIdx];
-  const isUrgent = timeLeftMs <= 2000;
-  const heroRingSize = isCompact ? 148 : 174;
+  const isUrgent = subPhase !== 'reveal' && timeLeftMs <= (subPhase === 'solving' ? 4000 : 2000);
+  const heroRingSize = isCompact ? 148 : 172;
+  const deltaIsPositive = deltaPop.startsWith('+');
 
   // ══════════════════════════════════════════════════════════════════
-  // PLAYING PHASE (Full-screen swipe anywhere + ultra-readable card)
+  // PLAYING PHASE (Yellow high-risk bar + Full-screen swipe OR MCQ Solve)
   // ══════════════════════════════════════════════════════════════════
   if (phase === 'playing' && activeQ) {
-    const qFont = getReadableQuestionFont(activeQ.text);
+    const qType = getQuestionType(activeQ.text);
 
     return (
       <View
@@ -821,53 +976,38 @@ export function SkipOrSolveScreen({ theme, onExit }: SkipOrSolveScreenProps) {
           styles.root,
           {
             paddingTop: Math.max(insets.top, 8),
-            paddingBottom: Math.max(insets.bottom, 12) + 4,
+            paddingBottom: Math.max(insets.bottom, 12) + 6,
           },
         ]}
       >
-        {/* Top bar: X exit + depleting slate-blue timer bar + Q counter */}
+        {/* Top HUD: X exit | Live Golden Score Bar | Clock & Q count */}
         <View style={styles.playTopWrap}>
-          <View
-            style={[
-              styles.timerTrack,
-              {
-                backgroundColor: theme.isDark
-                  ? 'rgba(255, 255, 255, 0.08)'
-                  : 'rgba(30, 27, 24, 0.09)',
-              },
-            ]}
-          >
-            <Animated.View style={[styles.timerFill, timerBarStyle]} />
-          </View>
-
           <View style={styles.hudRow}>
-            <View style={styles.hudSideLeft}>
-              <Pressable
-                onPress={() => {
-                  runningRef.current = false;
-                  clearTimers();
-                  setPhase('setup');
-                }}
-                hitSlop={10}
-                style={({ pressed }) => [
-                  styles.exitBtn,
-                  {
-                    backgroundColor: theme.surface,
-                    borderColor: theme.border,
-                    opacity: pressed ? 0.65 : 1,
-                  },
-                ]}
-                accessibilityLabel="Exit drill"
-              >
-                <X size={16} color={theme.textSecondary} strokeWidth={2.2} />
-              </Pressable>
-            </View>
+            <Pressable
+              onPress={() => {
+                runningRef.current = false;
+                clearTimers();
+                setPhase('setup');
+              }}
+              hitSlop={10}
+              style={({ pressed }) => [
+                styles.exitBtn,
+                {
+                  backgroundColor: theme.surface,
+                  borderColor: theme.border,
+                  opacity: pressed ? 0.65 : 1,
+                },
+              ]}
+              accessibilityLabel="Exit drill"
+            >
+              <X size={16} color={theme.textSecondary} strokeWidth={2.2} />
+            </Pressable>
 
-            <View style={styles.clockCenter}>
+            <View style={styles.clockWrap}>
               <Clock
-                size={14}
-                color={isUrgent ? crimson : slate}
-                strokeWidth={2.4}
+                size={13.5}
+                color={isUrgent ? crimson : theme.textSecondary}
+                strokeWidth={2.3}
               />
               <Text
                 style={[
@@ -875,237 +1015,404 @@ export function SkipOrSolveScreen({ theme, onExit }: SkipOrSolveScreenProps) {
                   { color: isUrgent ? crimson : theme.textPrimary },
                 ]}
               >
-                {(timeLeftMs / 1000).toFixed(1)}s
+                {subPhase === 'reveal'
+                  ? '—'
+                  : `${(timeLeftMs / 1000).toFixed(1)}s`}
               </Text>
             </View>
 
-            <View style={styles.hudSideRight}>
-              <Text style={[styles.qCountText, { color: theme.textSecondary }]}>
-                {currentIdx + 1} / {deck.length}
-              </Text>
-            </View>
+            <Text style={[styles.qCounter, { color: theme.textSecondary }]}>
+              {currentIdx + 1}/{deck.length}
+            </Text>
           </View>
-        </View>
 
-        {/* FULL-SCREEN SWIPE AREA (swipe left = SKIP, swipe right = SOLVE anywhere) */}
-        <FullScreenSwipeCanvas
-          panX={panX}
-          disabled={Boolean(feedback)}
-          onSwipeDecision={handleJudge}
-        >
-          {/* Subtle glowing edge rails while dragging left/right */}
-          <RNAnimated.View
-            pointerEvents="none"
-            style={[
-              styles.edgeGlowLeft,
-              { backgroundColor: crimson, opacity: leftEdgeGlow },
-            ]}
-          />
-          <RNAnimated.View
-            pointerEvents="none"
-            style={[
-              styles.edgeGlowRight,
-              { backgroundColor: emerald, opacity: rightEdgeGlow },
-            ]}
-          />
-
-          <View style={styles.playContentCol}>
-            {/* Generous, spacious, ultra-readable Question Card */}
-            <RNAnimated.View
+          {/* High-Risk High-Reward GOLDEN YELLOW Stake Bar */}
+          <Animated.View style={[styles.yellowMeterWrap, yellowWrapStyle]}>
+            <View style={styles.yellowMetaRow}>
+              <View style={styles.yellowLabelRow}>
+                <Flame size={12.5} color={gold} strokeWidth={2.4} />
+                <Text style={[styles.yellowScoreText, { color: gold }]}>
+                  {yellowScore}
+                </Text>
+                <Animated.Text
+                  style={[
+                    styles.deltaPopText,
+                    { color: deltaIsPositive ? emerald : crimson },
+                    deltaPopStyle,
+                  ]}
+                >
+                  {deltaPop}
+                </Animated.Text>
+              </View>
+              <Text style={[styles.yellowRightHint, { color: theme.textMuted }]}>
+                {subPhase === 'solving'
+                  ? 'SOLVING · +25/+40 or −25/−45'
+                  : 'Skip safe · Solve high risk'}
+              </Text>
+            </View>
+            <View
               style={[
-                styles.swipeCardWrap,
+                styles.yellowTrack,
                 {
-                  opacity: cardOpacity,
-                  transform: [{ translateX: panX }, { rotate: cardRotate }],
+                  backgroundColor: theme.isDark
+                    ? 'rgba(255, 255, 255, 0.08)'
+                    : 'rgba(30, 27, 24, 0.1)',
                 },
               ]}
             >
-              <Pressable
-                onPress={feedback ? advanceToNext : undefined}
+              <Animated.View
                 style={[
-                  styles.questionCard,
+                  styles.yellowFill,
+                  { backgroundColor: gold },
+                  yellowBarStyle,
+                ]}
+              />
+            </View>
+          </Animated.View>
+        </View>
+
+        {/* FULL-SCREEN INTERACTIVE STAGE */}
+        <FullScreenSwipeStage
+          panX={panX}
+          enabled={subPhase === 'judge'}
+          onSwipe={handleJudgeAction}
+        >
+          {/* Subtle edge glows when dragging left/right */}
+          {subPhase === 'judge' ? (
+            <>
+              <RNAnimated.View
+                pointerEvents="none"
+                style={[
+                  styles.edgeGlowLeft,
+                  { backgroundColor: terracotta, opacity: skipTint },
+                ]}
+              />
+              <RNAnimated.View
+                pointerEvents="none"
+                style={[
+                  styles.edgeGlowRight,
+                  { backgroundColor: gold, opacity: solveTint },
+                ]}
+              />
+            </>
+          ) : null}
+
+          {subPhase === 'reveal' && reveal ? (
+            /* CLEAN INVISIBLE-QUESTION VERDICT VIEW — zero distraction so player reads WHY */
+            <Pressable style={styles.revealStage} onPress={advanceToNext}>
+              <View
+                style={[
+                  styles.revealIconRing,
                   {
-                    backgroundColor: theme.isDark ? '#17161D' : '#FAF8F4',
-                    borderColor: theme.border,
+                    backgroundColor: reveal.correct ? emeraldBg : crimsonBg,
+                    borderColor: reveal.correct ? emerald : crimson,
                   },
                 ]}
               >
-                <RNAnimated.View
-                  pointerEvents="none"
-                  style={[
-                    styles.dragStamp,
-                    styles.dragStampSkip,
-                    {
-                      opacity: skipOverlayOpacity,
-                      borderColor: crimson,
-                      backgroundColor: theme.isDark ? '#241414' : '#FCECEB',
-                    },
-                  ]}
-                >
-                  <Text style={[styles.dragStampText, { color: crimson }]}>
-                    SKIP
-                  </Text>
-                </RNAnimated.View>
+                {reveal.correct ? (
+                  <Check size={28} color={emerald} strokeWidth={2.7} />
+                ) : (
+                  <X size={28} color={crimson} strokeWidth={2.7} />
+                )}
+              </View>
 
-                <RNAnimated.View
-                  pointerEvents="none"
-                  style={[
-                    styles.dragStamp,
-                    styles.dragStampSolve,
-                    {
-                      opacity: solveOverlayOpacity,
-                      borderColor: emerald,
-                      backgroundColor: theme.isDark ? '#122219' : '#E7F6EC',
-                    },
-                  ]}
-                >
-                  <Text style={[styles.dragStampText, { color: emerald }]}>
-                    SOLVE
-                  </Text>
-                </RNAnimated.View>
+              <Text
+                style={[
+                  styles.revealTitle,
+                  { color: reveal.correct ? emerald : crimson },
+                ]}
+              >
+                {reveal.title}
+              </Text>
 
-                <View style={styles.cardMetaRow}>
-                  <Text
-                    style={[styles.topicTagText, { color: slate }]}
-                  >
+              <Text
+                style={[
+                  styles.revealDeltaBig,
+                  { color: reveal.delta >= 0 ? gold : crimson },
+                ]}
+              >
+                {reveal.delta >= 0 ? `+${reveal.delta}` : `${reveal.delta}`} pts
+              </Text>
+
+              <Text
+                style={[styles.revealTimeNote, { color: theme.textSecondary }]}
+              >
+                {reveal.timeNote}
+              </Text>
+
+              <View
+                style={[
+                  styles.revealReasonCard,
+                  { backgroundColor: theme.surface, borderColor: theme.border },
+                ]}
+              >
+                <Text style={[styles.revealWhyLabel, { color: theme.textMuted }]}>
+                  WHY
+                </Text>
+                <Text
+                  style={[styles.revealReasonText, { color: theme.textPrimary }]}
+                >
+                  {reveal.reason}
+                </Text>
+              </View>
+
+              <Text style={[styles.tapContinueText, { color: theme.textMuted }]}>
+                Tap anywhere for next →
+              </Text>
+            </Pressable>
+          ) : (
+            /* BIG OPEN QUESTION STAGE (no cramped tiny box!) */
+            <View style={styles.playMain}>
+              <RNAnimated.View
+                style={[
+                  styles.bigQuestionStage,
+                  subPhase === 'judge' && {
+                    opacity: qOpacity,
+                    transform: [{ translateX: panX }, { rotate: dragRotate }],
+                  },
+                  subPhase === 'solving' && styles.bigQuestionCompact,
+                ]}
+              >
+                <View style={styles.metaLine}>
+                  <Text style={[styles.topicTag, { color: terracotta }]}>
                     {activeQ.topic}
                   </Text>
-                  <Text
-                    style={[styles.examTagText, { color: theme.textMuted }]}
-                  >
+                  <Text style={[styles.examTag, { color: theme.textMuted }]}>
                     {activeQ.examTag}
                   </Text>
                 </View>
 
-                <View style={styles.questionBodyWrap}>
-                  <Text
-                    style={[
-                      styles.questionText,
-                      {
-                        color: theme.textPrimary,
-                        fontSize: qFont.fontSize,
-                        lineHeight: qFont.lineHeight,
-                      },
-                    ]}
-                  >
-                    {activeQ.text}
-                  </Text>
-                </View>
-
-                <Text style={[styles.cardSubtleCue, { color: theme.textMuted }]}>
-                  Should you skip or solve this in Round 1?
-                </Text>
-              </Pressable>
-            </RNAnimated.View>
-
-            {/* Instant Feedback Strip OR Clean Directional Actions */}
-            {feedback ? (
-              <Pressable
-                onPress={advanceToNext}
-                style={[
-                  styles.feedbackBanner,
-                  {
-                    backgroundColor: feedback.correct ? emeraldBg : crimsonBg,
-                    borderColor: feedback.correct ? emerald : crimson,
-                  },
-                ]}
-              >
-                <View style={styles.feedbackHead}>
-                  {feedback.correct ? (
-                    <Check size={15} color={emerald} strokeWidth={2.7} />
-                  ) : (
-                    <X size={15} color={crimson} strokeWidth={2.7} />
-                  )}
-                  <Text
-                    style={[
-                      styles.feedbackLabel,
-                      { color: feedback.correct ? emerald : crimson },
-                    ]}
-                  >
-                    {feedback.label}
-                  </Text>
-                </View>
                 <Text
-                  style={[styles.feedbackReason, { color: theme.textPrimary }]}
+                  style={[
+                    styles.bigQuestionText,
+                    {
+                      color: theme.textPrimary,
+                      fontSize: subPhase === 'solving' ? Math.min(qType.fontSize, 20) : qType.fontSize,
+                      lineHeight: subPhase === 'solving' ? Math.min(qType.lineHeight, 28) : qType.lineHeight,
+                    },
+                  ]}
                 >
-                  {feedback.reason}
+                  {activeQ.text}
                 </Text>
-                <Text style={[styles.tapNextHint, { color: theme.textMuted }]}>
-                  Tap anywhere for next →
-                </Text>
-              </Pressable>
-            ) : (
-              <View style={styles.thumbCueArea}>
-                <Text style={[styles.swipeInstruction, { color: theme.textMuted }]}>
-                  Swipe anywhere left or right — or tap below
-                </Text>
-                <View style={styles.decisionRow}>
-                  <Pressable
-                    onPress={() => handleJudge('skip')}
-                    style={({ pressed }) => [
-                      styles.cleanActionPill,
-                      {
-                        borderColor: theme.isDark
-                          ? 'rgba(208, 98, 89, 0.4)'
-                          : 'rgba(169, 63, 57, 0.34)',
-                        backgroundColor: theme.isDark
-                          ? 'rgba(208, 98, 89, 0.08)'
-                          : 'rgba(169, 63, 57, 0.06)',
-                        opacity: pressed ? 0.72 : 1,
-                      },
-                    ]}
-                    accessibilityRole="button"
-                    accessibilityLabel="Skip question"
-                  >
-                    <ArrowLeft size={16} color={crimson} strokeWidth={2.4} />
-                    <Text
+
+                {subPhase === 'judge' ? (
+                  <>
+                    <RNAnimated.View
+                      pointerEvents="none"
                       style={[
-                        styles.cleanActionLabel,
-                        { color: theme.textPrimary },
+                        styles.swipeStamp,
+                        styles.swipeStampLeft,
+                        { opacity: skipTint, borderColor: terracotta },
                       ]}
                     >
-                      Skip
-                    </Text>
-                  </Pressable>
+                      <Text style={[styles.swipeStampText, { color: terracotta }]}>
+                        SKIP
+                      </Text>
+                    </RNAnimated.View>
+                    <RNAnimated.View
+                      pointerEvents="none"
+                      style={[
+                        styles.swipeStamp,
+                        styles.swipeStampRight,
+                        { opacity: solveTint, borderColor: gold },
+                      ]}
+                    >
+                      <Text style={[styles.swipeStampText, { color: gold }]}>
+                        SOLVE
+                      </Text>
+                    </RNAnimated.View>
+                  </>
+                ) : null}
+              </RNAnimated.View>
+
+              {subPhase === 'solving' ? (
+                /* Real 4-option MCQ commit stage */
+                <View style={styles.solveOptionsArea}>
+                  <View style={styles.solveOptionsGrid}>
+                    {activeQ.options.map((opt, idx) => (
+                      <Pressable
+                        key={`${activeQ.id}-opt-${idx}`}
+                        onPress={() => handlePickOption(idx)}
+                        style={({ pressed }) => [
+                          styles.mcqOptionRow,
+                          {
+                            backgroundColor: theme.surface,
+                            borderColor: theme.border,
+                            opacity: pressed ? 0.72 : 1,
+                            transform: [{ scale: pressed ? 0.985 : 1 }],
+                          },
+                        ]}
+                        accessibilityRole="button"
+                      >
+                        <View
+                          style={[
+                            styles.mcqLetterBadge,
+                            { backgroundColor: theme.track },
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.mcqLetterText,
+                              { color: theme.textSecondary },
+                            ]}
+                          >
+                            {OPTION_LETTERS[idx]}
+                          </Text>
+                        </View>
+                        <Text
+                          style={[
+                            styles.mcqOptionText,
+                            { color: theme.textPrimary },
+                          ]}
+                        >
+                          {opt}
+                        </Text>
+                      </Pressable>
+                    ))}
+                  </View>
 
                   <Pressable
-                    onPress={() => handleJudge('solve')}
+                    onPress={handleBailOut}
                     style={({ pressed }) => [
-                      styles.cleanActionPill,
-                      {
-                        borderColor: theme.isDark
-                          ? 'rgba(62, 179, 112, 0.4)'
-                          : 'rgba(46, 125, 79, 0.34)',
-                        backgroundColor: theme.isDark
-                          ? 'rgba(62, 179, 112, 0.08)'
-                          : 'rgba(46, 125, 79, 0.06)',
-                        opacity: pressed ? 0.72 : 1,
-                      },
+                      styles.bailBtn,
+                      { opacity: pressed ? 0.65 : 1 },
                     ]}
-                    accessibilityRole="button"
-                    accessibilityLabel="Solve question"
                   >
-                    <Text
-                      style={[
-                        styles.cleanActionLabel,
-                        { color: theme.textPrimary },
-                      ]}
-                    >
-                      Solve
+                    <Text style={[styles.bailText, { color: theme.textMuted }]}>
+                      Bail out & skip instead
                     </Text>
-                    <ArrowRight size={16} color={emerald} strokeWidth={2.4} />
                   </Pressable>
                 </View>
-              </View>
-            )}
-          </View>
-        </FullScreenSwipeCanvas>
+              ) : (
+                /* Tactile Risk-Reward SKIP | SOLVE triggers (never normal flat pills!) */
+                <View style={styles.judgeFooter}>
+                  <Text style={[styles.swipeHint, { color: theme.textMuted }]}>
+                    Swipe anywhere left to skip · right to solve
+                  </Text>
+
+                  <View style={styles.gambleRow}>
+                    <Pressable
+                      onPress={() => handleJudgeAction('skip')}
+                      style={({ pressed }) => [
+                        styles.gambleFlex,
+                        { opacity: pressed ? 0.8 : 1 },
+                      ]}
+                      accessibilityRole="button"
+                      accessibilityLabel="Skip question safely"
+                    >
+                      <View
+                        style={[
+                          styles.gambleWell,
+                          {
+                            backgroundColor: theme.isDark
+                              ? '#160E0E'
+                              : '#DFCECB',
+                          },
+                        ]}
+                      >
+                        <View
+                          style={[
+                            styles.gambleFace,
+                            {
+                              backgroundColor: theme.isDark
+                                ? '#1B1618'
+                                : '#FAF6F5',
+                              borderColor: theme.isDark
+                                ? '#3A2827'
+                                : '#DFC7C4',
+                            },
+                          ]}
+                        >
+                          <View style={styles.gambleTop}>
+                            <ArrowLeft
+                              size={15}
+                              color={terracotta}
+                              strokeWidth={2.5}
+                            />
+                            <Text
+                              style={[
+                                styles.gambleTitle,
+                                { color: theme.textPrimary },
+                              ]}
+                            >
+                              SKIP
+                            </Text>
+                          </View>
+                          <Text
+                            style={[
+                              styles.gambleSub,
+                              { color: theme.textMuted },
+                            ]}
+                          >
+                            Safe · +12 / −12
+                          </Text>
+                        </View>
+                      </View>
+                    </Pressable>
+
+                    <Pressable
+                      onPress={() => handleJudgeAction('solve')}
+                      style={({ pressed }) => [
+                        styles.gambleFlex,
+                        { opacity: pressed ? 0.8 : 1 },
+                      ]}
+                      accessibilityRole="button"
+                      accessibilityLabel="Commit to solving for high reward"
+                    >
+                      <View
+                        style={[
+                          styles.gambleWell,
+                          {
+                            backgroundColor: theme.isDark
+                              ? '#5A3E10'
+                              : '#9B600D',
+                          },
+                        ]}
+                      >
+                        <View
+                          style={[
+                            styles.gambleFace,
+                            {
+                              backgroundColor: theme.isDark
+                                ? '#261F14'
+                                : '#FBF3E4',
+                              borderColor: gold,
+                            },
+                          ]}
+                        >
+                          <View style={styles.gambleTop}>
+                            <Text
+                              style={[
+                                styles.gambleTitle,
+                                { color: theme.textPrimary },
+                              ]}
+                            >
+                              SOLVE
+                            </Text>
+                            <ArrowRight
+                              size={15}
+                              color={gold}
+                              strokeWidth={2.5}
+                            />
+                          </View>
+                          <Text style={[styles.gambleSub, { color: gold }]}>
+                            +40 max / −45 risk
+                          </Text>
+                        </View>
+                      </View>
+                    </Pressable>
+                  </View>
+                </View>
+              )}
+            </View>
+          )}
+        </FullScreenSwipeStage>
       </View>
     );
   }
 
   // ══════════════════════════════════════════════════════════════════
-  // RESULT PHASE (Calc Blitz thick collectible card + Review Missed)
+  // RESULT PHASE (Zero blue! Thick collectible card + Review Missed)
   // ══════════════════════════════════════════════════════════════════
   if (phase === 'result' && result) {
     const missedList = result.records.filter((r) => !r.correct);
@@ -1145,7 +1452,7 @@ export function SkipOrSolveScreen({ theme, onExit }: SkipOrSolveScreenProps) {
           <Text
             style={[
               styles.resultTopTitle,
-              { color: result.isNewPb ? emerald : slate },
+              { color: result.isNewPb ? emerald : gold },
             ]}
           >
             {result.isNewPb ? 'New Best' : 'Drill Complete'}
@@ -1195,6 +1502,25 @@ export function SkipOrSolveScreen({ theme, onExit }: SkipOrSolveScreenProps) {
             />
           </ViewShot>
 
+          <View
+            style={[
+              styles.finalScoreStrip,
+              { backgroundColor: theme.surface, borderColor: theme.border },
+            ]}
+          >
+            <View style={styles.finalScoreLeft}>
+              <Flame size={15} color={gold} strokeWidth={2.4} />
+              <Text
+                style={[styles.finalScoreLabel, { color: theme.textSecondary }]}
+              >
+                Final Stake
+              </Text>
+            </View>
+            <Text style={[styles.finalScoreVal, { color: gold }]}>
+              {result.finalYellow} pts
+            </Text>
+          </View>
+
           {missedList.length > 0 ? (
             <View
               style={[
@@ -1229,10 +1555,11 @@ export function SkipOrSolveScreen({ theme, onExit }: SkipOrSolveScreenProps) {
                       style={[styles.reviewItem, { borderTopColor: theme.border }]}
                     >
                       <View style={styles.reviewItemTop}>
-                        <Text style={[styles.reviewTopic, { color: slate }]}>
+                        <Text style={[styles.reviewTopic, { color: terracotta }]}>
                           {item.question.topic}
                         </Text>
                         <Text style={[styles.reviewVerdict, { color: crimson }]}>
+                          {item.yellowDelta} pts ·{' '}
                           {item.question.shouldSkip
                             ? 'Should Skip'
                             : 'Should Solve'}
@@ -1248,10 +1575,7 @@ export function SkipOrSolveScreen({ theme, onExit }: SkipOrSolveScreenProps) {
                         {item.question.text}
                       </Text>
                       <Text
-                        style={[
-                          styles.reviewReason,
-                          { color: theme.textMuted },
-                        ]}
+                        style={[styles.reviewReason, { color: theme.textMuted }]}
                       >
                         {item.question.reason}
                       </Text>
@@ -1280,9 +1604,9 @@ export function SkipOrSolveScreen({ theme, onExit }: SkipOrSolveScreenProps) {
                 ]}
               >
                 {isSharing ? (
-                  <ActivityIndicator size="small" color={slate} />
+                  <ActivityIndicator size="small" color={gold} />
                 ) : (
-                  <Share2 size={16} color={slate} strokeWidth={2.3} />
+                  <Share2 size={16} color={gold} strokeWidth={2.3} />
                 )}
                 <Text style={[styles.shareText, { color: theme.textPrimary }]}>
                   {isSharing ? 'Preparing…' : 'Share Card'}
@@ -1303,35 +1627,16 @@ export function SkipOrSolveScreen({ theme, onExit }: SkipOrSolveScreenProps) {
             <View style={[styles.ctaWell, { backgroundColor: ctaLedge }]}>
               <Animated.View
                 style={[
-                  styles.launchCardFace,
+                  styles.ctaFace,
                   { backgroundColor: ctaBg, borderColor: ctaBorder },
                   ctaFaceStyle,
                 ]}
               >
-                <CrosshairLaunchMark ink={ctaInk} accent={slate} />
-                <View style={styles.launchLeft}>
-                  <View style={styles.launchTitleRow}>
-                    <RotateCcw size={17} color={slate} strokeWidth={2.6} />
-                    <Text style={[styles.launchTitle, { color: ctaInk }]}>
-                      Play Again
-                    </Text>
-                  </View>
-                  <Text style={[styles.launchSubtitle, { color: ctaMuted }]}>
-                    {result.setSize} Qs · {result.timerSec}s each
-                  </Text>
-                </View>
-                <View
-                  style={[
-                    styles.launchArrowCircle,
-                    {
-                      backgroundColor: theme.isDark
-                        ? 'rgba(20, 18, 21, 0.1)'
-                        : 'rgba(250, 248, 244, 0.14)',
-                    },
-                  ]}
-                >
-                  <ArrowRight size={18} color={ctaInk} strokeWidth={2.5} />
-                </View>
+                <RotateCcw size={17} color={ctaInk} strokeWidth={2.5} />
+                <Text style={[styles.ctaText, { color: ctaInk }]}>
+                  Play Again
+                </Text>
+                <ArrowRight size={18} color={ctaInk} strokeWidth={2.5} />
               </Animated.View>
             </View>
           </Pressable>
@@ -1341,7 +1646,7 @@ export function SkipOrSolveScreen({ theme, onExit }: SkipOrSolveScreenProps) {
   }
 
   // ══════════════════════════════════════════════════════════════════
-  // SETUP PHASE (Slate-blue Calc-Blitz sibling with clear instructions)
+  // SETUP PHASE (Warm obsidian + terracotta + gold — ZERO blue!)
   // ══════════════════════════════════════════════════════════════════
   return (
     <View
@@ -1379,77 +1684,56 @@ export function SkipOrSolveScreen({ theme, onExit }: SkipOrSolveScreenProps) {
             { backgroundColor: theme.surface, borderColor: theme.border },
           ]}
         >
-          <Trophy size={12} color={slate} strokeWidth={2.3} />
+          <Trophy size={12} color={gold} strokeWidth={2.3} />
           <Text style={[styles.pbPillText, { color: theme.textPrimary }]}>
             {stats.bestJudgmentPct > 0 ? `${stats.bestJudgmentPct}% PB` : 'PB —'}
           </Text>
         </View>
       </View>
 
-      {/* Hero Stage: Knight Medallion in slate-blue + clear how-it-works summary */}
       <View style={styles.heroStage}>
         <SkipMedallion
           theme={theme}
           size={heroRingSize}
           progress={stats.bestJudgmentPct > 0 ? stats.bestJudgmentPct / 100 : 0.68}
-          accent={slate}
         />
 
-        <Text style={[styles.heroEyebrow, { color: slate }]}>
-          TIER-1 TRAP JUDGMENT
+        <Text style={[styles.heroEyebrow, { color: terracotta }]}>
+          HIGH RISK · HIGH REWARD
         </Text>
         <Text style={[styles.heroTitle, { color: theme.textPrimary }]}>
           Skip-or-Solve
         </Text>
-        <Text style={[styles.heroDesc, { color: theme.textSecondary }]}>
-          Don’t solve it — judge it in {timerSec}s.
-        </Text>
 
-        {/* Ultra-clear 2-column directional legend */}
-        <View style={styles.legendRow}>
+        {/* Crisp 2-way rule breakdown */}
+        <View style={styles.rulesRow}>
           <View
             style={[
-              styles.legendChip,
-              {
-                backgroundColor: theme.surface,
-                borderColor: theme.border,
-              },
+              styles.ruleChip,
+              { backgroundColor: theme.surface, borderColor: theme.border },
             ]}
           >
-            <ArrowLeft size={13} color={crimson} strokeWidth={2.5} />
-            <View style={styles.legendTextCol}>
-              <Text style={[styles.legendTitle, { color: theme.textPrimary }]}>
-                Skip Left
-              </Text>
-              <Text style={[styles.legendSub, { color: theme.textMuted }]}>
-                Lengthy ~2m trap
-              </Text>
-            </View>
+            <Text style={[styles.ruleKey, { color: terracotta }]}>
+              ← SKIP
+            </Text>
+            <Text style={[styles.ruleDesc, { color: theme.textMuted }]}>
+              Safe · ±12 pts
+            </Text>
           </View>
-
           <View
             style={[
-              styles.legendChip,
-              {
-                backgroundColor: theme.surface,
-                borderColor: theme.border,
-              },
+              styles.ruleChip,
+              { backgroundColor: goldSoft, borderColor: gold },
             ]}
           >
-            <View style={styles.legendTextColRight}>
-              <Text style={[styles.legendTitle, { color: theme.textPrimary }]}>
-                Solve Right
-              </Text>
-              <Text style={[styles.legendSub, { color: theme.textMuted }]}>
-                Fast ~15s mark
-              </Text>
-            </View>
-            <ArrowRight size={13} color={emerald} strokeWidth={2.5} />
+            <Text style={[styles.ruleKey, { color: gold }]}>SOLVE →</Text>
+            <Text style={[styles.ruleDesc, { color: theme.textSecondary }]}>
+              MCQ · +40 / −45
+            </Text>
           </View>
         </View>
       </View>
 
-      {/* Unboxed Controls + Cream Start Drill Keycap */}
       <View style={styles.bottomDock}>
         <View style={styles.controlsStack}>
           <View style={styles.controlGroup}>
@@ -1461,20 +1745,20 @@ export function SkipOrSolveScreen({ theme, onExit }: SkipOrSolveScreenProps) {
               value={setSize}
               onChange={setSetSize}
               theme={theme}
-              accent={slate}
+              accent={terracotta}
             />
           </View>
 
           <View style={styles.controlGroup}>
             <Text style={[styles.controlLabel, { color: theme.textMuted }]}>
-              TIMER SPEED
+              JUDGE TIMER
             </Text>
             <SegmentedOptionRail
               options={TIMER_SPEEDS.map((t) => ({ value: t, label: `${t}s` }))}
               value={timerSec}
               onChange={setTimerSec}
               theme={theme}
-              accent={slate}
+              accent={terracotta}
             />
           </View>
         </View>
@@ -1487,40 +1771,19 @@ export function SkipOrSolveScreen({ theme, onExit }: SkipOrSolveScreenProps) {
             startRun();
           }}
           accessibilityRole="button"
-          accessibilityLabel="Start Skip-or-Solve drill"
         >
           <View style={[styles.ctaWell, { backgroundColor: ctaLedge }]}>
             <Animated.View
               style={[
-                styles.launchCardFace,
+                styles.ctaFace,
                 { backgroundColor: ctaBg, borderColor: ctaBorder },
                 ctaFaceStyle,
               ]}
             >
-              <CrosshairLaunchMark ink={ctaInk} accent={slate} />
-
-              <View style={styles.launchLeft}>
-                <View style={styles.launchTitleRow}>
-                  <Crosshair size={17} color={slate} strokeWidth={2.5} />
-                  <Text style={[styles.launchTitle, { color: ctaInk }]}>
-                    Start Drill
-                  </Text>
-                </View>
-                <Text style={[styles.launchSubtitle, { color: ctaMuted }]}>
-                  {setSize} Qs · {timerSec}s per question
-                </Text>
-              </View>
-
-              <View
-                style={[
-                  styles.launchArrowCircle,
-                  {
-                    backgroundColor: slateSoft,
-                  },
-                ]}
-              >
-                <ArrowRight size={18} color={ctaInk} strokeWidth={2.5} />
-              </View>
+              <Text style={[styles.ctaText, { color: ctaInk }]}>
+                Start Drill
+              </Text>
+              <ArrowRight size={18} color={ctaInk} strokeWidth={2.5} />
             </Animated.View>
           </View>
         </Pressable>
@@ -1586,45 +1849,30 @@ const styles = StyleSheet.create({
     lineHeight: 38,
     marginTop: 2,
   },
-  heroDesc: {
-    fontFamily: 'PlusJakartaSans_500Medium',
-    fontSize: 13.5,
-    marginTop: 4,
-    textAlign: 'center',
-  },
-  legendRow: {
+  rulesRow: {
     flexDirection: 'row',
     gap: 10,
     width: '100%',
     marginTop: 16,
   },
-  legendChip: {
+  ruleChip: {
     flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderRadius: 13,
+    borderRadius: 14,
     borderWidth: 1,
+    paddingVertical: 11,
     paddingHorizontal: 12,
-    paddingVertical: 10,
-    gap: 8,
+    alignItems: 'center',
+    gap: 2,
   },
-  legendTextCol: {
-    flex: 1,
-    gap: 1,
+  ruleKey: {
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontSize: 12,
+    letterSpacing: 0.7,
   },
-  legendTextColRight: {
-    flex: 1,
-    alignItems: 'flex-end',
-    gap: 1,
-  },
-  legendTitle: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 12.5,
-  },
-  legendSub: {
-    fontFamily: 'PlusJakartaSans_500Medium',
-    fontSize: 10.5,
+  ruleDesc: {
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontSize: 11,
+    fontVariant: ['tabular-nums'],
   },
   bottomDock: {
     gap: 18,
@@ -1667,81 +1915,34 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   ctaWell: {
-    borderRadius: 21,
-    paddingBottom: 5,
+    borderRadius: 20,
+    paddingBottom: 4.5,
   },
-  launchCardFace: {
-    position: 'relative',
+  ctaFace: {
     flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    minHeight: 66,
-    borderRadius: 19,
-    borderWidth: 1,
-    paddingHorizontal: 20,
-    overflow: 'hidden',
-  },
-  launchMark: {
-    position: 'absolute',
-    right: -12,
-    top: -12,
-  },
-  launchLeft: {
-    gap: 2,
-    zIndex: 2,
-  },
-  launchTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-  },
-  launchTitle: {
-    fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 18,
-    letterSpacing: -0.4,
-  },
-  launchSubtitle: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontSize: 11.5,
-    fontVariant: ['tabular-nums'],
-  },
-  launchArrowCircle: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
-    zIndex: 2,
+    gap: 9,
+    minHeight: 58,
+    borderRadius: 18,
+    borderWidth: 1,
+  },
+  ctaText: {
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontSize: 16.5,
+    letterSpacing: -0.25,
   },
 
-  // PLAYING PHASE (Full-screen swipe canvas)
+  // PLAYING PHASE
   playTopWrap: {
-    gap: 12,
-    paddingBottom: 4,
-  },
-  timerTrack: {
-    width: '100%',
-    height: 4,
-    overflow: 'hidden',
-  },
-  timerFill: {
-    width: '100%',
-    height: '100%',
-    transformOrigin: 'left',
+    paddingHorizontal: 20,
+    gap: 10,
+    paddingBottom: 6,
   },
   hudRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 18,
-  },
-  hudSideLeft: {
-    flex: 1,
-    alignItems: 'flex-start',
-  },
-  hudSideRight: {
-    flex: 1,
-    alignItems: 'flex-end',
   },
   exitBtn: {
     width: 36,
@@ -1751,172 +1952,288 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  clockCenter: {
+  clockWrap: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
   },
   clockText: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 20,
+    fontSize: 19,
     fontVariant: ['tabular-nums'],
-    letterSpacing: -0.3,
   },
-  qCountText: {
+  qCounter: {
     fontFamily: 'PlusJakartaSans_700Bold',
     fontSize: 13.5,
     fontVariant: ['tabular-nums'],
   },
-  fullSwipeZone: {
+  yellowMeterWrap: {
+    gap: 5,
+  },
+  yellowMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  yellowLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  yellowScoreText: {
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontSize: 15,
+    fontVariant: ['tabular-nums'],
+  },
+  deltaPopText: {
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontSize: 13,
+    fontVariant: ['tabular-nums'],
+    marginLeft: 2,
+  },
+  yellowRightHint: {
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontSize: 11,
+  },
+  yellowTrack: {
+    width: '100%',
+    height: 7,
+    borderRadius: 4,
+    overflow: 'hidden',
+  },
+  yellowFill: {
+    width: '100%',
+    height: '100%',
+    borderRadius: 4,
+    transformOrigin: 'left',
+  },
+  fullSwipeStage: {
     flex: 1,
     position: 'relative',
   },
   edgeGlowLeft: {
     position: 'absolute',
     left: 0,
-    top: 24,
-    bottom: 24,
-    width: 4,
-    borderTopRightRadius: 4,
-    borderBottomRightRadius: 4,
-    zIndex: 5,
+    top: 18,
+    bottom: 18,
+    width: 5,
+    borderTopRightRadius: 5,
+    borderBottomRightRadius: 5,
+    zIndex: 8,
   },
   edgeGlowRight: {
     position: 'absolute',
     right: 0,
-    top: 24,
-    bottom: 24,
-    width: 4,
-    borderTopLeftRadius: 4,
-    borderBottomLeftRadius: 4,
-    zIndex: 5,
+    top: 18,
+    bottom: 18,
+    width: 5,
+    borderTopLeftRadius: 5,
+    borderBottomLeftRadius: 5,
+    zIndex: 8,
   },
-  playContentCol: {
+  playMain: {
     flex: 1,
-    paddingHorizontal: 20,
-    paddingTop: 14,
+    paddingHorizontal: 22,
+    paddingTop: 12,
     paddingBottom: 8,
     justifyContent: 'space-between',
-    gap: 16,
   },
-  swipeCardWrap: {
+  bigQuestionStage: {
     flex: 1,
     justifyContent: 'center',
-  },
-  questionCard: {
-    flex: 1,
-    maxHeight: 420,
-    borderRadius: 24,
-    borderWidth: 1,
-    paddingHorizontal: 24,
-    paddingVertical: 24,
-    justifyContent: 'space-between',
-    overflow: 'hidden',
+    gap: 14,
     position: 'relative',
   },
-  dragStamp: {
-    position: 'absolute',
-    top: 18,
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: 8,
-    borderWidth: 1.5,
-    zIndex: 6,
+  bigQuestionCompact: {
+    flex: 0,
+    paddingVertical: 14,
+    gap: 8,
   },
-  dragStampSkip: {
-    right: 18,
-    transform: [{ rotate: '8deg' }],
-  },
-  dragStampSolve: {
-    left: 18,
-    transform: [{ rotate: '-8deg' }],
-  },
-  dragStampText: {
-    fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 12,
-    letterSpacing: 1.5,
-  },
-  cardMetaRow: {
+  metaLine: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 10,
+    gap: 8,
   },
-  topicTagText: {
+  topicTag: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 10.5,
-    letterSpacing: 1.3,
+    fontSize: 11,
+    letterSpacing: 1.35,
   },
-  examTagText: {
+  examTag: {
     fontFamily: 'PlusJakartaSans_500Medium',
     fontSize: 11.5,
   },
-  questionBodyWrap: {
-    flex: 1,
-    justifyContent: 'center',
-    paddingVertical: 12,
+  bigQuestionText: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    letterSpacing: -0.35,
   },
-  questionText: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    letterSpacing: -0.25,
+  swipeStamp: {
+    position: 'absolute',
+    top: 18,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: 10,
+    borderWidth: 2,
   },
-  cardSubtleCue: {
+  swipeStampLeft: {
+    right: 0,
+    transform: [{ rotate: '8deg' }],
+  },
+  swipeStampRight: {
+    left: 0,
+    transform: [{ rotate: '-8deg' }],
+  },
+  swipeStampText: {
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontSize: 13,
+    letterSpacing: 1.6,
+  },
+  judgeFooter: {
+    gap: 10,
+    paddingTop: 8,
+  },
+  swipeHint: {
     fontFamily: 'PlusJakartaSans_500Medium',
-    fontSize: 12,
+    fontSize: 11.5,
+    textAlign: 'center',
   },
-  feedbackBanner: {
-    borderRadius: 18,
-    borderWidth: 1,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    gap: 4,
+  gambleRow: {
+    flexDirection: 'row',
+    gap: 12,
   },
-  feedbackHead: {
+  gambleFlex: {
+    flex: 1,
+  },
+  gambleWell: {
+    borderRadius: 19,
+    paddingBottom: 4,
+  },
+  gambleFace: {
+    borderRadius: 17,
+    borderWidth: 1.25,
+    paddingVertical: 13,
+    paddingHorizontal: 12,
+    alignItems: 'center',
+    gap: 2,
+  },
+  gambleTop: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
   },
-  feedbackLabel: {
+  gambleTitle: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 12,
-    letterSpacing: 0.7,
+    fontSize: 16,
+    letterSpacing: 0.6,
+  },
+  gambleSub: {
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontSize: 11,
     fontVariant: ['tabular-nums'],
   },
-  feedbackReason: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontSize: 14,
-    lineHeight: 20,
-  },
-  tapNextHint: {
-    fontFamily: 'PlusJakartaSans_500Medium',
-    fontSize: 11,
-    marginTop: 2,
-  },
-  thumbCueArea: {
-    gap: 10,
-  },
-  swipeInstruction: {
-    fontFamily: 'PlusJakartaSans_500Medium',
-    fontSize: 12,
-    textAlign: 'center',
-  },
-  decisionRow: {
-    flexDirection: 'row',
+
+  // SOLVE 4-OPTION MCQ STAGE
+  solveOptionsArea: {
+    flex: 1,
+    justifyContent: 'center',
     gap: 12,
   },
-  cleanActionPill: {
-    flex: 1,
-    height: 52,
-    borderRadius: 999,
-    borderWidth: 1,
+  solveOptionsGrid: {
+    gap: 10,
+  },
+  mcqOptionRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
+    gap: 12,
+    borderRadius: 16,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 14,
   },
-  cleanActionLabel: {
+  mcqLetterBadge: {
+    width: 30,
+    height: 30,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  mcqLetterText: {
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontSize: 13,
+  },
+  mcqOptionText: {
     fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 15,
+    fontSize: 17,
+    fontVariant: ['tabular-nums'],
+    flex: 1,
+  },
+  bailBtn: {
+    alignSelf: 'center',
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+  },
+  bailText: {
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontSize: 12.5,
+  },
+
+  // CLEAN INVISIBLE-QUESTION REVEAL VIEW
+  revealStage: {
+    flex: 1,
+    paddingHorizontal: 26,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+  },
+  revealIconRing: {
+    width: 62,
+    height: 62,
+    borderRadius: 31,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 4,
+  },
+  revealTitle: {
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontSize: 14,
+    letterSpacing: 1.8,
+  },
+  revealDeltaBig: {
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontSize: 48,
+    lineHeight: 52,
+    letterSpacing: -1.8,
+    fontVariant: ['tabular-nums'],
+  },
+  revealTimeNote: {
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontSize: 13.5,
+  },
+  revealReasonCard: {
+    width: '100%',
+    borderRadius: 18,
+    borderWidth: 1,
+    paddingHorizontal: 18,
+    paddingVertical: 16,
+    gap: 6,
+    marginTop: 12,
+  },
+  revealWhyLabel: {
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontSize: 10,
+    letterSpacing: 1.4,
+  },
+  revealReasonText: {
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontSize: 16.5,
+    lineHeight: 24,
+  },
+  tapContinueText: {
+    fontFamily: 'PlusJakartaSans_500Medium',
+    fontSize: 12,
+    marginTop: 14,
   },
 
   // RESULT PHASE
@@ -1946,6 +2263,29 @@ const styles = StyleSheet.create({
   },
   captureWrap: {
     borderRadius: 28,
+  },
+  finalScoreStrip: {
+    borderRadius: 15,
+    borderWidth: 1,
+    paddingHorizontal: 16,
+    paddingVertical: 13,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  finalScoreLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+  },
+  finalScoreLabel: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 13,
+  },
+  finalScoreVal: {
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontSize: 16,
+    fontVariant: ['tabular-nums'],
   },
   reviewBox: {
     borderRadius: 16,
@@ -1985,6 +2325,7 @@ const styles = StyleSheet.create({
   reviewVerdict: {
     fontFamily: 'PlusJakartaSans_700Bold',
     fontSize: 11,
+    fontVariant: ['tabular-nums'],
   },
   reviewQuestionText: {
     fontFamily: 'PlusJakartaSans_600SemiBold',
