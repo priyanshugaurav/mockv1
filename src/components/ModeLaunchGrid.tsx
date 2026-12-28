@@ -35,8 +35,8 @@ export const PRACTICE_MODES: PracticeModeCardMeta[] = [
   {
     id: 'ranked-drill',
     title: 'Ranked PYQ',
-    eyebrow: '+ELO · RATED',
-    subtitle: 'Every solve shifts Elo',
+    eyebrow: '+ELO · RATED ARENA',
+    subtitle: 'Shifts your Elo rating',
     ctaLabel: 'Climb',
     kicker: 'RATED PYQ · ELO ENABLED',
     isPrimary: true,
@@ -51,14 +51,14 @@ export const PRACTICE_MODES: PracticeModeCardMeta[] = [
   {
     id: 'mini-mock',
     title: '15m Mini Mock',
-    eyebrow: '25 Qs · 15 MIN',
+    eyebrow: 'TIER 1 · 25 Qs',
     ctaLabel: 'Start',
     kicker: 'TIER 1 TIMER · 15 MIN',
   },
   {
     id: 'rapid-mock',
     title: '5m Rapid Mock',
-    eyebrow: '10 Qs · 5 MIN',
+    eyebrow: 'SPEED TEST · 10 Qs',
     ctaLabel: 'Start',
     kicker: 'RAPID MOCK · 5 MIN',
   },
@@ -159,13 +159,6 @@ function getKeycapPalette(
     };
   }
 
-  if (id === 'practice') {
-    return {
-      ...base,
-      eyebrow: dark ? '#56B881' : '#2E7D4F',
-    };
-  }
-
   if (id === 'mini-mock') {
     return {
       ...base,
@@ -173,18 +166,12 @@ function getKeycapPalette(
     };
   }
 
-  if (id === 'rapid-mock') {
-    return {
-      ...base,
-      eyebrow: dark ? '#7EA6D6' : '#3E6594',
-    };
-  }
-
   return base;
 }
 
 /**
- * Restrained Braun/Swiss-inspired embossed geometric & typographic marks.
+ * Minimal Braun/Swiss-inspired embossed geometric & typographic marks:
+ * one calm focal motif per card in monochrome + restrained theme accent.
  */
 function CardMark({
   id,
@@ -197,70 +184,57 @@ function CardMark({
     const ink = theme.isDark ? '#141215' : '#FAF8F4';
     return (
       <Svg
-        width={96}
-        height={88}
-        viewBox="0 0 96 88"
+        width={108}
+        height={108}
+        viewBox="0 0 108 108"
         style={styles.markHeroRight}
         pointerEvents="none"
       >
-        <Rect
-          x={18}
-          y={48}
-          width={10}
-          height={22}
-          rx={3}
-          fill={ink}
-          fillOpacity={0.09}
-        />
-        <Rect
-          x={33}
-          y={36}
-          width={10}
-          height={34}
-          rx={3}
-          fill={ink}
-          fillOpacity={0.14}
-        />
-        <Rect
-          x={48}
-          y={22}
-          width={10}
-          height={48}
-          rx={3}
-          fill={theme.accentCrimson}
-          fillOpacity={0.34}
-        />
         <Circle
-          cx={75}
-          cy={28}
-          r={12}
+          cx={66}
+          cy={48}
+          r={34}
           fill="none"
           stroke={ink}
-          strokeOpacity={0.14}
+          strokeOpacity={0.1}
           strokeWidth={1.4}
         />
-        <Circle cx={75} cy={28} r={3.5} fill={theme.accentCrimson} fillOpacity={0.75} />
+        <Circle
+          cx={66}
+          cy={48}
+          r={20}
+          fill="none"
+          stroke={theme.accentCrimson}
+          strokeOpacity={0.44}
+          strokeWidth={1.6}
+        />
+        <Circle
+          cx={66}
+          cy={48}
+          r={4.5}
+          fill={theme.accentCrimson}
+          fillOpacity={0.8}
+        />
       </Svg>
     );
   }
 
   if (id === 'practice') {
     const ink = theme.isDark ? '#F7F5F2' : '#1E1B18';
-    const sage = theme.isDark ? '#56B881' : '#2E7D4F';
     return (
       <Svg
-        width={82}
-        height={76}
-        viewBox="0 0 82 76"
+        width={76}
+        height={72}
+        viewBox="0 0 76 72"
         style={styles.markInlineRight}
         pointerEvents="none"
       >
-        <G rotation={-7} origin="44, 38">
+        <G rotation={-7} origin="38, 36">
           <Rect
-            x={18}
-            y={14}
-            width={32}
-            height={42}
+            x={16}
+            y={12}
+            width={34}
+            height={44}
             rx={6}
             fill="none"
             stroke={ink}
@@ -268,8 +242,8 @@ function CardMark({
             strokeWidth={1.2}
           />
           <Rect
-            x={28}
-            y={18}
+            x={26}
+            y={16}
             width={34}
             height={44}
             rx={6}
@@ -279,23 +253,23 @@ function CardMark({
             strokeWidth={1.3}
           />
           <Line
-            x1={35}
+            x1={34}
             y1={30}
-            x2={54}
+            x2={52}
             y2={30}
-            stroke={sage}
-            strokeOpacity={0.72}
+            stroke={theme.accentCrimson}
+            strokeOpacity={0.62}
             strokeWidth={1.8}
             strokeLinecap="round"
           />
           <Line
-            x1={35}
-            y1={39}
-            x2={50}
-            y2={39}
+            x1={34}
+            y1={38}
+            x2={48}
+            y2={38}
             stroke={ink}
             strokeOpacity={0.18}
-            strokeWidth={1.4}
+            strokeWidth={1.5}
             strokeLinecap="round"
           />
         </G>
@@ -306,20 +280,20 @@ function CardMark({
   if (id === 'mini-mock') {
     const ink = theme.isDark ? '#F7F5F2' : '#1E1B18';
     const cx = 62;
-    const cy = 28;
+    const cy = 30;
     return (
       <Svg
-        width={92}
-        height={84}
-        viewBox="0 0 92 84"
+        width={94}
+        height={86}
+        viewBox="0 0 94 86"
         style={styles.markTopRight}
         pointerEvents="none"
       >
         {Array.from({ length: 12 }, (_, idx) => {
           const ang = ((idx / 12) * 360 - 90) * (Math.PI / 180);
           const isQuarter = idx % 3 === 0;
-          const rIn = isQuarter ? 22 : 26;
-          const rOut = 31;
+          const rIn = isQuarter ? 23 : 27;
+          const rOut = 32;
           return (
             <Line
               key={`tk-${idx}`}
@@ -335,10 +309,10 @@ function CardMark({
           );
         })}
         <Path
-          d="M62 -3 A31 31 0 0 1 93 28"
+          d="M62 -2 A32 32 0 0 1 94 30"
           stroke={theme.accentCrimson}
-          strokeOpacity={0.7}
-          strokeWidth={2}
+          strokeOpacity={0.68}
+          strokeWidth={2.1}
           strokeLinecap="round"
           fill="none"
         />
@@ -349,7 +323,7 @@ function CardMark({
   if (id === 'rapid-mock') {
     const ink = theme.isDark
       ? 'rgba(247, 245, 242, 0.065)'
-      : 'rgba(30, 27, 24, 0.055)';
+      : 'rgba(30, 27, 24, 0.06)';
     return (
       <View style={styles.typoMarkWrap} pointerEvents="none">
         <Text style={[styles.typoMarkText, { color: ink }]}>5m</Text>
@@ -379,7 +353,7 @@ function CardMark({
       style={styles.markInlineRight}
       pointerEvents="none"
     >
-      <G rotation={-10} origin="44, 44">
+      <G rotation={-10} origin="48, 44">
         {keys.map((k) => {
           const x = 14 + k.c * 20;
           const y = 14 + k.r * 20;
@@ -390,7 +364,7 @@ function CardMark({
                 y={y + 2}
                 width={15.5}
                 height={15.5}
-                rx={4}
+                rx={4.2}
                 fill={k.accent ? amber : ink}
                 fillOpacity={k.accent ? 0.24 : 0.06}
               />
@@ -399,10 +373,10 @@ function CardMark({
                 y={y}
                 width={15.5}
                 height={15.5}
-                rx={4}
+                rx={4.2}
                 fill={theme.isDark ? '#1D1C22' : '#F7F3ED'}
                 stroke={k.accent ? amber : ink}
-                strokeOpacity={k.accent ? 0.75 : 0.16}
+                strokeOpacity={k.accent ? 0.78 : 0.16}
                 strokeWidth={k.accent ? 1.3 : 1.0}
               />
             </G>
@@ -545,17 +519,6 @@ function ModeCard({
                   >
                     {mode.title}
                   </Text>
-                  {mode.subtitle ? (
-                    <Text
-                      style={[
-                        styles.subtitleText,
-                        { color: palette.subtitle },
-                      ]}
-                      numberOfLines={1}
-                    >
-                      {mode.subtitle}
-                    </Text>
-                  ) : null}
                 </View>
 
                 <View
@@ -858,19 +821,19 @@ const styles = StyleSheet.create({
   },
   markHeroRight: {
     position: 'absolute',
-    top: 10,
-    right: 8,
+    top: 12,
+    right: 6,
   },
   markTopRight: {
     position: 'absolute',
     top: 2,
-    right: -4,
+    right: -2,
   },
   markInlineRight: {
     position: 'absolute',
     top: 6,
-    right: 98,
-    opacity: 0.78,
+    right: 96,
+    opacity: 0.72,
   },
   typoMarkWrap: {
     position: 'absolute',
