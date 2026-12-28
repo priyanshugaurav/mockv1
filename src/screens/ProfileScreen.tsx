@@ -70,8 +70,8 @@ interface ProfileScreenProps {
   onResetAllData: () => void;
 }
 
-const SPARK_W = 304;
-const SPARK_H = 72;
+const SPARK_W = 316;
+const SPARK_H = 84;
 const SPARK_PAD_X = 6;
 const SPARK_PAD_Y = 9;
 
@@ -387,8 +387,8 @@ export function ProfileScreen({
         contentContainerStyle={[
           styles.content,
           {
-            paddingTop: Math.max(insets.top, 14) + 8,
-            paddingBottom: 24,
+            paddingTop: Math.max(insets.top, 12) + 4,
+            paddingBottom: 14,
           },
         ]}
       >
@@ -407,7 +407,7 @@ export function ProfileScreen({
               ]}
               accessibilityLabel="Share profile stats"
             >
-              <Share2 size={16} color={theme.textPrimary} strokeWidth={2.1} />
+              <Share2 size={17} color={theme.textPrimary} strokeWidth={2.1} />
             </TouchableOpacity>
             <TouchableOpacity
               onPress={() => {
@@ -421,7 +421,7 @@ export function ProfileScreen({
               ]}
               accessibilityLabel="Open settings"
             >
-              <Settings size={17} color={theme.textPrimary} strokeWidth={2.1} />
+              <Settings size={18} color={theme.textPrimary} strokeWidth={2.1} />
             </TouchableOpacity>
           </View>
         </View>
@@ -436,8 +436,8 @@ export function ProfileScreen({
           {/* Soft radial spotlight behind the Knight */}
           <Svg
             width="100%"
-            height={176}
-            viewBox="0 0 340 176"
+            height={186}
+            viewBox="0 0 340 186"
             style={styles.heroSpot}
             pointerEvents="none"
           >
@@ -446,26 +446,26 @@ export function ProfileScreen({
                 <Stop
                   offset="0%"
                   stopColor={tierColor}
-                  stopOpacity={isDark ? '0.13' : '0.09'}
+                  stopOpacity={isDark ? '0.14' : '0.09'}
                 />
                 <Stop offset="100%" stopColor={tierColor} stopOpacity="0" />
               </RadialGradient>
             </Defs>
-            <Rect x="0" y="0" width="340" height="176" fill={`url(#${spotGradId})`} />
+            <Rect x="0" y="0" width="340" height="186" fill={`url(#${spotGradId})`} />
             <Ellipse
               cx="170"
-              cy="92"
-              rx="34"
-              ry="5"
+              cy="104"
+              rx="40"
+              ry="6"
               fill={isDark ? '#050507' : '#C8C1B8'}
-              fillOpacity={isDark ? 0.6 : 0.36}
+              fillOpacity={isDark ? 0.62 : 0.38}
             />
           </Svg>
 
           {/* Centered Knight + Name + Handle + Streak */}
           <View style={styles.heroCenter}>
             <View style={styles.knightWrap}>
-              <CharacterMascot size={78} rankTier={rankTier} />
+              <CharacterMascot size={94} rankTier={rankTier} />
             </View>
             <Text
               style={[styles.displayName, { color: theme.textPrimary }]}
@@ -576,7 +576,7 @@ export function ProfileScreen({
                     <Text style={[styles.ctaText, { color: ctaInk }]}>
                       Share Stats on WhatsApp
                     </Text>
-                    <ArrowRight size={14} color={ctaInk} strokeWidth={2.5} />
+                    <ArrowRight size={16} color={ctaInk} strokeWidth={2.5} />
                   </>
                 )}
               </Pressable>
@@ -732,14 +732,14 @@ export function ProfileScreen({
                     d={sparkGeom.linePath}
                     fill="none"
                     stroke={terracotta}
-                    strokeWidth={2}
+                    strokeWidth={2.3}
                     strokeLinecap="round"
                     strokeLinejoin="round"
                   />
                   <Circle
                     cx={sparkGeom.last.x}
                     cy={sparkGeom.last.y}
-                    r={3.5}
+                    r={4}
                     fill={terracotta}
                   />
                 </Svg>
@@ -1129,8 +1129,8 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
-    paddingHorizontal: 18,
-    gap: 14,
+    paddingHorizontal: 14,
+    gap: 10,
   },
 
   /* 1. Header */
@@ -1138,11 +1138,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    paddingHorizontal: 2,
+    marginBottom: 1,
   },
   headerTitle: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 28,
-    letterSpacing: -0.7,
+    fontSize: 30,
+    letterSpacing: -0.8,
   },
   headerActions: {
     flexDirection: 'row',
@@ -1150,9 +1152,9 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   iconBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1162,10 +1164,10 @@ const styles = StyleSheet.create({
   heroCard: {
     borderRadius: 22,
     borderWidth: 1,
-    paddingHorizontal: 16,
-    paddingTop: 14,
-    paddingBottom: 15,
-    gap: 13,
+    paddingHorizontal: 14,
+    paddingTop: 11,
+    paddingBottom: 13,
+    gap: 11,
     overflow: 'hidden',
     position: 'relative',
   },
@@ -1181,20 +1183,21 @@ const styles = StyleSheet.create({
     zIndex: 2,
   },
   knightWrap: {
-    marginBottom: 4,
+    marginBottom: 2,
   },
   displayName: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 21,
+    fontSize: 23,
+    lineHeight: 26,
     letterSpacing: -0.5,
   },
   identityMeta: {
     fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontSize: 12,
+    fontSize: 13,
   },
   identityToday: {
     fontFamily: 'PlusJakartaSans_500Medium',
-    fontSize: 11.5,
+    fontSize: 12.5,
     fontVariant: ['tabular-nums'],
     marginTop: 1,
   },
@@ -1209,97 +1212,97 @@ const styles = StyleSheet.create({
   scoreCol: {
     flex: 1,
     alignItems: 'center',
-    gap: 1.5,
+    gap: 2,
     paddingHorizontal: 2,
   },
   vertRule: {
     width: StyleSheet.hairlineWidth,
-    height: 32,
+    height: 38,
   },
   scoreVal: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 19,
-    letterSpacing: -0.5,
+    fontSize: 22,
+    letterSpacing: -0.6,
     fontVariant: ['tabular-nums'],
   },
   scoreName: {
     fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 10,
+    fontSize: 11,
   },
   scoreSub: {
     fontFamily: 'PlusJakartaSans_500Medium',
-    fontSize: 9.5,
+    fontSize: 10.5,
     fontVariant: ['tabular-nums'],
   },
   ctaWell: {
-    borderRadius: 14,
+    borderRadius: 15,
     paddingBottom: 3.5,
     zIndex: 2,
   },
   ctaBtn: {
-    minHeight: 42,
-    borderRadius: 13,
+    minHeight: 46,
+    borderRadius: 14,
     borderWidth: 1,
     borderTopWidth: 1.5,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
+    gap: 7,
   },
   ctaText: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 13.5,
+    fontSize: 14.5,
     letterSpacing: -0.1,
   },
 
   /* Sections */
   section: {
-    gap: 8,
+    gap: 6,
   },
   sectionHead: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 2,
+    paddingHorizontal: 4,
   },
   sectionKicker: {
     fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 10,
-    letterSpacing: 1.3,
-    marginLeft: 2,
+    fontSize: 10.5,
+    letterSpacing: 1.25,
+    marginLeft: 4,
   },
   sectionLink: {
     fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontSize: 11.5,
+    fontSize: 12,
   },
 
   /* 3. Single-Row 4 Mini-Card Activity Strip */
   activityRow: {
     flexDirection: 'row',
-    gap: 7,
+    gap: 6,
   },
   miniCard: {
     flex: 1,
-    borderRadius: 14,
+    borderRadius: 15,
     borderWidth: 1,
-    paddingVertical: 11,
-    paddingHorizontal: 6,
+    paddingVertical: 12,
+    paddingHorizontal: 4,
     alignItems: 'center',
     gap: 2,
   },
   miniVal: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 17.5,
-    letterSpacing: -0.4,
+    fontSize: 20,
+    letterSpacing: -0.5,
     fontVariant: ['tabular-nums'],
   },
   miniLabel: {
     fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 10,
+    fontSize: 11,
   },
   miniSub: {
     fontFamily: 'PlusJakartaSans_500Medium',
-    fontSize: 9.5,
+    fontSize: 10,
     fontVariant: ['tabular-nums'],
   },
 
@@ -1308,11 +1311,11 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     borderWidth: 1,
     padding: 15,
-    gap: 10,
+    gap: 9,
   },
   cardTitle: {
     fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 14.5,
+    fontSize: 15.5,
     letterSpacing: -0.2,
   },
   trendHeader: {
@@ -1327,17 +1330,17 @@ const styles = StyleSheet.create({
   },
   trendSub: {
     fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontSize: 11.5,
+    fontSize: 12.5,
     fontVariant: ['tabular-nums'],
   },
   rangeSwitch: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 14,
   },
   rangeText: {
     fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 12,
+    fontSize: 13,
     fontVariant: ['tabular-nums'],
   },
   chartBlock: {
@@ -1349,7 +1352,7 @@ const styles = StyleSheet.create({
   },
   axisText: {
     fontFamily: 'PlusJakartaSans_500Medium',
-    fontSize: 10,
+    fontSize: 11,
     fontVariant: ['tabular-nums'],
   },
   chartEmpty: {
@@ -1358,7 +1361,7 @@ const styles = StyleSheet.create({
   },
   masteryBlock: {
     borderTopWidth: StyleSheet.hairlineWidth,
-    paddingTop: 12,
+    paddingTop: 11,
     gap: 8,
   },
   masteryTop: {
@@ -1369,11 +1372,11 @@ const styles = StyleSheet.create({
   },
   masteryLeft: {
     flex: 1,
-    gap: 1,
+    gap: 1.5,
   },
   masterySub: {
     fontFamily: 'PlusJakartaSans_500Medium',
-    fontSize: 11.5,
+    fontSize: 12.5,
     fontVariant: ['tabular-nums'],
   },
   masteryRight: {
@@ -1383,17 +1386,17 @@ const styles = StyleSheet.create({
   },
   masteryFrac: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 13.5,
+    fontSize: 15,
     fontVariant: ['tabular-nums'],
   },
   progressTrack: {
-    height: 5.5,
-    borderRadius: 3,
+    height: 7,
+    borderRadius: 3.5,
     overflow: 'hidden',
   },
   progressFill: {
     height: '100%',
-    borderRadius: 3,
+    borderRadius: 3.5,
   },
 
   /* 5. ACCOUNT List */
@@ -1407,7 +1410,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 15,
-    paddingVertical: 13,
+    paddingVertical: 12.5,
     gap: 12,
   },
   listLeft: {
@@ -1417,11 +1420,11 @@ const styles = StyleSheet.create({
   },
   listTitle: {
     fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontSize: 13.5,
+    fontSize: 14.5,
   },
   listSub: {
     fontFamily: 'PlusJakartaSans_500Medium',
-    fontSize: 11,
+    fontSize: 12,
     fontVariant: ['tabular-nums'],
   },
   listRight: {
@@ -1431,7 +1434,7 @@ const styles = StyleSheet.create({
   },
   listAction: {
     fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 12,
+    fontSize: 13,
   },
 
   /* Modals */
