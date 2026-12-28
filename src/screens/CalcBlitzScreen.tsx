@@ -85,6 +85,7 @@ export interface CalcBlitzRunSummary {
   accuracy: number;
   bestCombo: number;
   isNewPb: boolean;
+  prevPb: number;
   xpEarned: number;
   leveledUp: boolean;
 }
@@ -720,6 +721,7 @@ export function CalcBlitzScreen({
   const mascotFloatY = useSharedValue(0);
   const ctaPressSV = useSharedValue(0);
   const sharePressSV = useSharedValue(0);
+  const duelPressSV = useSharedValue(0);
   const timerProgress = useSharedValue(1);
   const inputShakeX = useSharedValue(0);
   const inputScale = useSharedValue(1);
@@ -802,6 +804,12 @@ export function CalcBlitzScreen({
         ? Math.min(100, Math.round((totalSolved / totalAttempts) * 100))
         : 0;
 
+    const prevStatsSnapshot = loadCalcBlitzStats();
+    const prevPb =
+      dur === 'infinite'
+        ? prevStatsSnapshot.bestInfiniteStreak
+        : (prevStatsSnapshot.bestQpmByDuration[dur] ?? 0);
+
     const recorded = recordCalcBlitzRun({
       durationSec: dur,
       elapsedSec: effectiveSec,
@@ -825,6 +833,7 @@ export function CalcBlitzScreen({
       accuracy,
       bestCombo,
       isNewPb: recorded.isNewPb,
+      prevPb,
       xpEarned: recorded.xpEarned,
       leveledUp: recorded.leveledUp,
     });
@@ -1168,6 +1177,14 @@ export function CalcBlitzScreen({
     sharePressSV.set(withSpring(0, { damping: 17, stiffness: 420 }));
   }, [sharePressSV]);
 
+  const handleDuelPressIn = useCallback(() => {
+    duelPressSV.set(withTiming(1, { duration: 42 }));
+  }, [duelPressSV]);
+
+  const handleDuelPressOut = useCallback(() => {
+    duelPressSV.set(withSpring(0, { damping: 17, stiffness: 420 }));
+  }, [duelPressSV]);
+
   const handleShareCard = useCallback(async () => {
     if (!result || isSharing) return;
     hapticSelection();
@@ -1214,6 +1231,10 @@ export function CalcBlitzScreen({
 
   const shareFaceStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: sharePressSV.value * 3 }],
+  }));
+
+  const duelFaceStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: duelPressSV.value * 3 }],
   }));
 
   const progressBarStyle = useAnimatedStyle(() => ({
@@ -1537,13 +1558,48 @@ export function CalcBlitzScreen({
   // RESULT PHASE (Shareable Flex Poster Card + 3D Keycap Controls)
   // ══════════════════════════════════════════════════════════════════
   if (phase === 'result' && result) {
+    const isInfResult = result.durationSec === 'infinite';
     const shareLedge = theme.isDark ? '#0B0A0E' : '#CBC2B6';
     const shareFaceBg = theme.isDark ? '#1D1C22' : '#FAF8F4';
     const shareFaceBorder = theme.isDark ? '#2E2C36' : '#DDD5C9';
-    const replaySubtitle =
+    const replaySubtitle = isInfResult
+      ? `Endless · ${FOCUS_DISPLAY[result.category].label}`
+      : `${result.durationSec}s · ${FOCUS_DISPLAY[result.category].label}`;
+
+    const curMetric = isInfResult ? result.bestCombo : result.qpm;
+    const activePb =
       result.durationSec === 'infinite'
-        ? `Endless · ${FOCUS_DISPLAY[result.category].label}`
-        : `${result.durationSec}s · ${FOCUS_DISPLAY[result.category].label}`;
+        ? Math.max(stats.bestInfiniteStreak, curMetric)
+        : Math.max(stats.bestQpmByDuration[result.durationSec] ?? 0, curMetric);
+    const delta = curMetric - result.prevPb;
+    const pbUnit = isInfResult ? 'streak' : 'Q/min';
+    const pbRatio =
+      activePb > 0 ? Math.min(1, Math.max(0.06, curMetric / activePb)) : 0.06;
+
+    const headlineText = result.isNewPb
+      ? isInfResult
+        ? 'Best Streak!'
+        : 'New Record'
+      : 'Run Complete';
+    const sublineText = result.isNewPb
+      ? result.prevPb > 0
+        ? `Beat your previous ${result.prevPb} ${pbUnit} by +${delta}`
+        : `First ${isInfResult ? 'endless' : `${result.durationSec}s`} mark locked in`
+      : activePb > curMetric
+        ? `${activePb - curMetric} ${pbUnit} shy of your best`
+        : activePb > 0
+          ? `Matched your personal best`
+          : 'Solve a few to set your first PB';
+
+    const pbDeltaLabel = result.isNewPb
+      ? result.prevPb > 0
+        ? `+${delta} NEW`
+        : 'FIRST PB'
+      : activePb === curMetric && activePb > 0
+        ? 'TIED PB'
+        : activePb > curMetric
+          ? `−${activePb - curMetric} to beat`
+          : '—';
 
     return (
       <View
@@ -1598,8 +1654,22 @@ export function CalcBlitzScreen({
           </Pressable>
         </View>
 
-        {/* Centerpiece: Collectible Flex Card (captured directly as PNG on Share) */}
+        {/* Balanced Centerpiece: Headline + Flex Poster + Personal Best Card */}
         <View style={styles.flexStage}>
+          <View style={styles.resultIntro}>
+            <Text style={[styles.resultTitle, { color: theme.textPrimary }]}>
+              {headlineText}
+            </Text>
+            <Text
+              style={[
+                styles.resultSubtitle,
+                { color: result.isNewPb ? emerald : theme.textSecondary },
+              ]}
+            >
+              {sublineText}
+            </Text>
+          </View>
+
           <ViewShot
             ref={shareCardRef}
             options={{ format: 'png', quality: 1, result: 'tmpfile' }}
@@ -1625,14 +1695,86 @@ export function CalcBlitzScreen({
             />
           </ViewShot>
 
+          {/* Personal Best comparison strip (outside exported PNG) */}
+          <View
+            style={[
+              styles.pbCompareCard,
+              {
+                backgroundColor: theme.surface,
+                borderColor: result.isNewPb
+                  ? theme.isDark
+                    ? 'rgba(60, 163, 104, 0.34)'
+                    : 'rgba(46, 125, 79, 0.28)'
+                  : theme.border,
+              },
+            ]}
+          >
+            <View style={styles.pbCompareTop}>
+              <View style={styles.pbLabelRow}>
+                <Trophy
+                  size={13.5}
+                  color={result.isNewPb ? emerald : amber}
+                  strokeWidth={2.3}
+                />
+                <Text style={[styles.pbCompareEyebrow, { color: theme.textMuted }]}>
+                  {isInfResult
+                    ? 'ENDLESS BEST'
+                    : `${result.durationSec}S PERSONAL BEST`}
+                </Text>
+              </View>
+              <Text
+                style={[
+                  styles.pbDeltaText,
+                  {
+                    color: result.isNewPb
+                      ? emerald
+                      : activePb === curMetric && activePb > 0
+                        ? amber
+                        : theme.textMuted,
+                  },
+                ]}
+              >
+                {pbDeltaLabel}
+              </Text>
+            </View>
+
+            <View style={styles.pbValueRow}>
+              <Text style={[styles.pbMainValue, { color: theme.textPrimary }]}>
+                {activePb > 0 ? activePb : '—'}
+              </Text>
+              <Text style={[styles.pbMainUnit, { color: theme.textSecondary }]}>
+                {pbUnit}
+              </Text>
+              <View style={styles.pbAllTimeRight}>
+                <Text style={[styles.pbAllTimeText, { color: theme.textMuted }]}>
+                  {stats.totalSolved} total · {stats.dailyStreak}d streak
+                </Text>
+              </View>
+            </View>
+
+            <View
+              style={[styles.pbBarTrack, { backgroundColor: theme.track }]}
+            >
+              <View
+                style={[
+                  styles.pbBarFill,
+                  {
+                    width: `${Math.round(pbRatio * 100)}%`,
+                    backgroundColor: result.isNewPb ? emerald : amber,
+                  },
+                ]}
+              />
+            </View>
+          </View>
+
           {duelHintVisible ? (
-            <Text style={[styles.duelToastText, { color: theme.textMuted }]}>
-              1v1 Calc Duels coming soon
+            <Text style={[styles.duelToastText, { color: amber }]}>
+              1v1 Calc Duels coming soon — share your card to flex for now
             </Text>
           ) : null}
         </View>
 
-        {/* Grounded 3D Keycap Action Dock */}
+        {/* Grounded 3D Keycap Action Dock: Labeled Share | 1v1 Duel + Play Again */}
         <View style={styles.resultDock}>
           <View style={styles.shareActionRow}>
             <Pressable
@@ -1670,6 +1812,8 @@ export function CalcBlitzScreen({
             </Pressable>
 
             <Pressable
+              onPressIn={handleDuelPressIn}
+              onPressOut={handleDuelPressOut}
               onPress={() => {
                 hapticSelection();
                 if (onChallengeDuel) {
@@ -1678,19 +1822,28 @@ export function CalcBlitzScreen({
                   setDuelHintVisible(true);
                 }
               }}
-              style={({ pressed }) => ({ opacity: pressed ? 0.78 : 1 })}
+              style={styles.shareBtnFlex}
               accessibilityRole="button"
               accessibilityLabel="Challenge 1v1 Duel"
             >
               <View style={[styles.shareKeyWell, { backgroundColor: shareLedge }]}>
-                <View
+                <Animated.View
                   style={[
-                    styles.duelIconFace,
+                    styles.shareKeyFace,
                     { backgroundColor: shareFaceBg, borderColor: shareFaceBorder },
+                    duelFaceStyle,
                   ]}
                 >
-                  <Swords size={18} color={theme.textSecondary} strokeWidth={2.1} />
-                </View>
+                  <Swords size={16} color={theme.textSecondary} strokeWidth={2.2} />
+                  <Text
+                    style={[
+                      styles.shareKeyText,
+                      { color: theme.textPrimary },
+                    ]}
+                  >
+                    1v1 Duel
+                  </Text>
+                </Animated.View>
               </View>
             </Pressable>
           </View>
@@ -2395,10 +2548,87 @@ const styles = StyleSheet.create({
   flexStage: {
     flex: 1,
     justifyContent: 'center',
-    gap: 12,
+    gap: 14,
+  },
+  resultIntro: {
+    gap: 2,
+    paddingHorizontal: 2,
+  },
+  resultTitle: {
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontSize: 28,
+    letterSpacing: -0.9,
+    lineHeight: 32,
+  },
+  resultSubtitle: {
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontSize: 13,
+    fontVariant: ['tabular-nums'],
   },
   shareCaptureWrap: {
     borderRadius: 24,
+  },
+  pbCompareCard: {
+    borderRadius: 18,
+    borderWidth: 1,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    gap: 8,
+  },
+  pbCompareTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  pbLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  pbCompareEyebrow: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 10,
+    letterSpacing: 1.2,
+  },
+  pbDeltaText: {
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontSize: 11,
+    letterSpacing: 0.3,
+    fontVariant: ['tabular-nums'],
+  },
+  pbValueRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 6,
+  },
+  pbMainValue: {
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontSize: 24,
+    letterSpacing: -0.6,
+    fontVariant: ['tabular-nums'],
+  },
+  pbMainUnit: {
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontSize: 12.5,
+  },
+  pbAllTimeRight: {
+    flex: 1,
+    alignItems: 'flex-end',
+  },
+  pbAllTimeText: {
+    fontFamily: 'PlusJakartaSans_500Medium',
+    fontSize: 11.5,
+    fontVariant: ['tabular-nums'],
+  },
+  pbBarTrack: {
+    height: 4,
+    borderRadius: 2,
+    overflow: 'hidden',
+    width: '100%',
+  },
+  pbBarFill: {
+    height: '100%',
+    borderRadius: 2,
   },
   duelToastText: {
     fontFamily: 'PlusJakartaSans_600SemiBold',
@@ -2432,13 +2662,5 @@ const styles = StyleSheet.create({
     fontFamily: 'PlusJakartaSans_700Bold',
     fontSize: 14.5,
     letterSpacing: -0.2,
-  },
-  duelIconFace: {
-    width: 56,
-    minHeight: 50,
-    borderRadius: 15.5,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
 });
