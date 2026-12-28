@@ -697,12 +697,13 @@ function HomeScreen() {
         />
       ) : null}
 
-      {/* Tactile 4-Mode Arena Lobby Bottom Sheet */}
+      {/* Tactile Arena Lobby Bottom Sheet */}
       <GameLobbySheet
         visible={lobbyOpen}
         theme={theme}
         topicCount={selectedCount}
         language={selectedLang}
+        liveElo={displayedElo}
         onSelectMode={handleStartPractice}
         onClose={() => setLobbyOpen(false)}
       />

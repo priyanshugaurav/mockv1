@@ -13,6 +13,7 @@ import Svg, {
   Defs,
   G,
   Line,
+  LinearGradient,
   Path,
   RadialGradient,
   Rect,
@@ -20,6 +21,7 @@ import Svg, {
 } from 'react-native-svg';
 import { ArrowRightIcon } from './icons/NavIcons';
 import { ThemePalette } from '../theme/colors';
+import { hapticLight, hapticMedium } from '../utils/haptics';
 
 const RUG_TEXTURE = require('../../assets/rug-texture.png');
 
@@ -80,6 +82,8 @@ export const PRACTICE_MODES: PracticeModeCardMeta[] = [
 
 interface KeycapPalette {
   bg: string;
+  bgTop: string;
+  bgBottom: string;
   ledge: string;
   border: string;
   bevel: string;
@@ -90,6 +94,7 @@ interface KeycapPalette {
   pillBg: string;
   pillLedge: string;
   pillBorder: string;
+  pillBevel: string;
   pillText: string;
 }
 
@@ -101,19 +106,24 @@ function getKeycapPalette(
 
   const baseDark = {
     bg: '#1D1C22',
+    bgTop: '#24222A',
+    bgBottom: '#18171D',
     ledge: '#0B0A0E',
     border: '#2F2D37',
-    bevel: '#413E4C',
+    bevel: '#454251',
     title: '#F7F5F2',
     eyebrow: '#9A948E',
     pillBg: '#2A2832',
     pillLedge: '#121116',
     pillBorder: '#3C3946',
+    pillBevel: '#504C5E',
     pillText: '#F7F5F2',
   };
 
   const baseLight = {
     bg: '#F7F3ED',
+    bgTop: '#FCF9F4',
+    bgBottom: '#EFE9E0',
     ledge: '#C9C0B3',
     border: '#DCD3C6',
     bevel: '#FFFFFF',
@@ -122,6 +132,7 @@ function getKeycapPalette(
     pillBg: '#FFFFFF',
     pillLedge: '#CFC6B9',
     pillBorder: '#DDD5C9',
+    pillBevel: '#FFFFFF',
     pillText: '#1E1B18',
   };
 
@@ -131,6 +142,8 @@ function getKeycapPalette(
     return dark
       ? {
           bg: '#EFECE6',
+          bgTop: '#F8F5F0',
+          bgBottom: '#E5DFD6',
           ledge: '#B2A899',
           border: '#E0D9CE',
           bevel: '#FFFFFF',
@@ -141,13 +154,16 @@ function getKeycapPalette(
           pillBg: '#181619',
           pillLedge: '#080709',
           pillBorder: '#2C292F',
+          pillBevel: '#433F48',
           pillText: '#FAF8F4',
         }
       : {
           bg: '#1E1B18',
+          bgTop: '#292522',
+          bgBottom: '#161412',
           ledge: '#090807',
           border: '#312C29',
-          bevel: '#47413D',
+          bevel: '#4E4743',
           title: '#FAF8F4',
           eyebrow: '#DF8B80',
           accent,
@@ -155,6 +171,7 @@ function getKeycapPalette(
           pillBg: '#FAF8F4',
           pillLedge: '#C7BEB2',
           pillBorder: '#FFFFFF',
+          pillBevel: '#FFFFFF',
           pillText: '#1E1B18',
         };
   }
@@ -279,14 +296,26 @@ function CardHardwareMark({
                 strokeWidth={1.05}
               />
               {b.active ? (
-                <Path
-                  d={`M${b.x + 14.25} ${b.y + 7} V${b.y + 17} M${b.x + 10.7} ${b.y + 10.6} L${b.x + 14.25} ${b.y + 7} L${b.x + 17.8} ${b.y + 10.6}`}
-                  stroke={dark ? '#9E473D' : '#F4B6AE'}
-                  strokeWidth={1.7}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  fill="none"
-                />
+                <>
+                  <Line
+                    x1={b.x + 9.2}
+                    y1={b.y + 1.5}
+                    x2={b.x + 19.3}
+                    y2={b.y + 1.5}
+                    stroke={dark ? '#9E473D' : '#F4B6AE'}
+                    strokeOpacity={0.55}
+                    strokeWidth={1.2}
+                    strokeLinecap="round"
+                  />
+                  <Path
+                    d={`M${b.x + 14.25} ${b.y + 7} V${b.y + 17} M${b.x + 10.7} ${b.y + 10.6} L${b.x + 14.25} ${b.y + 7} L${b.x + 17.8} ${b.y + 10.6}`}
+                    stroke={dark ? '#9E473D' : '#F4B6AE'}
+                    strokeWidth={1.7}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    fill="none"
+                  />
+                </>
               ) : (
                 <Circle
                   cx={b.x + 14.25}
@@ -428,7 +457,7 @@ function CardHardwareMark({
           </RadialGradient>
         </Defs>
         <Rect x="0" y="0" width="94" height="86" fill={`url(#${glowId})`} />
-        {/* Side crown cap */}
+        {/* Side crown lugs (symmetric Braun chronograph pushers) */}
         <Rect
           x={cx + 21}
           y={cy - 20}
@@ -440,6 +469,19 @@ function CardHardwareMark({
           fillOpacity={dark ? 0.16 : 0.12}
           stroke={ink}
           strokeOpacity={0.2}
+          strokeWidth={0.9}
+        />
+        <Rect
+          x={cx - 28}
+          y={cy - 20}
+          width={6.5}
+          height={4.8}
+          rx={1.6}
+          transform={`rotate(-42 ${cx - 25} ${cy - 17})`}
+          fill={ink}
+          fillOpacity={dark ? 0.14 : 0.1}
+          stroke={ink}
+          strokeOpacity={0.18}
           strokeWidth={0.9}
         />
         {/* Extruded dial shadow ledge */}
@@ -661,12 +703,25 @@ function CardHardwareMark({
                   strokeWidth={1}
                 />
                 {isCenter ? (
-                  <Path
-                    d={`M${x + 5.2} ${y + 8.5} H${x + 11.8} M${x + 8.5} ${y + 5.2} V${y + 11.8}`}
-                    stroke={amber}
-                    strokeWidth={1.6}
-                    strokeLinecap="round"
-                  />
+                  <>
+                    <Rect
+                      x={x - 1.8}
+                      y={y - 1.8}
+                      width={20.6}
+                      height={20.6}
+                      rx={5.8}
+                      fill="none"
+                      stroke={amber}
+                      strokeOpacity={0.32}
+                      strokeWidth={0.9}
+                    />
+                    <Path
+                      d={`M${x + 5.2} ${y + 8.5} H${x + 11.8} M${x + 8.5} ${y + 5.2} V${y + 11.8}`}
+                      stroke={amber}
+                      strokeWidth={1.6}
+                      strokeLinecap="round"
+                    />
+                  </>
                 ) : (
                   <Circle
                     cx={x + 8.5}
@@ -706,10 +761,13 @@ function ModeCard({
   entranceAnim,
   onPress,
 }: ModeCardProps) {
+  const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
+  const surfaceGradId = `surf-${mode.id}-${uid}`;
   const [pressAnim] = useState(() => new Animated.Value(0));
   const palette = getKeycapPalette(mode.id, theme);
 
   const handlePressIn = () => {
+    hapticLight();
     Animated.timing(pressAnim, {
       toValue: 1,
       duration: 50,
@@ -727,9 +785,19 @@ function ModeCard({
     }).start();
   };
 
+  const handlePress = () => {
+    hapticMedium();
+    onPress();
+  };
+
   const pressTranslateY = pressAnim.interpolate({
     inputRange: [0, 1],
     outputRange: [0, KEY_TRAVEL_PX],
+  });
+
+  const pressScale = pressAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [1, 0.986],
   });
 
   const entranceStyle = entranceAnim
@@ -763,7 +831,11 @@ function ModeCard({
           { backgroundColor: palette.ledge },
         ]}
       >
-        <Animated.View style={{ transform: [{ translateY: pressTranslateY }] }}>
+        <Animated.View
+          style={{
+            transform: [{ translateY: pressTranslateY }, { scale: pressScale }],
+          }}
+        >
           <Pressable
             style={[
               styles.card,
@@ -778,10 +850,27 @@ function ModeCard({
             ]}
             onPressIn={handlePressIn}
             onPressOut={handlePressOut}
-            onPress={onPress}
+            onPress={handlePress}
             accessibilityRole="button"
             accessibilityLabel={`${mode.title}, ${mode.eyebrow}`}
           >
+            {/* Subtle sculpted PBT anodized surface sheen */}
+            <Svg style={StyleSheet.absoluteFill} pointerEvents="none">
+              <Defs>
+                <LinearGradient id={surfaceGradId} x1="0" y1="0" x2="0" y2="1">
+                  <Stop offset="0%" stopColor={palette.bgTop} stopOpacity="1" />
+                  <Stop offset="100%" stopColor={palette.bgBottom} stopOpacity="1" />
+                </LinearGradient>
+              </Defs>
+              <Rect
+                x="0"
+                y="0"
+                width="100%"
+                height="100%"
+                fill={`url(#${surfaceGradId})`}
+              />
+            </Svg>
+
             <Image
               source={RUG_TEXTURE}
               resizeMode="cover"
@@ -832,6 +921,7 @@ function ModeCard({
                     {
                       backgroundColor: palette.pillBg,
                       borderColor: palette.pillBorder,
+                      borderTopColor: palette.pillBevel,
                     },
                   ]}
                 >
@@ -855,6 +945,38 @@ function ModeCard({
   );
 }
 
+function SectionSpecHeader({
+  label,
+  readout,
+  accentColor,
+  theme,
+}: {
+  label: string;
+  readout: string;
+  accentColor?: string;
+  theme: ThemePalette;
+}) {
+  const ruleColor = theme.isDark
+    ? 'rgba(255, 255, 255, 0.07)'
+    : 'rgba(30, 27, 24, 0.08)';
+  return (
+    <View style={styles.sectionHeaderRow}>
+      <Text style={[styles.sectionEyebrow, { color: theme.textMuted }]}>
+        {label}
+      </Text>
+      <View style={[styles.sectionRule, { backgroundColor: ruleColor }]} />
+      <Text
+        style={[
+          styles.sectionReadout,
+          { color: accentColor ?? theme.textMuted },
+        ]}
+      >
+        {readout}
+      </Text>
+    </View>
+  );
+}
+
 interface ModeLaunchGridProps {
   onSelectMode: (mode: PracticeModeCardMeta) => void;
   theme: ThemePalette;
@@ -862,6 +984,9 @@ interface ModeLaunchGridProps {
   compact?: boolean;
   showEyebrow?: boolean;
   entranceAnims?: Animated.Value[];
+  liveElo?: number;
+  blitzLevel?: number;
+  blitzBestQpm?: number;
 }
 
 /**
@@ -876,6 +1001,9 @@ export function ModeLaunchGrid({
   cardMinHeight = 138,
   compact = false,
   entranceAnims,
+  liveElo,
+  blitzLevel,
+  blitzBestQpm,
 }: ModeLaunchGridProps) {
   const rankedMode = PRACTICE_MODES[0];
   const freePracticeMode = PRACTICE_MODES[1];
@@ -886,13 +1014,25 @@ export function ModeLaunchGrid({
   const squareHeight = compact ? 122 : Math.max(cardMinHeight, 144);
   const blitzHeight = compact ? 102 : 114;
 
+  const eloReadout =
+    typeof liveElo === 'number'
+      ? `${liveElo.toLocaleString('en-US')} ELO`
+      : 'RATED VS CHILL';
+  const blitzReadout =
+    blitzBestQpm && blitzBestQpm > 0
+      ? `LV ${blitzLevel ?? 1} · PB ${blitzBestQpm}/M`
+      : 'AUTO-SUBMIT';
+
   return (
     <View style={[styles.sectionWrap, compact && styles.sectionWrapCompact]}>
       {/* Category 1: PYQ Arena */}
       <View style={styles.categoryGroup}>
-        <Text style={[styles.sectionEyebrow, { color: theme.textMuted }]}>
-          PYQ ARENA
-        </Text>
+        <SectionSpecHeader
+          label="PYQ ARENA"
+          readout={eloReadout}
+          accentColor={theme.isDark ? '#CC756A' : '#9E473D'}
+          theme={theme}
+        />
         <View style={[styles.row, compact && styles.rowCompact]}>
           <ModeCard
             mode={rankedMode}
@@ -915,9 +1055,11 @@ export function ModeLaunchGrid({
 
       {/* Category 2: Tests */}
       <View style={styles.categoryGroup}>
-        <Text style={[styles.sectionEyebrow, { color: theme.textMuted }]}>
-          TESTS
-        </Text>
+        <SectionSpecHeader
+          label="TESTS"
+          readout="+2 / −0.5"
+          theme={theme}
+        />
         <View style={[styles.row, compact && styles.rowCompact]}>
           <ModeCard
             mode={miniMockMode}
@@ -940,9 +1082,12 @@ export function ModeLaunchGrid({
 
       {/* Category 3: Speed Maths */}
       <View style={styles.categoryGroup}>
-        <Text style={[styles.sectionEyebrow, { color: theme.textMuted }]}>
-          SPEED MATHS
-        </Text>
+        <SectionSpecHeader
+          label="SPEED MATHS"
+          readout={blitzReadout}
+          accentColor={theme.accentWarm}
+          theme={theme}
+        />
         <ModeCard
           mode={calcBlitzMode}
           theme={theme}
@@ -969,11 +1114,27 @@ const styles = StyleSheet.create({
   categoryGroup: {
     gap: 8,
   },
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 4,
+  },
   sectionEyebrow: {
     fontFamily: 'PlusJakartaSans_700Bold',
     fontSize: 10,
     letterSpacing: 1.5,
-    paddingHorizontal: 4,
+  },
+  sectionRule: {
+    flex: 1,
+    height: 1,
+  },
+  sectionReadout: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 9.5,
+    letterSpacing: 1.1,
+    fontVariant: ['tabular-nums'],
+    opacity: 0.85,
   },
   row: {
     flexDirection: 'row',

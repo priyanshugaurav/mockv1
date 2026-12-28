@@ -3,6 +3,7 @@ import {
   Animated,
   BackHandler,
   Easing,
+  Image,
   PanResponder,
   Pressable,
   ScrollView,
@@ -16,12 +17,16 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CloseIcon } from './icons/NavIcons';
 import { ModeLaunchGrid, PracticeModeCardMeta } from './ModeLaunchGrid';
 import { ThemePalette } from '../theme/colors';
+import { loadCalcBlitzStats } from '../utils/calcBlitzStore';
+
+const RUG_TEXTURE = require('../../assets/rug-texture.png');
 
 interface GameLobbySheetProps {
   visible: boolean;
   theme: ThemePalette;
   topicCount: number;
   language: string;
+  liveElo?: number;
   onSelectMode: (mode: PracticeModeCardMeta) => void;
   onClose: () => void;
 }
@@ -36,6 +41,7 @@ export function GameLobbySheet({
   theme,
   topicCount,
   language,
+  liveElo,
   onSelectMode,
   onClose,
 }: GameLobbySheetProps) {
@@ -59,6 +65,11 @@ export function GameLobbySheet({
   if (visible && !mounted) {
     setMounted(true);
   }
+
+  const blitzStats = useMemo(
+    () => (mounted ? loadCalcBlitzStats() : null),
+    [mounted]
+  );
 
   const animateClose = useCallback(() => {
     Animated.parallel([
@@ -202,11 +213,23 @@ export function GameLobbySheet({
             maxHeight: maxSheetHeight,
             backgroundColor: theme.bgEdge,
             borderColor: theme.border,
+            borderTopColor: theme.isDark
+              ? 'rgba(255, 255, 255, 0.14)'
+              : 'rgba(255, 255, 255, 0.9)',
             paddingBottom: Math.max(insets.bottom, 16) + 6,
             transform: [{ translateY }],
           },
         ]}
       >
+        <Image
+          source={RUG_TEXTURE}
+          resizeMode="cover"
+          style={[
+            StyleSheet.absoluteFill,
+            { opacity: theme.isDark ? 0.032 : 0.02 },
+          ]}
+          pointerEvents="none"
+        />
         {/* Swipeable Handle + Minimal Lobby Header */}
           <View {...handlePanResponder.panHandlers} style={styles.dragArea}>
             <View
@@ -267,6 +290,9 @@ export function GameLobbySheet({
               compact={isCompact}
               showEyebrow={false}
               entranceAnims={cardAnims}
+              liveElo={liveElo}
+              blitzLevel={blitzStats?.level}
+              blitzBestQpm={blitzStats?.bestQpmOverall}
             />
 
             <Text style={[styles.footerHint, { color: theme.textMuted }]}>
