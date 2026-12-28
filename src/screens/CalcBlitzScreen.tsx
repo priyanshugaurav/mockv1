@@ -51,7 +51,10 @@ import {
   X,
   Zap,
 } from 'lucide-react-native';
-import { CalcBlitzShareCard } from '../components/CalcBlitzShareCard';
+import {
+  CalcBlitzShareCard,
+  getBlitzVerdict,
+} from '../components/CalcBlitzShareCard';
 import { CharacterMascot } from '../components/CharacterMascot';
 import {
   CALC_CATEGORIES,
@@ -699,6 +702,7 @@ export function CalcBlitzScreen({
   const [streak, setStreak] = useState(0);
   const [lastPopText, setLastPopText] = useState('');
   const [result, setResult] = useState<CalcBlitzRunSummary | null>(null);
+  const [rollNumber, setRollNumber] = useState(0);
   const [duelHintVisible, setDuelHintVisible] = useState(false);
   const [isSharing, setIsSharing] = useState(false);
 
@@ -722,6 +726,13 @@ export function CalcBlitzScreen({
   const ctaPressSV = useSharedValue(0);
   const sharePressSV = useSharedValue(0);
   const duelPressSV = useSharedValue(0);
+  const resRingScale = useSharedValue(0.45);
+  const resRingOpacity = useSharedValue(0);
+  const resKnightScale = useSharedValue(1);
+  const resStampScale = useSharedValue(1);
+  const resStampOpacity = useSharedValue(1);
+  const resCardScale = useSharedValue(1);
+  const resXpFill = useSharedValue(0);
   const timerProgress = useSharedValue(1);
   const inputShakeX = useSharedValue(0);
   const inputScale = useSharedValue(1);
@@ -838,6 +849,7 @@ export function CalcBlitzScreen({
       leveledUp: recorded.leveledUp,
     });
     setDuelHintVisible(false);
+    setRollNumber(0);
     setPhase('result');
 
     if (recorded.isNewPb || totalSolved >= 8) {
@@ -1237,6 +1249,121 @@ export function CalcBlitzScreen({
     transform: [{ translateY: duelPressSV.value * 3 }],
   }));
 
+  const resCardStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: resCardScale.value }],
+  }));
+
+  const resRingStyle = useAnimatedStyle(() => ({
+    opacity: resRingOpacity.value,
+    transform: [{ scale: resRingScale.value }],
+  }));
+
+  const resKnightStyle = useAnimatedStyle(() => ({
+    transform: [
+      { translateY: mascotFloatY.value },
+      { scale: resKnightScale.value },
+    ],
+  }));
+
+  const resStampStyle = useAnimatedStyle(() => ({
+    opacity: resStampOpacity.value,
+    transform: [{ scale: resStampScale.value }],
+  }));
+
+  const resXpStyle = useAnimatedStyle(() => ({
+    transform: [{ scaleX: resXpFill.value }],
+  }));
+
+  // 5-stage dopamine victory choreography on entering Result screen
+  useEffect(() => {
+    if (phase !== 'result' || !result) return;
+    const isInfRes = result.durationSec === 'infinite';
+    const targetVal = isInfRes ? result.solved : result.qpm;
+    const targetXpProg = Math.max(0.05, getBlitzLevelInfo(stats.xp).progress);
+
+    resCardScale.set(0.94);
+    resCardScale.set(
+      withSpring(1, { damping: 16, stiffness: 260, mass: 0.75 })
+    );
+
+    resRingScale.set(0.42);
+    resRingOpacity.set(0.85);
+    resRingScale.set(
+      withTiming(1.62, { duration: 640, easing: Easing.out(Easing.cubic) })
+    );
+    resRingOpacity.set(
+      withDelay(
+        80,
+        withTiming(0, { duration: 560, easing: Easing.out(Easing.quad) })
+      )
+    );
+
+    resKnightScale.set(0.62);
+    resKnightScale.set(
+      withSpring(1, { damping: 11, stiffness: 260, mass: 0.7 })
+    );
+
+    resStampOpacity.set(0);
+    resStampScale.set(1.48);
+    resStampOpacity.set(
+      withDelay(240, withTiming(1, { duration: 120, easing: Easing.out(Easing.quad) }))
+    );
+    resStampScale.set(
+      withDelay(
+        240,
+        withSpring(1, { damping: 13, stiffness: 320, mass: 0.65 })
+      )
+    );
+
+    resXpFill.set(0);
+    resXpFill.set(
+      withDelay(
+        340,
+        withTiming(targetXpProg, {
+          duration: 520,
+          easing: Easing.bezier(0.22, 1, 0.36, 1),
+        })
+      )
+    );
+
+    if (targetVal <= 0) {
+      return;
+    }
+
+    let rafId = 0;
+    const durationMs = 420;
+    const startTs = Date.now();
+    let landed = false;
+
+    const tick = () => {
+      const t = Math.min(1, (Date.now() - startTs) / durationMs);
+      const eased = 1 - Math.pow(1 - t, 3);
+      const next = Math.round(eased * targetVal);
+      setRollNumber(next);
+      if (t < 1) {
+        rafId = requestAnimationFrame(tick);
+      } else if (!landed) {
+        landed = true;
+        setRollNumber(targetVal);
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+      }
+    };
+
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [
+    phase,
+    resCardScale,
+    resKnightScale,
+    resRingOpacity,
+    resRingScale,
+    resStampOpacity,
+    resStampScale,
+    resXpFill,
+    result,
+    stats.xp,
+  ]);
+
   const progressBarStyle = useAnimatedStyle(() => ({
     transform: [{ scaleX: timerProgress.value }],
     backgroundColor: interpolateColor(
@@ -1589,6 +1716,87 @@ export function CalcBlitzScreen({
           ? `Matched your personal best`
           : 'Solve a few to set your first PB';
 
+    const verdictLabel = getBlitzVerdict(
+      result.qpm,
+      isInfResult,
+      result.solved,
+      result.isNewPb
+    );
+    const victoryAccent = result.isNewPb ? emerald : amber;
+
+    const victoryKnightNode = (
+      <View style={styles.victoryKnightBox}>
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.victoryShockRing,
+            { borderColor: victoryAccent },
+            resRingStyle,
+          ]}
+        />
+        <Svg
+          width={118}
+          height={18}
+          viewBox="0 0 118 18"
+          style={styles.victoryFloorShadow}
+          pointerEvents="none"
+        >
+          <Ellipse
+            cx={59}
+            cy={9}
+            rx={42}
+            ry={6.5}
+            fill={theme.isDark ? '#050407' : '#C2B6A7'}
+            opacity={theme.isDark ? 0.68 : 0.45}
+          />
+        </Svg>
+        <Animated.View style={resKnightStyle}>
+          <CharacterMascot size={118} />
+        </Animated.View>
+      </View>
+    );
+
+    const victoryHeroNode = (
+      <View style={styles.victoryNumRow}>
+        <Text style={[styles.victoryBigNum, { color: theme.textPrimary }]}>
+          {rollNumber}
+        </Text>
+        <Text style={[styles.victoryBigUnit, { color: theme.textSecondary }]}>
+          {isInfResult ? 'solved' : 'Q/min'}
+        </Text>
+      </View>
+    );
+
+    const victoryStampNode = (
+      <Animated.View
+        style={[
+          styles.victoryStamp,
+          {
+            backgroundColor: result.isNewPb
+              ? theme.isDark
+                ? 'rgba(62, 179, 112, 0.16)'
+                : 'rgba(46, 125, 79, 0.12)'
+              : theme.isDark
+                ? 'rgba(240, 173, 58, 0.14)'
+                : 'rgba(201, 123, 14, 0.1)',
+            borderColor: victoryAccent,
+          },
+          resStampStyle,
+        ]}
+      >
+        {result.isNewPb ? (
+          <Trophy size={12} color={victoryAccent} strokeWidth={2.5} />
+        ) : result.qpm >= 38 ? (
+          <Flame size={12} color={victoryAccent} strokeWidth={2.5} />
+        ) : (
+          <Zap size={11.5} color={victoryAccent} fill={victoryAccent} strokeWidth={2} />
+        )}
+        <Text style={[styles.victoryStampText, { color: victoryAccent }]}>
+          {verdictLabel}
+        </Text>
+      </Animated.View>
+    );
+
     return (
       <View
         style={[
@@ -1624,6 +1832,10 @@ export function CalcBlitzScreen({
             </Text>
           </Pressable>
 
+          <Text style={[styles.victoryTopTitle, { color: amber }]}>
+            {headlineText}
+          </Text>
+
           <Pressable
             onPress={() => {
               hapticSelection();
@@ -1642,52 +1854,44 @@ export function CalcBlitzScreen({
           </Pressable>
         </View>
 
-        {/* Single Unified Flex Poster Card (includes PB + Streak + XP) */}
+        {/* Centerpiece: Dramatic Dopamine Victory Poster (Knight + Braun Keys + Rolling Stat) */}
         <View style={styles.flexStage}>
-          <View style={styles.resultIntro}>
-            <Text style={[styles.resultTitle, { color: amber }]}>
-              {headlineText}
-            </Text>
-            <Text
-              style={[
-                styles.resultSubtitle,
-                { color: result.isNewPb ? emerald : theme.textSecondary },
-              ]}
+          <Animated.View style={resCardStyle}>
+            <ViewShot
+              ref={shareCardRef}
+              options={{ format: 'png', quality: 1, result: 'tmpfile' }}
+              style={styles.shareCaptureWrap}
             >
-              {sublineText}
-            </Text>
-          </View>
+              <CalcBlitzShareCard
+                theme={theme}
+                data={{
+                  focusLabel: FOCUS_DISPLAY[result.category].label,
+                  durationSec: result.durationSec,
+                  elapsedSec: result.elapsedSec,
+                  solved: result.solved,
+                  score: result.score,
+                  qpm: result.qpm,
+                  accuracy: result.accuracy,
+                  bestCombo: result.bestCombo,
+                  isNewPb: result.isNewPb,
+                  prevPb: result.prevPb,
+                  activePb,
+                  totalSolvedLifetime: stats.totalSolved,
+                  dailyStreak: stats.dailyStreak,
+                  xpEarned: result.xpEarned,
+                  level: levelInfo.level,
+                  levelProgress: levelInfo.progress,
+                  leveledUp: result.leveledUp,
+                }}
+                displayedHeroValue={rollNumber}
+                knightWrap={victoryKnightNode}
+                heroSlot={victoryHeroNode}
+                stampSlot={victoryStampNode}
+              />
+            </ViewShot>
+          </Animated.View>
 
-          <ViewShot
-            ref={shareCardRef}
-            options={{ format: 'png', quality: 1, result: 'tmpfile' }}
-            style={styles.shareCaptureWrap}
-          >
-            <CalcBlitzShareCard
-              theme={theme}
-              data={{
-                focusLabel: FOCUS_DISPLAY[result.category].label,
-                durationSec: result.durationSec,
-                elapsedSec: result.elapsedSec,
-                solved: result.solved,
-                score: result.score,
-                qpm: result.qpm,
-                accuracy: result.accuracy,
-                bestCombo: result.bestCombo,
-                isNewPb: result.isNewPb,
-                prevPb: result.prevPb,
-                activePb,
-                totalSolvedLifetime: stats.totalSolved,
-                dailyStreak: stats.dailyStreak,
-                xpEarned: result.xpEarned,
-                level: levelInfo.level,
-                levelProgress: levelInfo.progress,
-                leveledUp: result.leveledUp,
-              }}
-            />
-          </ViewShot>
-
-          {/* Quiet borderless XP rail beneath the card */}
+          {/* Animated XP sweep bar beneath the poster */}
           <View style={styles.xpFootOutside}>
             <View style={styles.xpFootTop}>
               <Text style={[styles.xpFootGain, { color: amber }]}>
@@ -1695,18 +1899,18 @@ export function CalcBlitzScreen({
                 {result.leveledUp ? ` · Level ${levelInfo.level}!` : ''}
               </Text>
               <Text style={[styles.xpFootMeta, { color: theme.textMuted }]}>
-                LV {levelInfo.level} · {stats.totalSolved} total
-                {stats.dailyStreak > 0 ? ` · ${stats.dailyStreak}d` : ''}
+                LV {levelInfo.level} · {sublineText}
               </Text>
             </View>
             <View style={[styles.xpRailTrack, { backgroundColor: theme.track }]}>
-              <View
+              <Animated.View
                 style={[
                   styles.xpRailFill,
                   {
-                    width: `${Math.max(5, Math.round(levelInfo.progress * 100))}%`,
                     backgroundColor: result.leveledUp ? emerald : amber,
+                    transformOrigin: 'left',
                   },
+                  resXpStyle,
                 ]}
               />
             </View>
@@ -2490,56 +2694,96 @@ const styles = StyleSheet.create({
     fontFamily: 'PlusJakartaSans_700Bold',
     fontSize: 14,
   },
+  victoryTopTitle: {
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontSize: 14,
+    letterSpacing: 0.3,
+  },
+  victoryKnightBox: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  victoryShockRing: {
+    position: 'absolute',
+    width: 112,
+    height: 112,
+    borderRadius: 56,
+    borderWidth: 2,
+  },
+  victoryFloorShadow: {
+    position: 'absolute',
+    bottom: 2,
+  },
+  victoryNumRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  victoryBigNum: {
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontSize: 78,
+    lineHeight: 80,
+    letterSpacing: -3.6,
+    fontVariant: ['tabular-nums'],
+  },
+  victoryBigUnit: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 19,
+    letterSpacing: -0.4,
+  },
+  victoryStamp: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 13,
+    paddingVertical: 5.5,
+    borderRadius: 999,
+    borderWidth: 1.25,
+  },
+  victoryStampText: {
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontSize: 11,
+    letterSpacing: 1.35,
+  },
   flexStage: {
     flex: 1,
     justifyContent: 'center',
-    gap: 14,
-  },
-  resultIntro: {
-    gap: 2,
-    paddingHorizontal: 2,
-  },
-  resultTitle: {
-    fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 28,
-    letterSpacing: -0.9,
-    lineHeight: 32,
-  },
-  resultSubtitle: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontSize: 13,
-    fontVariant: ['tabular-nums'],
+    gap: 16,
   },
   shareCaptureWrap: {
-    borderRadius: 26,
+    borderRadius: 28,
   },
   xpFootOutside: {
-    paddingHorizontal: 4,
-    paddingTop: 2,
-    gap: 8,
+    paddingHorizontal: 6,
+    gap: 7,
   },
   xpFootTop: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
   },
   xpFootGain: {
-    fontFamily: 'PlusJakartaSans_700Bold',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     fontSize: 12,
     fontVariant: ['tabular-nums'],
   },
   xpFootMeta: {
     fontFamily: 'PlusJakartaSans_500Medium',
-    fontSize: 12,
+    fontSize: 11.5,
     fontVariant: ['tabular-nums'],
+    flexShrink: 1,
   },
   xpRailTrack: {
-    height: 3,
+    height: 3.5,
     borderRadius: 2,
     overflow: 'hidden',
     width: '100%',
   },
   xpRailFill: {
+    width: '100%',
     height: '100%',
     borderRadius: 2,
   },

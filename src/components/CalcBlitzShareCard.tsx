@@ -3,11 +3,13 @@ import { Image, StyleSheet, Text, View } from 'react-native';
 import Svg, {
   Defs,
   Ellipse,
-  LinearGradient,
+  G,
+  Path,
+  RadialGradient,
   Rect,
   Stop,
 } from 'react-native-svg';
-import { Trophy } from 'lucide-react-native';
+import { Flame, Trophy, Zap } from 'lucide-react-native';
 import { CharacterMascot } from './CharacterMascot';
 import { ThemePalette } from '../theme/colors';
 import { BlitzDuration } from '../utils/calcBlitzStore';
@@ -37,18 +39,26 @@ export interface CalcBlitzFlexData {
 interface CalcBlitzShareCardProps {
   theme: ThemePalette;
   data: CalcBlitzFlexData;
+  /** Optional animated display override for the rolling hero number. */
+  displayedHeroValue?: number;
+  /** Optional animated style hooks passed by the live Victory screen. */
+  knightWrap?: React.ReactNode;
+  heroSlot?: React.ReactNode;
+  stampSlot?: React.ReactNode;
 }
 
-function getSpeedVerdict(
+export function getBlitzVerdict(
   qpm: number,
   isInfinite: boolean,
-  solved: number
+  solved: number,
+  isNewPb: boolean
 ): string {
+  if (isNewPb) return isInfinite ? 'BEST STREAK' : 'NEW RECORD';
   if (isInfinite) {
     if (solved >= 40) return 'UNSTOPPABLE';
     if (solved >= 25) return 'RELENTLESS';
     if (solved >= 12) return 'LOCKED IN';
-    return 'WARM-UP';
+    return 'FLOW STATE';
   }
   if (qpm >= 50) return 'LIGHTNING';
   if (qpm >= 38) return 'BLAZING';
@@ -84,43 +94,62 @@ function shortDateStamp(): string {
 }
 
 /**
- * Minimal, editorial Calc Blitz flex poster card designed for native PNG sharing.
- * Zero gridline clutter: generous matte obsidian/parchment air, one giant hero
- * figure beside the grounded Knight, a whisper PB line, and 3 borderless stats.
+ * Dramatic, symmetrical Calc Blitz Victory Poster Card uniting the Knight
+ * spotlight, Braun 3×3 calculator motif, giant hero score, and 3 physical
+ * mini-keycap stats. Renders cleanly both live (with animated slots) and
+ * inside react-native-view-shot PNG exports.
  */
 export const CalcBlitzShareCard = React.memo(function CalcBlitzShareCard({
   theme,
   data,
+  displayedHeroValue,
+  knightWrap,
+  heroSlot,
+  stampSlot,
 }: CalcBlitzShareCardProps) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
-  const bgGradId = `cbMinimal-${uid}`;
+  const spotGradId = `cbSpot-${uid}`;
   const isDark = theme.isDark;
   const isInf = data.durationSec === 'infinite';
 
-  const amber = isDark ? '#E8A530' : '#C97B0E';
-  const emerald = isDark ? '#3CA368' : '#2E7D4F';
-  const emeraldBg = isDark
-    ? 'rgba(60, 163, 104, 0.16)'
-    : 'rgba(46, 125, 79, 0.12)';
-  const cardBorder = data.isNewPb
-    ? isDark
-      ? 'rgba(60, 163, 104, 0.42)'
-      : 'rgba(46, 125, 79, 0.34)'
-    : isDark
-      ? 'rgba(255, 255, 255, 0.09)'
-      : '#DDD5C9';
+  const amber = isDark ? '#F0AD3A' : '#C97B0E';
+  const emerald = isDark ? '#3EB370' : '#2E7D4F';
+  const accent = data.isNewPb ? emerald : amber;
   const inkPrimary = theme.textPrimary;
   const inkSecondary = theme.textSecondary;
   const inkMuted = theme.textMuted;
 
-  const verdict = getSpeedVerdict(data.qpm, isInf, data.solved);
+  const spotCore = data.isNewPb
+    ? isDark
+      ? '#162C20'
+      : '#DCF0E4'
+    : isDark
+      ? '#302312'
+      : '#F8E8CC';
+  const spotMid = isDark ? '#151318' : '#F3EDE5';
+  const spotEdge = isDark ? '#0D0C10' : '#E8E0D4';
+
+  const cardBorder = data.isNewPb
+    ? isDark
+      ? 'rgba(62, 179, 112, 0.45)'
+      : 'rgba(46, 125, 79, 0.36)'
+    : isDark
+      ? 'rgba(240, 173, 58, 0.28)'
+      : 'rgba(201, 123, 14, 0.26)';
+
+  const keyWellBg = isDark ? '#0A090D' : '#CFC6B9';
+  const keyFaceBg = isDark ? '#1B1920' : '#FCFBF8';
+  const keyBorder = isDark
+    ? 'rgba(255, 255, 255, 0.09)'
+    : 'rgba(30, 27, 24, 0.1)';
+
   const modeTag = isInf
-    ? `∞ ${data.focusLabel.toUpperCase()}`
-    : `${data.durationSec}S ${data.focusLabel.toUpperCase()}`;
+    ? `∞ · ${data.focusLabel.toUpperCase()}`
+    : `${data.durationSec}S · ${data.focusLabel.toUpperCase()}`;
 
   const curMetric = isInf ? data.bestCombo : data.qpm;
   const delta = curMetric - data.prevPb;
-  const pbLabel = isInf
+  const pbSummary = isInf
     ? data.isNewPb
       ? data.prevPb > 0
         ? `Best streak ${data.activePb} · +${delta}`
@@ -128,22 +157,30 @@ export const CalcBlitzShareCard = React.memo(function CalcBlitzShareCard({
       : `Best ${data.activePb} streak`
     : data.isNewPb
       ? data.prevPb > 0
-        ? `New best · +${delta}/m`
-        : `First PB set`
+        ? `PB ${data.activePb}/m · +${delta} new`
+        : `First PB locked`
       : data.activePb > curMetric
-        ? `Best ${data.activePb}/m · −${data.activePb - curMetric} shy`
-        : `Matched best ${data.activePb}/m`;
+        ? `PB ${data.activePb}/m · ${data.activePb - curMetric} shy`
+        : `Matched PB ${data.activePb}/m`;
 
-  const triStats = isInf
+  const verdict = getBlitzVerdict(data.qpm, isInf, data.solved, data.isNewPb);
+  const shownNumber =
+    displayedHeroValue !== undefined
+      ? displayedHeroValue
+      : isInf
+        ? data.solved
+        : data.qpm;
+
+  const miniKeys = isInf
     ? [
-        { value: formatClock(data.elapsedSec), label: 'Time' },
-        { value: `${data.qpm}/m`, label: 'Pace' },
-        { value: `${data.accuracy}%`, label: 'Accuracy' },
+        { value: formatClock(data.elapsedSec), label: 'TIME' },
+        { value: `${data.qpm}/m`, label: 'PACE' },
+        { value: `${data.accuracy}%`, label: 'ACC' },
       ]
     : [
-        { value: `${data.solved}`, label: 'Solved' },
-        { value: `${data.accuracy}%`, label: 'Accuracy' },
-        { value: `${data.bestCombo}×`, label: 'Best combo' },
+        { value: `${data.solved}`, label: 'SOLVED' },
+        { value: `${data.accuracy}%`, label: 'ACC' },
+        { value: `${data.bestCombo}×`, label: 'COMBO' },
       ];
 
   return (
@@ -152,12 +189,12 @@ export const CalcBlitzShareCard = React.memo(function CalcBlitzShareCard({
       style={[
         styles.cardOuter,
         {
-          backgroundColor: isDark ? '#141318' : '#FAF8F4',
+          backgroundColor: spotEdge,
           borderColor: cardBorder,
         },
       ]}
     >
-      {/* Rich matte obsidian / parchment gradient */}
+      {/* Dramatic warm brass/emerald radial spotlight behind the Knight */}
       <Svg
         width="100%"
         height="100%"
@@ -165,124 +202,224 @@ export const CalcBlitzShareCard = React.memo(function CalcBlitzShareCard({
         pointerEvents="none"
       >
         <Defs>
-          <LinearGradient id={bgGradId} x1="0%" y1="0%" x2="100%" y2="100%">
-            <Stop
-              offset="0%"
-              stopColor={isDark ? '#211D24' : '#FCFBF8'}
-              stopOpacity="1"
-            />
-            <Stop
-              offset="58%"
-              stopColor={isDark ? '#141318' : '#F3EEE7'}
-              stopOpacity="1"
-            />
-            <Stop
-              offset="100%"
-              stopColor={isDark ? '#0D0C10' : '#EAE3D9'}
-              stopOpacity="1"
-            />
-          </LinearGradient>
+          <RadialGradient id={spotGradId} cx="50%" cy="24%" r="72%">
+            <Stop offset="0%" stopColor={spotCore} stopOpacity="1" />
+            <Stop offset="52%" stopColor={spotMid} stopOpacity="1" />
+            <Stop offset="100%" stopColor={spotEdge} stopOpacity="1" />
+          </RadialGradient>
         </Defs>
-        <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${bgGradId})`} />
+        <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${spotGradId})`} />
       </Svg>
 
-      {/* Subtle woven rug grain texture matching Home */}
+      {/* Subtle woven rug grain */}
       <Image
         source={RUG_TEXTURE}
         resizeMode="cover"
         style={[
           StyleSheet.absoluteFill,
-          { opacity: isDark ? 0.05 : 0.032 },
+          { opacity: isDark ? 0.05 : 0.03 },
         ]}
         pointerEvents="none"
       />
 
-      {/* Layer 1: Quiet Top Whisper */}
-      <View style={styles.topRow}>
-        <Text style={[styles.eyebrow, { color: inkMuted }]}>
-          <Text style={{ color: amber }}>●</Text>
-          {'  '}
-          CALC BLITZ · {modeTag}
-        </Text>
+      {/* Symmetrical flanking Braun key matrix accents (clear of pills & Knight) */}
+      <Svg
+        width={90}
+        height={90}
+        viewBox="0 0 90 90"
+        style={styles.calcAccentLeft}
+        pointerEvents="none"
+      >
+        <G rotation={12} origin="45, 45">
+          {[0, 1].map((r) =>
+            [0, 1].map((c) => {
+              const isDot = r === 0 && c === 1;
+              const x = 14 + c * 28;
+              const y = 14 + r * 28;
+              return (
+                <Rect
+                  key={`l-${r}-${c}`}
+                  x={x}
+                  y={y}
+                  width={21}
+                  height={21}
+                  rx={5.5}
+                  fill={isDot ? accent : inkPrimary}
+                  fillOpacity={isDot ? 0.14 : 0.03}
+                  stroke={isDot ? accent : inkPrimary}
+                  strokeOpacity={isDot ? 0.28 : 0.075}
+                  strokeWidth={1}
+                />
+              );
+            })
+          )}
+        </G>
+      </Svg>
 
-        {data.isNewPb ? (
-          <View
-            style={[
-              styles.pbBadge,
-              { backgroundColor: emeraldBg, borderColor: emerald },
-            ]}
-          >
-            <Trophy size={10} color={emerald} strokeWidth={2.5} />
-            <Text style={[styles.pbBadgeText, { color: emerald }]}>
-              {isInf ? 'BEST' : 'NEW PB'}
-            </Text>
-          </View>
-        ) : (
-          <Text style={[styles.dateText, { color: inkMuted }]}>
-            {shortDateStamp()}
+      <Svg
+        width={90}
+        height={90}
+        viewBox="0 0 90 90"
+        style={styles.calcAccentRight}
+        pointerEvents="none"
+      >
+        <G rotation={-12} origin="45, 45">
+          {[0, 1].map((r) =>
+            [0, 1].map((c) => {
+              const isPlus = r === 1 && c === 0;
+              const x = 16 + c * 28;
+              const y = 14 + r * 28;
+              return (
+                <G key={`r-${r}-${c}`}>
+                  <Rect
+                    x={x}
+                    y={y}
+                    width={21}
+                    height={21}
+                    rx={5.5}
+                    fill={isPlus ? accent : inkPrimary}
+                    fillOpacity={isPlus ? 0.16 : 0.03}
+                    stroke={isPlus ? accent : inkPrimary}
+                    strokeOpacity={isPlus ? 0.34 : 0.075}
+                    strokeWidth={1}
+                  />
+                  {isPlus ? (
+                    <Path
+                      d={`M${x + 7} ${y + 10.5} H${x + 14} M${x + 10.5} ${y + 7} V${y + 14}`}
+                      stroke={accent}
+                      strokeOpacity={0.62}
+                      strokeWidth={1.6}
+                      strokeLinecap="round"
+                    />
+                  ) : null}
+                </G>
+              );
+            })
+          )}
+        </G>
+      </Svg>
+
+      {/* Top Centered Brand Tag (clean opaque mini-pill, zero overlap) */}
+      <View style={styles.topPillWrap}>
+        <View
+          style={[
+            styles.modeBadge,
+            {
+              backgroundColor: isDark ? '#18161E' : '#FBF8F3',
+              borderColor: isDark
+                ? 'rgba(255, 255, 255, 0.1)'
+                : 'rgba(30, 27, 24, 0.1)',
+            },
+          ]}
+        >
+          <View style={[styles.modeDot, { backgroundColor: accent }]} />
+          <Text style={[styles.modeBadgeText, { color: inkSecondary }]}>
+            CALC BLITZ · {modeTag}
           </Text>
+        </View>
+      </View>
+
+      {/* Centered Spotlight Knight */}
+      <View style={styles.knightStage}>
+        {knightWrap ?? (
+          <View style={styles.knightInner}>
+            <Svg
+              width={118}
+              height={18}
+              viewBox="0 0 118 18"
+              style={styles.knightFloorShadow}
+              pointerEvents="none"
+            >
+              <Ellipse
+                cx={59}
+                cy={9}
+                rx={42}
+                ry={6.5}
+                fill={isDark ? '#050407' : '#C2B6A7'}
+                opacity={isDark ? 0.68 : 0.45}
+              />
+            </Svg>
+            <CharacterMascot size={118} />
+          </View>
         )}
       </View>
 
-      {/* Layer 2: Dominant Hero Figure + Clean Open-Air Knight */}
-      <View style={styles.heroRow}>
-        <View style={styles.heroLeft}>
-          <Text
-            style={[
-              styles.verdict,
-              { color: data.isNewPb ? emerald : amber },
-            ]}
-          >
-            {verdict}
-          </Text>
-
-          <View style={styles.metricLine}>
-            <Text style={[styles.heroNumber, { color: inkPrimary }]}>
-              {isInf ? data.solved : data.qpm}
+      {/* Giant Centered Hero Score */}
+      <View style={styles.heroCenter}>
+        {heroSlot ?? (
+          <View style={styles.heroNumRow}>
+            <Text style={[styles.heroBigNum, { color: inkPrimary }]}>
+              {shownNumber}
             </Text>
-            <Text style={[styles.heroUnit, { color: inkSecondary }]}>
+            <Text style={[styles.heroBigUnit, { color: inkSecondary }]}>
               {isInf ? 'solved' : 'Q/min'}
             </Text>
           </View>
+        )}
 
-          <Text style={[styles.pbLine, { color: inkSecondary }]}>
-            {pbLabel}
-          </Text>
-        </View>
-
-        <View style={styles.knightWrap}>
-          <Svg
-            width={102}
-            height={16}
-            viewBox="0 0 102 16"
-            style={styles.knightShadow}
-            pointerEvents="none"
+        {/* Bold Verdict Stamp */}
+        {stampSlot ?? (
+          <View
+            style={[
+              styles.verdictStamp,
+              {
+                backgroundColor: data.isNewPb
+                  ? isDark
+                    ? 'rgba(62, 179, 112, 0.16)'
+                    : 'rgba(46, 125, 79, 0.12)'
+                  : isDark
+                    ? 'rgba(240, 173, 58, 0.14)'
+                    : 'rgba(201, 123, 14, 0.1)',
+                borderColor: accent,
+              },
+            ]}
           >
-            <Ellipse
-              cx={51}
-              cy={8}
-              rx={38}
-              ry={6}
-              fill={isDark ? '#050407' : '#C7BCB0'}
-              opacity={isDark ? 0.62 : 0.42}
-            />
-          </Svg>
-          <CharacterMascot size={114} />
-        </View>
-      </View>
-
-      {/* Layer 3: Airy 3-Metric Row (zero gridlines, pure breathing room) */}
-      <View style={styles.statsRow}>
-        {triStats.map((item) => (
-          <View key={item.label} style={styles.statCol}>
-            <Text style={[styles.statVal, { color: inkPrimary }]}>
-              {item.value}
-            </Text>
-            <Text style={[styles.statLbl, { color: inkMuted }]}>
-              {item.label}
+            {data.isNewPb ? (
+              <Trophy size={12} color={accent} strokeWidth={2.5} />
+            ) : data.qpm >= 38 ? (
+              <Flame size={12} color={accent} strokeWidth={2.5} />
+            ) : (
+              <Zap size={11.5} color={accent} fill={accent} strokeWidth={2} />
+            )}
+            <Text style={[styles.verdictStampText, { color: accent }]}>
+              {verdict}
             </Text>
           </View>
+        )}
+      </View>
+
+      {/* 3 Physical Miniature Braun Calculator Keys */}
+      <View style={styles.miniKeysRow}>
+        {miniKeys.map((k) => (
+          <View
+            key={k.label}
+            style={[styles.miniKeyWell, { backgroundColor: keyWellBg }]}
+          >
+            <View
+              style={[
+                styles.miniKeyFace,
+                { backgroundColor: keyFaceBg, borderColor: keyBorder },
+              ]}
+            >
+              <Text style={[styles.miniKeyVal, { color: inkPrimary }]}>
+                {k.value}
+              </Text>
+              <Text style={[styles.miniKeyLbl, { color: inkMuted }]}>
+                {k.label}
+              </Text>
+            </View>
+          </View>
         ))}
+      </View>
+
+      {/* Quiet PB & Date Footer */}
+      <View style={styles.posterFooter}>
+        <Text style={[styles.pbFooterText, { color: inkSecondary }]}>
+          {pbSummary}
+        </Text>
+        <Text style={[styles.dateFooterText, { color: inkMuted }]}>
+          {shortDateStamp()}
+        </Text>
       </View>
     </View>
   );
@@ -290,116 +427,150 @@ export const CalcBlitzShareCard = React.memo(function CalcBlitzShareCard({
 
 const styles = StyleSheet.create({
   cardOuter: {
-    borderRadius: 26,
+    borderRadius: 28,
     borderWidth: 1,
-    paddingHorizontal: 24,
-    paddingTop: 22,
-    paddingBottom: 24,
-    gap: 22,
+    paddingHorizontal: 20,
+    paddingTop: 18,
+    paddingBottom: 18,
+    alignItems: 'center',
     overflow: 'hidden',
     position: 'relative',
   },
-  topRow: {
+  calcAccentLeft: {
+    position: 'absolute',
+    left: -18,
+    top: 46,
+  },
+  calcAccentRight: {
+    position: 'absolute',
+    right: -18,
+    top: 46,
+  },
+  topPillWrap: {
+    zIndex: 3,
+  },
+  modeBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    zIndex: 2,
-  },
-  eyebrow: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 10.5,
-    letterSpacing: 1.25,
-    fontVariant: ['tabular-nums'],
-  },
-  dateText: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontSize: 10.5,
-    letterSpacing: 0.9,
-    fontVariant: ['tabular-nums'],
-  },
-  pbBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 3.5,
+    gap: 6,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
     borderRadius: 999,
     borderWidth: 1,
   },
-  pbBadgeText: {
-    fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 9.5,
-    letterSpacing: 0.7,
+  modeDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
   },
-  heroRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    zIndex: 2,
-    minHeight: 122,
-  },
-  heroLeft: {
-    flex: 1,
-    gap: 2,
-  },
-  verdict: {
-    fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 10.5,
-    letterSpacing: 1.5,
-    marginBottom: 2,
-  },
-  metricLine: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: 7,
-  },
-  heroNumber: {
-    fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 74,
-    lineHeight: 76,
-    letterSpacing: -3.4,
-    fontVariant: ['tabular-nums'],
-  },
-  heroUnit: {
+  modeBadgeText: {
     fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 17,
-    letterSpacing: -0.3,
-  },
-  pbLine: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontSize: 12.5,
-    marginTop: 4,
+    fontSize: 10,
+    letterSpacing: 1.2,
     fontVariant: ['tabular-nums'],
   },
-  knightWrap: {
-    position: 'relative',
+  knightStage: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 8,
+    marginBottom: -4,
+    zIndex: 2,
+  },
+  knightInner: {
     alignItems: 'center',
     justifyContent: 'flex-end',
-    marginRight: -10,
   },
-  knightShadow: {
+  knightFloorShadow: {
     position: 'absolute',
     bottom: 2,
   },
-  statsRow: {
+  heroCenter: {
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 2,
+    marginBottom: 18,
+    zIndex: 3,
+  },
+  heroNumRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  heroBigNum: {
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontSize: 78,
+    lineHeight: 80,
+    letterSpacing: -3.6,
+    fontVariant: ['tabular-nums'],
+  },
+  heroBigUnit: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 19,
+    letterSpacing: -0.4,
+  },
+  verdictStamp: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 13,
+    paddingVertical: 5.5,
+    borderRadius: 999,
+    borderWidth: 1.25,
+  },
+  verdictStampText: {
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontSize: 11,
+    letterSpacing: 1.35,
+  },
+  miniKeysRow: {
+    width: '100%',
+    flexDirection: 'row',
+    gap: 9,
+    zIndex: 3,
+  },
+  miniKeyWell: {
+    flex: 1,
+    borderRadius: 15,
+    paddingBottom: 3,
+  },
+  miniKeyFace: {
+    borderRadius: 13.5,
+    borderWidth: 1,
+    paddingVertical: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
+  },
+  miniKeyVal: {
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontSize: 19,
+    letterSpacing: -0.4,
+    fontVariant: ['tabular-nums'],
+  },
+  miniKeyLbl: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 9.5,
+    letterSpacing: 1.05,
+  },
+  posterFooter: {
+    width: '100%',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingTop: 4,
-    zIndex: 2,
+    paddingHorizontal: 4,
+    marginTop: 14,
+    zIndex: 3,
   },
-  statCol: {
-    flex: 1,
-    gap: 2,
-  },
-  statVal: {
-    fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 22,
-    letterSpacing: -0.5,
-    fontVariant: ['tabular-nums'],
-  },
-  statLbl: {
+  pbFooterText: {
     fontFamily: 'PlusJakartaSans_600SemiBold',
     fontSize: 11.5,
+    fontVariant: ['tabular-nums'],
+  },
+  dateFooterText: {
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontSize: 10.5,
+    letterSpacing: 0.8,
+    fontVariant: ['tabular-nums'],
   },
 });
