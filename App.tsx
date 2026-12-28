@@ -56,7 +56,9 @@ import { MiniMockScreen } from './src/screens/MiniMockScreen';
 import { FeedScreen } from './src/screens/FeedScreen';
 import { RankScreen } from './src/screens/RankScreen';
 import { ReviseScreen } from './src/screens/ReviseScreen';
+import { ProfileScreen } from './src/screens/ProfileScreen';
 import { getDueMistakesCount } from './src/utils/reviseStore';
+import { recordEloPoint } from './src/utils/profileStore';
 import {
   MatchmakingKind,
   MatchmakingOverlay,
@@ -408,8 +410,23 @@ function HomeScreen() {
     handleStartPractice(PRACTICE_MODES[1]);
   }, [handleStartPractice]);
 
-  const handleDeltaElo = useCallback((delta: number) => {
-    setEloDelta((prev) => prev + delta);
+  const handleDeltaElo = useCallback(
+    (delta: number) => {
+      const nextElo = Math.max(
+        1000,
+        Math.round(1200 + dialProgress * 400) + eloDelta + delta
+      );
+      recordEloPoint(nextElo);
+      setEloDelta((prev) => prev + delta);
+    },
+    [dialProgress, eloDelta]
+  );
+
+  const handleResetAllData = useCallback(() => {
+    setEloDelta(0);
+    setDialProgress(CURRENT_PROGRESS);
+    setSelectedLang('ENG');
+    setMistakesCount(getDueMistakesCount());
   }, []);
 
   const handleToggleChapter = useCallback((chapterId: string) => {
@@ -521,7 +538,9 @@ function HomeScreen() {
           <View style={styles.tabStage}>
             <View
               pointerEvents={
-                activeTab === 'rank' || activeTab === 'mistakes'
+                activeTab === 'rank' ||
+                activeTab === 'mistakes' ||
+                activeTab === 'profile'
                   ? 'none'
                   : 'auto'
               }
@@ -531,7 +550,11 @@ function HomeScreen() {
                 {
                   paddingTop: Math.max(insets.top, 16) + 4,
                   opacity:
-                    activeTab === 'rank' || activeTab === 'mistakes' ? 0 : 1,
+                    activeTab === 'rank' ||
+                    activeTab === 'mistakes' ||
+                    activeTab === 'profile'
+                      ? 0
+                      : 1,
                 },
               ]}
             >
@@ -698,6 +721,16 @@ function HomeScreen() {
                 <ReviseScreen
                   theme={theme}
                   onDueCountChange={setMistakesCount}
+                />
+              </View>
+            ) : activeTab === 'profile' ? (
+              <View style={StyleSheet.absoluteFill}>
+                <ProfileScreen
+                  theme={theme}
+                  liveElo={displayedElo}
+                  selectedLang={selectedLang}
+                  onSelectLang={setSelectedLang}
+                  onResetAllData={handleResetAllData}
                 />
               </View>
             ) : null}

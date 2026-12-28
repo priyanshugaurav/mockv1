@@ -282,3 +282,12 @@ export function resetClearedMistakes(): void {
     clearedIds: [],
   });
 }
+
+export function resetReviseStore(): void {
+  const empty: RevisePersistedState = {
+    clearedIds: [],
+    clearedTotal: 0,
+    savedIds: [],
+  };
+  saveState(empty);
+}

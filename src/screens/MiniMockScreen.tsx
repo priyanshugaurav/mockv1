@@ -43,6 +43,7 @@ import { PracticeQuestion } from '../data/practiceQuestions';
 import { ThemePalette } from '../theme/colors';
 import { hapticLight, hapticSelection } from '../utils/haptics';
 import { syncMockMistakes } from '../utils/mistakeLedgerStore';
+import { recordMockCompleted } from '../utils/profileStore';
 
 type MockPhase = 'exam' | 'complete' | 'review';
 
@@ -250,6 +251,16 @@ export function MiniMockScreen({
     const expected = 1 / (1 + Math.pow(10, (1450 - liveElo) / 400));
     const actual = Math.max(0, Math.min(1, score / maxScore));
     const eloDelta = Math.round(24 * (actual - expected) * 2.5);
+    recordMockCompleted({
+      score,
+      maxScore,
+      correctCount,
+      wrongCount,
+      totalQuestions: qs.length,
+      totalSec: totalUsedSec,
+      isSprint: mockTitle === '9 PM Sprint',
+      nextElo: Math.max(1000, liveElo + eloDelta),
+    });
     onDeltaElo(eloDelta);
 
     // Weakest topic autopsy line
@@ -282,6 +293,7 @@ export function MiniMockScreen({
     durationSec,
     flushCurrentQuestionTime,
     liveElo,
+    mockTitle,
     onDeltaElo,
     onMistakesSynced,
     secondsLeft,

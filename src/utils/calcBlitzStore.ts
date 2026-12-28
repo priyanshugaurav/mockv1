@@ -206,3 +206,16 @@ export function recordCalcBlitzRun(
     leveledUp: nextLevel > prevLevel,
   };
 }
+
+export function resetCalcBlitzStats(): void {
+  const empty: CalcBlitzStats = {
+    ...DEFAULT_STATS,
+    bestQpmByDuration: {},
+  };
+  memoryFallback = empty;
+  try {
+    Storage.removeItemSync(STORAGE_KEY);
+  } catch {
+    // Ignore storage removal errors
+  }
+}

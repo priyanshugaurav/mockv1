@@ -69,3 +69,12 @@ export function syncMockMistakes(
   }
   return next;
 }
+
+export function resetMistakeLedger(): void {
+  memoryCache = [];
+  try {
+    Storage.removeItemSync(STORAGE_KEY);
+  } catch {
+    // Ignore storage removal errors
+  }
+}
