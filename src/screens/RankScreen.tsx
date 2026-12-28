@@ -78,7 +78,6 @@ export function RankScreen({
   const [resultsOpen, setResultsOpen] = useState(false);
   const [groupModalOpen, setGroupModalOpen] = useState(false);
   const [mascotFloat] = useState(() => new Animated.Value(0));
-  const [pulseAnim] = useState(() => new Animated.Value(0));
   const [ctaPress] = useState(() => new Animated.Value(0));
   const [feedFade] = useState(() => new Animated.Value(1));
 
@@ -104,29 +103,11 @@ export function RankScreen({
         }),
       ])
     );
-    const pLoop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulseAnim, {
-          toValue: 1,
-          duration: 1100,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true,
-        }),
-        Animated.timing(pulseAnim, {
-          toValue: 0,
-          duration: 1100,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true,
-        }),
-      ])
-    );
     fLoop.start();
-    pLoop.start();
     return () => {
       fLoop.stop();
-      pLoop.stop();
     };
-  }, [mascotFloat, pulseAnim]);
+  }, [mascotFloat]);
 
   const feedIdx = Math.floor(nowMs / 4000) % LIVE_ARENA_FEED.length;
   useEffect(() => {
@@ -139,10 +120,6 @@ export function RankScreen({
     }).start();
   }, [feedFade, feedIdx]);
 
-  const pulseOpacity = pulseAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0.35, 1],
-  });
   const ctaTranslateY = ctaPress.interpolate({
     inputRange: [0, 1],
     outputRange: [0, 3],
@@ -269,17 +246,9 @@ export function RankScreen({
 
           {/* Left Column: Online + Tier + Giant RP + Sprint + Play */}
           <View style={styles.heroLeft}>
-            <View style={styles.onlineRow}>
-              <Animated.View
-                style={[
-                  styles.onlineDot,
-                  { backgroundColor: accent, opacity: pulseOpacity },
-                ]}
-              />
-              <Text style={[styles.onlineText, { color: theme.textSecondary }]}>
-                {`${onlineCount} online`}
-              </Text>
-            </View>
+            <Text style={[styles.onlineText, { color: theme.textSecondary }]}>
+              {`${onlineCount} online`}
+            </Text>
 
             <View style={styles.rpBlock}>
               <Text style={[styles.tierLabel, { color: accent }]}>
@@ -373,28 +342,20 @@ export function RankScreen({
             { backgroundColor: surface, borderColor: border, opacity: feedFade },
           ]}
         >
-          <View style={styles.tickerLeft}>
-            <Animated.View
-              style={[
-                styles.tickerDot,
-                { backgroundColor: accent, opacity: pulseOpacity },
-              ]}
-            />
+          <Text
+            style={[styles.tickerText, { color: theme.textSecondary }]}
+            numberOfLines={1}
+          >
             <Text
-              style={[styles.tickerText, { color: theme.textSecondary }]}
-              numberOfLines={1}
+              style={{
+                color: theme.textPrimary,
+                fontFamily: 'PlusJakartaSans_700Bold',
+              }}
             >
-              <Text
-                style={{
-                  color: theme.textPrimary,
-                  fontFamily: 'PlusJakartaSans_700Bold',
-                }}
-              >
-                {liveFeedItem.actor}
-              </Text>
-              {` ${liveFeedItem.event}`}
+              {liveFeedItem.actor}
             </Text>
-          </View>
+            {` ${liveFeedItem.event}`}
+          </Text>
           <Text style={[styles.tickerDelta, { color: accent }]}>
             {liveFeedItem.delta}
           </Text>
