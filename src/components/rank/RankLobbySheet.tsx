@@ -18,15 +18,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, {
   Circle,
   Defs,
-  G,
-  Line,
   LinearGradient,
   Path,
+  Polygon,
   RadialGradient,
   Rect,
   Stop,
 } from 'react-native-svg';
-import { ArrowRight, Bell, Check } from 'lucide-react-native';
+import { ArrowRight, Bell, Check, Flame, Swords, Users } from 'lucide-react-native';
 import { CloseIcon } from '../icons/NavIcons';
 import {
   SprintWindowState,
@@ -53,67 +52,32 @@ interface RankLobbySheetProps {
   onClose: () => void;
 }
 
-function SectionRuleHeader({
-  label,
-  readout,
-  accentColor,
-  theme,
-}: {
-  label: string;
-  readout: string;
-  accentColor?: string;
-  theme: ThemePalette;
-}) {
-  const line = theme.isDark
-    ? 'rgba(255, 255, 255, 0.07)'
-    : 'rgba(30, 27, 24, 0.08)';
-  return (
-    <View style={styles.sectionHeaderRow}>
-      <Text style={[styles.sectionEyebrow, { color: theme.textMuted }]}>
-        {label}
-      </Text>
-      <View style={[styles.sectionRule, { backgroundColor: line }]} />
-      <Text
-        style={[
-          styles.sectionReadout,
-          { color: accentColor ?? theme.textMuted },
-        ]}
-      >
-        {readout}
-      </Text>
-    </View>
-  );
-}
-
-function LobbyKeycap({
-  bgTop,
-  bgBottom,
-  ledge,
-  border,
-  bevel,
-  radius = 24,
-  ledgeHeight = 5,
-  style,
+function ArenaCardShell({
+  topColor,
+  bottomColor,
+  ledgeColor,
+  borderColor,
+  bevelColor,
+  glowColor,
   entranceAnim,
   onPress,
-  isDark,
+  style,
   children,
 }: {
-  bgTop: string;
-  bgBottom: string;
-  ledge: string;
-  border: string;
-  bevel: string;
-  radius?: number;
-  ledgeHeight?: number;
-  style?: object;
+  topColor: string;
+  bottomColor: string;
+  ledgeColor: string;
+  borderColor: string;
+  bevelColor: string;
+  glowColor: string;
   entranceAnim?: Animated.Value;
   onPress: () => void;
-  isDark: boolean;
+  style?: object;
   children: React.ReactNode;
 }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
-  const gradId = `rls-s-${uid}`;
+  const gradId = `arl-g-${uid}`;
+  const glowId = `arl-r-${uid}`;
   const [press] = useState(() => new Animated.Value(0));
 
   const pressIn = () => {
@@ -136,7 +100,7 @@ function LobbyKeycap({
 
   const translateY = press.interpolate({
     inputRange: [0, 1],
-    outputRange: [0, Math.min(4, ledgeHeight - 0.8)],
+    outputRange: [0, 4],
   });
   const scale = press.interpolate({
     inputRange: [0, 1],
@@ -150,7 +114,7 @@ function LobbyKeycap({
           {
             translateY: entranceAnim.interpolate({
               inputRange: [0, 1],
-              outputRange: [20, 0],
+              outputRange: [18, 0],
             }),
           },
           {
@@ -167,9 +131,9 @@ function LobbyKeycap({
     <Animated.View style={entranceStyle}>
       <View
         style={{
-          borderRadius: radius + 1,
-          paddingBottom: ledgeHeight,
-          backgroundColor: ledge,
+          borderRadius: 23,
+          paddingBottom: 5,
+          backgroundColor: ledgeColor,
         }}
       >
         <Animated.View style={{ transform: [{ translateY }, { scale }] }}>
@@ -182,36 +146,28 @@ function LobbyKeycap({
             }}
             style={[
               styles.cardBase,
-              {
-                borderRadius: radius,
-                borderColor: border,
-                borderTopColor: bevel,
-              },
+              { borderColor, borderTopColor: bevelColor },
               style,
             ]}
           >
             <Svg style={StyleSheet.absoluteFill} pointerEvents="none">
               <Defs>
-                <LinearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-                  <Stop offset="0%" stopColor={bgTop} stopOpacity="1" />
-                  <Stop offset="100%" stopColor={bgBottom} stopOpacity="1" />
+                <LinearGradient id={gradId} x1="0" y1="0" x2="1" y2="1">
+                  <Stop offset="0%" stopColor={topColor} />
+                  <Stop offset="100%" stopColor={bottomColor} />
                 </LinearGradient>
+                <RadialGradient id={glowId} cx="90%" cy="22%" rx="55%" ry="65%">
+                  <Stop offset="0%" stopColor={glowColor} stopOpacity="0.28" />
+                  <Stop offset="100%" stopColor={glowColor} stopOpacity="0" />
+                </RadialGradient>
               </Defs>
-              <Rect
-                x="0"
-                y="0"
-                width="100%"
-                height="100%"
-                fill={`url(#${gradId})`}
-              />
+              <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${gradId})`} />
+              <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${glowId})`} />
             </Svg>
             <Image
               source={RUG_TEXTURE}
               resizeMode="cover"
-              style={[
-                StyleSheet.absoluteFill,
-                { opacity: isDark ? 0.036 : 0.022 },
-              ]}
+              style={[StyleSheet.absoluteFill, { opacity: 0.03 }]}
               pointerEvents="none"
             />
             {children}
@@ -222,200 +178,9 @@ function LobbyKeycap({
   );
 }
 
-/** 3D Braun hardware marks matching Pick a Mode's exact recipe */
-function SprintDialMark({ isDark, accent }: { isDark: boolean; accent: string }) {
-  const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
-  const glowId = `rls-sp-${uid}`;
-  const ink = isDark ? '#141215' : '#FAF8F4';
-  const cx = 48;
-  const cy = 44;
-  return (
-    <Svg
-      width={92}
-      height={88}
-      viewBox="0 0 92 88"
-      style={styles.sprintMark}
-      pointerEvents="none"
-    >
-      <Defs>
-        <RadialGradient id={glowId} cx="58%" cy="50%" rx="55%" ry="55%">
-          <Stop offset="0%" stopColor={accent} stopOpacity="0.18" />
-          <Stop offset="100%" stopColor={accent} stopOpacity="0" />
-        </RadialGradient>
-      </Defs>
-      <Rect x="0" y="0" width="92" height="88" fill={`url(#${glowId})`} />
-      <Circle cx={cx} cy={cy + 2.5} r={25} fill={ink} fillOpacity={0.14} />
-      <Circle
-        cx={cx}
-        cy={cy}
-        r={25}
-        fill={ink}
-        fillOpacity={0.07}
-        stroke={ink}
-        strokeOpacity={0.18}
-        strokeWidth={1.1}
-      />
-      <Path
-        d={`M${cx} ${cy} L${cx} ${cy - 19} A19 19 0 0 0 ${cx - 16} ${cy + 10} Z`}
-        fill={accent}
-        fillOpacity={0.28}
-      />
-      {Array.from({ length: 12 }, (_, idx) => {
-        const ang = ((idx / 12) * 360 - 90) * (Math.PI / 180);
-        return (
-          <Circle
-            key={`rsd-${idx}`}
-            cx={cx + Math.cos(ang) * 19}
-            cy={cy + Math.sin(ang) * 19}
-            r={idx % 3 === 0 ? 1.7 : 1}
-            fill={idx === 0 || idx === 9 ? accent : ink}
-            fillOpacity={idx === 0 || idx === 9 ? 0.85 : 0.25}
-          />
-        );
-      })}
-      <Line
-        x1={cx}
-        y1={cy}
-        x2={cx}
-        y2={cy - 12}
-        stroke={accent}
-        strokeWidth={2}
-        strokeLinecap="round"
-      />
-      <Circle cx={cx} cy={cy} r={2.8} fill={accent} />
-    </Svg>
-  );
-}
-
-function DuelKeysMark({ isDark, accent }: { isDark: boolean; accent: string }) {
-  const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
-  const glowId = `rls-dl-${uid}`;
-  const ink = isDark ? '#F7F5F2' : '#1E1B18';
-  return (
-    <Svg
-      width={66}
-      height={62}
-      viewBox="0 0 66 62"
-      style={styles.multiMark}
-      pointerEvents="none"
-    >
-      <Defs>
-        <RadialGradient id={glowId} cx="62%" cy="46%" rx="55%" ry="55%">
-          <Stop offset="0%" stopColor={accent} stopOpacity="0.22" />
-          <Stop offset="100%" stopColor={accent} stopOpacity="0" />
-        </RadialGradient>
-      </Defs>
-      <Rect x="0" y="0" width="66" height="62" fill={`url(#${glowId})`} />
-      <G rotation={-10} origin="34, 30">
-        <Rect x={11} y={24} width={18} height={18} rx={4.5} fill={ink} fillOpacity={0.08} />
-        <Rect
-          x={11}
-          y={22}
-          width={18}
-          height={18}
-          rx={4.5}
-          fill={ink}
-          fillOpacity={isDark ? 0.1 : 0.06}
-          stroke={ink}
-          strokeOpacity={0.18}
-          strokeWidth={1}
-        />
-        <Circle cx={20} cy={31} r={1.8} fill={ink} fillOpacity={0.28} />
-        <Rect x={34} y={16} width={18} height={18} rx={4.5} fill={accent} fillOpacity={0.28} />
-        <Rect
-          x={34}
-          y={14}
-          width={18}
-          height={18}
-          rx={4.5}
-          fill={accent}
-          fillOpacity={isDark ? 0.34 : 0.24}
-          stroke={accent}
-          strokeOpacity={0.72}
-          strokeWidth={1}
-        />
-        <Path
-          d="M39.5 26.5 L46.5 19.5 M43 19.5 H46.5 V23"
-          stroke={accent}
-          strokeWidth={1.5}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          fill="none"
-        />
-      </G>
-    </Svg>
-  );
-}
-
-function GroupQuadMark({ isDark, accent }: { isDark: boolean; accent: string }) {
-  const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
-  const glowId = `rls-gp-${uid}`;
-  const ink = isDark ? '#F7F5F2' : '#1E1B18';
-  const nodes = [
-    { x: 14, y: 15, active: false },
-    { x: 33, y: 15, active: true },
-    { x: 14, y: 33, active: false },
-    { x: 33, y: 33, active: false },
-  ];
-  return (
-    <Svg
-      width={66}
-      height={62}
-      viewBox="0 0 66 62"
-      style={styles.multiMark}
-      pointerEvents="none"
-    >
-      <Defs>
-        <RadialGradient id={glowId} cx="62%" cy="46%" rx="55%" ry="55%">
-          <Stop offset="0%" stopColor={accent} stopOpacity="0.22" />
-          <Stop offset="100%" stopColor={accent} stopOpacity="0" />
-        </RadialGradient>
-      </Defs>
-      <Rect x="0" y="0" width="66" height="62" fill={`url(#${glowId})`} />
-      <G rotation={-10} origin="34, 32">
-        {nodes.map((n, i) => (
-          <G key={`rlg-${i}`}>
-            <Rect
-              x={n.x}
-              y={n.y + 1.8}
-              width={14}
-              height={13}
-              rx={3.6}
-              fill={n.active ? accent : ink}
-              fillOpacity={n.active ? 0.28 : 0.08}
-            />
-            <Rect
-              x={n.x}
-              y={n.y}
-              width={14}
-              height={13}
-              rx={3.6}
-              fill={n.active ? accent : ink}
-              fillOpacity={
-                n.active ? (isDark ? 0.34 : 0.24) : isDark ? 0.09 : 0.06
-              }
-              stroke={n.active ? accent : ink}
-              strokeOpacity={n.active ? 0.72 : 0.16}
-              strokeWidth={1}
-            />
-            <Circle
-              cx={n.x + 7}
-              cy={n.y + 6.5}
-              r={n.active ? 1.9 : 1.4}
-              fill={n.active ? accent : ink}
-              fillOpacity={n.active ? 0.95 : 0.24}
-            />
-          </G>
-        ))}
-      </G>
-    </Svg>
-  );
-}
-
 /**
- * Tactile bottom-sheet Ranked Lobby popup — exact visual sibling of
- * GameLobbySheet (Home's "Pick a Mode"). Holds 9 PM Sprint (cream hero),
- * 1v1 Duel & Group Fight (equal squares), and Study Room #142.
+ * Emerald & forged-gold Arena Match Select popup — distinct competitive game
+ * identity from Home's warm parchment GameLobbySheet.
  */
 export function RankLobbySheet({
   visible,
@@ -435,7 +200,6 @@ export function RankLobbySheet({
   const { height: screenHeight } = useWindowDimensions();
   const hiddenOffset = Math.max(540, Math.round(screenHeight * 0.9));
   const maxSheetHeight = Math.max(480, Math.round(screenHeight - insets.top - 18));
-  const isCompact = screenHeight < 740;
 
   const [mounted, setMounted] = useState(visible);
   const [backdropOpacity] = useState(() => new Animated.Value(0));
@@ -446,7 +210,7 @@ export function RankLobbySheet({
     new Animated.Value(0),
     new Animated.Value(0),
   ]);
-  const [emeraldPulse] = useState(() => new Animated.Value(0));
+  const [pulse] = useState(() => new Animated.Value(0));
 
   if (visible && !mounted) {
     setMounted(true);
@@ -456,15 +220,15 @@ export function RankLobbySheet({
     if (!mounted) return;
     const loop = Animated.loop(
       Animated.sequence([
-        Animated.timing(emeraldPulse, {
+        Animated.timing(pulse, {
           toValue: 1,
-          duration: 1100,
+          duration: 1000,
           easing: Easing.inOut(Easing.sin),
           useNativeDriver: true,
         }),
-        Animated.timing(emeraldPulse, {
+        Animated.timing(pulse, {
           toValue: 0,
-          duration: 1100,
+          duration: 1000,
           easing: Easing.inOut(Easing.sin),
           useNativeDriver: true,
         }),
@@ -472,9 +236,9 @@ export function RankLobbySheet({
     );
     loop.start();
     return () => loop.stop();
-  }, [emeraldPulse, mounted]);
+  }, [mounted, pulse]);
 
-  const pulseOpacity = emeraldPulse.interpolate({
+  const pulseOpacity = pulse.interpolate({
     inputRange: [0, 1],
     outputRange: [0.35, 1],
   });
@@ -506,7 +270,6 @@ export function RankLobbySheet({
       translateY.setValue(hiddenOffset);
       backdropOpacity.setValue(0);
       cardAnims.forEach((a) => a.setValue(0));
-
       Animated.parallel([
         Animated.timing(backdropOpacity, {
           toValue: 1,
@@ -521,11 +284,11 @@ export function RankLobbySheet({
           useNativeDriver: true,
         }),
         Animated.stagger(
-          25,
+          30,
           cardAnims.map((anim) =>
             Animated.timing(anim, {
               toValue: 1,
-              duration: 150,
+              duration: 160,
               easing: Easing.out(Easing.cubic),
               useNativeDriver: true,
             })
@@ -584,26 +347,9 @@ export function RankLobbySheet({
   if (!mounted) return null;
 
   const isDark = theme.isDark;
-  const hairline = isDark
-    ? 'rgba(255, 255, 255, 0.08)'
-    : 'rgba(30, 27, 24, 0.08)';
-  const darkTop = isDark ? '#24222A' : '#FCF9F4';
-  const darkBot = isDark ? '#18171D' : '#EFE9E0';
-  const darkLedge = isDark ? '#0B0A0E' : '#C9C0B3';
-  const darkBevel = isDark ? '#454251' : '#FFFFFF';
-
-  const heroTop = isDark ? '#F6F2EA' : '#292522';
-  const heroBot = isDark ? '#EAE4D8' : '#161412';
-  const heroLedge = isDark ? '#B2A899' : '#090807';
-  const heroBorder = isDark ? '#E0D9CE' : '#312C29';
-  const heroBevel = isDark ? '#FFFFFF' : '#4E4743';
-  const heroInk = isDark ? '#141215' : '#FAF8F4';
-  const heroSub = isDark ? '#5C544B' : '#B8B0A6';
-  const heroAccent = isDark ? '#9E473D' : '#DF8B80';
-
-  const emerald = isDark ? '#4FB380' : '#2E7D4F';
-  const crimson = isDark ? '#CC6D62' : '#9E473D';
-  const amber = theme.accentWarm;
+  const emerald = '#34D399';
+  const gold = '#F5B841';
+  const crimson = '#F87171';
 
   const launchAndClose = (fn: () => void) => {
     setMounted(false);
@@ -620,97 +366,63 @@ export function RankLobbySheet({
       onRequestClose={animateClose}
     >
       <View style={[StyleSheet.absoluteFill, styles.modalRoot]}>
-      <Animated.View
-        style={[
-          StyleSheet.absoluteFill,
-          {
-            backgroundColor: isDark
-              ? 'rgba(0, 0, 0, 0.62)'
-              : 'rgba(20, 18, 15, 0.36)',
-            opacity: backdropOpacity,
-          },
-        ]}
-      >
-        <Pressable style={StyleSheet.absoluteFill} onPress={animateClose} />
-      </Animated.View>
-
-      <Animated.View
-        style={[
-          styles.sheet,
-          {
-            maxHeight: maxSheetHeight,
-            backgroundColor: theme.bgEdge,
-            borderColor: theme.border,
-            borderTopColor: isDark
-              ? 'rgba(255, 255, 255, 0.14)'
-              : 'rgba(255, 255, 255, 0.9)',
-            paddingBottom: Math.max(insets.bottom, 16) + 6,
-            transform: [{ translateY }],
-          },
-        ]}
-      >
-        <Image
-          source={RUG_TEXTURE}
-          resizeMode="cover"
-          style={[StyleSheet.absoluteFill, { opacity: isDark ? 0.032 : 0.02 }]}
-          pointerEvents="none"
-        />
-
-        <View {...handlePanResponder.panHandlers} style={styles.dragArea}>
-          <View style={[styles.handlePill, { backgroundColor: theme.border }]} />
-          <View style={styles.headerRow}>
-            <View style={styles.titleBlock}>
-              <Text style={[styles.eyebrow, { color: theme.accentCrimson }]}>
-                RANKED ARENA
-              </Text>
-              <Text style={[styles.title, { color: theme.textPrimary }]}>
-                Choose a Match
-              </Text>
-              <Text style={[styles.metaSub, { color: theme.textSecondary }]}>
-                {`${liveRp.toLocaleString('en-US')} RP · #${leagueRank} Weekly League`}
-              </Text>
-            </View>
-            <TouchableOpacity
-              style={[
-                styles.closeCircle,
-                { backgroundColor: theme.surface, borderColor: theme.border },
-              ]}
-              onPress={animateClose}
-              activeOpacity={0.7}
-              hitSlop={8}
-            >
-              <CloseIcon size={14} color={theme.textPrimary} strokeWidth={2.2} />
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        <View style={[styles.divider, { backgroundColor: hairline }]} />
-
-        <ScrollView
-          style={styles.scrollHost}
-          contentContainerStyle={styles.gridHost}
-          showsVerticalScrollIndicator={false}
-          bounces={false}
+        <Animated.View
+          style={[
+            StyleSheet.absoluteFill,
+            { backgroundColor: 'rgba(2, 8, 6, 0.72)', opacity: backdropOpacity },
+          ]}
         >
-          {/* 1. LIVE ARENA — Cream Hero Card */}
-          <View style={styles.section}>
-            <SectionRuleHeader
-              label="LIVE ARENA"
-              readout={sprintWindow === 'live' ? 'LIVE NOW' : '21:00 IST'}
-              accentColor={sprintWindow === 'live' ? emerald : crimson}
-              theme={theme}
-            />
-            <LobbyKeycap
-              bgTop={heroTop}
-              bgBottom={heroBot}
-              ledge={heroLedge}
-              border={heroBorder}
-              bevel={heroBevel}
-              radius={24}
-              ledgeHeight={5.5}
-              style={[styles.sprintCard, isCompact && styles.sprintCardCompact]}
+          <Pressable style={StyleSheet.absoluteFill} onPress={animateClose} />
+        </Animated.View>
+
+        <Animated.View
+          style={[
+            styles.sheet,
+            {
+              maxHeight: maxSheetHeight,
+              backgroundColor: isDark ? '#09110E' : '#10241D',
+              borderColor: 'rgba(52, 211, 153, 0.28)',
+              borderTopColor: 'rgba(110, 231, 183, 0.45)',
+              paddingBottom: Math.max(insets.bottom, 16) + 8,
+              transform: [{ translateY }],
+            },
+          ]}
+        >
+          <View {...handlePanResponder.panHandlers} style={styles.dragArea}>
+            <View style={styles.handlePill} />
+            <View style={styles.headerRow}>
+              <View style={styles.titleBlock}>
+                <Text style={styles.eyebrow}>MULTIPLAYER QUEUE</Text>
+                <Text style={styles.title}>Select Arena</Text>
+                <Text style={styles.metaSub}>
+                  {`${liveRp.toLocaleString('en-US')} RP · #${leagueRank} Weekly League`}
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={animateClose}
+                style={styles.closeBtn}
+                hitSlop={8}
+              >
+                <CloseIcon size={14} color="#ECFDF5" strokeWidth={2.2} />
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={styles.scrollBody}
+            bounces={false}
+          >
+            {/* 1. LIVE ARENA: Forged Gold & Deep Jade Tournament Card */}
+            <ArenaCardShell
+              topColor="#2B2110"
+              bottomColor="#14110B"
+              ledgeColor="#080603"
+              borderColor="rgba(245, 184, 65, 0.45)"
+              bevelColor="#FDE68A"
+              glowColor={gold}
               entranceAnim={cardAnims[0]}
-              isDark={isDark}
+              style={styles.sprintCard}
               onPress={() => {
                 if (sprintWindow === 'upcoming') {
                   onSprintAction();
@@ -719,326 +431,228 @@ export function RankLobbySheet({
                 }
               }}
             >
-              <SprintDialMark isDark={isDark} accent={heroAccent} />
+              <Svg
+                width={94}
+                height={94}
+                viewBox="0 0 94 94"
+                style={styles.sprintDeco}
+                pointerEvents="none"
+              >
+                <Circle
+                  cx="52"
+                  cy="44"
+                  r="30"
+                  fill="none"
+                  stroke="rgba(245,184,65,0.22)"
+                  strokeWidth="1.5"
+                />
+                <Path
+                  d="M52 14 A30 30 0 0 1 82 44"
+                  stroke="#F5B841"
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                  fill="none"
+                />
+                <Polygon
+                  points="52,29 61,44 52,59 43,44"
+                  fill="rgba(245,184,65,0.26)"
+                  stroke="#F5B841"
+                  strokeWidth="1.2"
+                />
+              </Svg>
 
-              <View style={styles.sprintCopy}>
-                <Text style={[styles.cardKicker, { color: heroAccent }]}>
-                  NIGHTLY DROP · ±RP (K=36)
-                </Text>
-                <Text style={[styles.sprintTitle, { color: heroInk }]}>
-                  9 PM Sprint
-                </Text>
-                <Text style={[styles.sprintTimer, { color: heroSub }]}>
+              <View style={styles.kickerRow}>
+                <Flame size={12} color={gold} strokeWidth={2.4} />
+                <Text style={[styles.kicker, { color: gold }]}>
                   {sprintWindow === 'live'
-                    ? `Closes in ${sprintCountdown}`
-                    : `${sprintCountdown} to drop`}
+                    ? 'LIVE NOW · ±RP (K=36)'
+                    : 'NIGHTLY DROP · ±RP (K=36)'}
                 </Text>
               </View>
 
-              <View
-                style={[
-                  styles.ctaLedge,
-                  {
-                    backgroundColor:
-                      sprintWindow === 'live'
-                        ? '#1C5735'
-                        : isDark
-                          ? '#080709'
-                          : '#C7BEB2',
-                  },
-                ]}
-              >
+              <Text style={styles.sprintTitle}>9 PM Sprint</Text>
+              <Text style={styles.sprintTimer}>
+                {sprintWindow === 'live'
+                  ? `Closes in ${sprintCountdown}`
+                  : `${sprintCountdown} until 21:00 IST`}
+              </Text>
+
+              <View style={[styles.ctaLedge, { backgroundColor: '#92400E' }]}>
                 <View
                   style={[
                     styles.ctaPill,
-                    {
-                      backgroundColor:
-                        sprintWindow === 'live'
-                          ? '#2E7D4F'
-                          : sprintReminded && sprintWindow === 'upcoming'
-                            ? isDark
-                              ? '#2B282E'
-                              : '#EAE2D7'
-                            : isDark
-                              ? '#181619'
-                              : '#FAF8F4',
-                      borderColor:
-                        sprintWindow === 'live'
-                          ? '#4FB380'
-                          : isDark
-                            ? '#332F38'
-                            : '#FFFFFF',
-                    },
+                    { backgroundColor: gold, borderColor: '#FDE68A' },
                   ]}
                 >
                   {sprintWindow === 'upcoming' ? (
                     sprintReminded ? (
                       <>
-                        <Check
-                          size={12}
-                          color={isDark ? '#FAF8F4' : '#1E1B18'}
-                          strokeWidth={2.6}
-                        />
-                        <Text
-                          style={[
-                            styles.ctaText,
-                            { color: isDark ? '#FAF8F4' : '#1E1B18' },
-                          ]}
-                        >
-                          Saved
+                        <Check size={12} color="#1C1408" strokeWidth={2.8} />
+                        <Text style={[styles.ctaText, { color: '#1C1408' }]}>
+                          Reminded
                         </Text>
                       </>
                     ) : (
                       <>
-                        <Bell
-                          size={12}
-                          color={isDark ? '#FAF8F4' : '#1E1B18'}
-                          strokeWidth={2.3}
-                        />
-                        <Text
-                          style={[
-                            styles.ctaText,
-                            { color: isDark ? '#FAF8F4' : '#1E1B18' },
-                          ]}
-                        >
+                        <Bell size={12} color="#1C1408" strokeWidth={2.4} />
+                        <Text style={[styles.ctaText, { color: '#1C1408' }]}>
                           Remind
                         </Text>
                       </>
                     )
                   ) : sprintWindow === 'live' ? (
                     <>
-                      <Text style={[styles.ctaText, { color: '#FAF8F4' }]}>
-                        Enter
+                      <Text style={[styles.ctaText, { color: '#1C1408' }]}>
+                        Enter Arena
                       </Text>
-                      <ArrowRight size={12} color="#FAF8F4" strokeWidth={2.5} />
+                      <ArrowRight size={13} color="#1C1408" strokeWidth={2.6} />
                     </>
                   ) : (
                     <>
-                      <Text
-                        style={[
-                          styles.ctaText,
-                          { color: isDark ? '#FAF8F4' : '#1E1B18' },
-                        ]}
-                      >
+                      <Text style={[styles.ctaText, { color: '#1C1408' }]}>
                         Results
                       </Text>
-                      <ArrowRight
-                        size={12}
-                        color={isDark ? '#FAF8F4' : '#1E1B18'}
-                        strokeWidth={2.5}
-                      />
+                      <ArrowRight size={13} color="#1C1408" strokeWidth={2.6} />
                     </>
                   )}
                 </View>
               </View>
-            </LobbyKeycap>
-          </View>
+            </ArenaCardShell>
 
-          {/* 2. MULTIPLAYER — 2 Equal Squares */}
-          <View style={styles.section}>
-            <SectionRuleHeader
-              label="MULTIPLAYER"
-              readout="RATED"
-              theme={theme}
-            />
-            <View style={styles.multiRow}>
+            {/* 2. MULTIPLAYER: Side-by-side 1v1 Duel & Group Fight */}
+            <View style={styles.dualRow}>
               <View style={styles.flexOne}>
-                <LobbyKeycap
-                  bgTop={darkTop}
-                  bgBottom={darkBot}
-                  ledge={darkLedge}
-                  border={
-                    isDark
-                      ? 'rgba(204, 109, 98, 0.24)'
-                      : 'rgba(158, 71, 61, 0.2)'
-                  }
-                  bevel={darkBevel}
-                  style={[
-                    styles.multiCard,
-                    { minHeight: isCompact ? 122 : 142 },
-                  ]}
+                <ArenaCardShell
+                  topColor="#241315"
+                  bottomColor="#120B0D"
+                  ledgeColor="#070405"
+                  borderColor="rgba(248, 113, 113, 0.36)"
+                  bevelColor="rgba(252, 165, 165, 0.5)"
+                  glowColor={crimson}
                   entranceAnim={cardAnims[1]}
-                  isDark={isDark}
+                  style={styles.dualCard}
                   onPress={() => launchAndClose(onStartDuel)}
                 >
-                  <DuelKeysMark isDark={isDark} accent={crimson} />
-                  <Text style={[styles.cardKicker, { color: crimson }]}>
-                    ±RP · K=32
-                  </Text>
-                  <View style={styles.multiBottom}>
-                    <Text
-                      style={[styles.multiTitle, { color: theme.textPrimary }]}
-                    >
-                      1v1 Duel
+                  <View style={styles.dualTopRow}>
+                    <Text style={[styles.kicker, { color: crimson }]}>
+                      ±RP · K=32
                     </Text>
-                    <View
-                      style={[
-                        styles.ctaLedge,
-                        { backgroundColor: isDark ? '#0D0C10' : '#CFC6B9' },
-                      ]}
-                    >
+                    <Swords size={15} color={crimson} strokeWidth={2.3} />
+                  </View>
+                  <View style={styles.dualBottom}>
+                    <Text style={styles.dualTitle}>1v1 Duel</Text>
+                    <Text style={styles.dualMeta}>5s match · ghost ready</Text>
+                    <View style={[styles.ctaLedge, { backgroundColor: '#7F1D1D' }]}>
                       <View
                         style={[
                           styles.ctaPill,
-                          {
-                            backgroundColor: isDark ? '#2A2832' : '#FFFFFF',
-                            borderColor: isDark ? '#3C3946' : '#DDD5C9',
-                          },
+                          { backgroundColor: '#EF4444', borderColor: '#FCA5A5' },
                         ]}
                       >
-                        <Text
-                          style={[styles.ctaText, { color: theme.textPrimary }]}
-                        >
+                        <Text style={[styles.ctaText, { color: '#FFFFFF' }]}>
                           Fight
                         </Text>
-                        <ArrowRight
-                          size={12}
-                          color={theme.textPrimary}
-                          strokeWidth={2.5}
-                        />
+                        <ArrowRight size={12} color="#FFFFFF" strokeWidth={2.6} />
                       </View>
                     </View>
                   </View>
-                </LobbyKeycap>
+                </ArenaCardShell>
               </View>
 
               <View style={styles.flexOne}>
-                <LobbyKeycap
-                  bgTop={darkTop}
-                  bgBottom={darkBot}
-                  ledge={darkLedge}
-                  border={
-                    isDark
-                      ? 'rgba(245, 158, 11, 0.24)'
-                      : 'rgba(217, 119, 6, 0.2)'
-                  }
-                  bevel={darkBevel}
-                  style={[
-                    styles.multiCard,
-                    { minHeight: isCompact ? 122 : 142 },
-                  ]}
+                <ArenaCardShell
+                  topColor="#12211C"
+                  bottomColor="#0A120F"
+                  ledgeColor="#050908"
+                  borderColor="rgba(52, 211, 153, 0.36)"
+                  bevelColor="rgba(110, 231, 183, 0.45)"
+                  glowColor={emerald}
                   entranceAnim={cardAnims[2]}
-                  isDark={isDark}
+                  style={styles.dualCard}
                   onPress={() => launchAndClose(onOpenGroupFight)}
                 >
-                  <GroupQuadMark isDark={isDark} accent={amber} />
-                  <Text style={[styles.cardKicker, { color: amber }]}>
-                    ±RP · K=28
-                  </Text>
-                  <View style={styles.multiBottom}>
-                    <Text
-                      style={[styles.multiTitle, { color: theme.textPrimary }]}
-                    >
-                      Group Fight
+                  <View style={styles.dualTopRow}>
+                    <Text style={[styles.kicker, { color: emerald }]}>
+                      ±RP · K=28
                     </Text>
-                    <View
-                      style={[
-                        styles.ctaLedge,
-                        { backgroundColor: isDark ? '#0D0C10' : '#CFC6B9' },
-                      ]}
-                    >
+                    <Users size={15} color={emerald} strokeWidth={2.3} />
+                  </View>
+                  <View style={styles.dualBottom}>
+                    <Text style={styles.dualTitle}>Group Fight</Text>
+                    <Text style={styles.dualMeta}>10 players · friend code</Text>
+                    <View style={[styles.ctaLedge, { backgroundColor: '#065F46' }]}>
                       <View
                         style={[
                           styles.ctaPill,
-                          {
-                            backgroundColor: isDark ? '#2A2832' : '#FFFFFF',
-                            borderColor: isDark ? '#3C3946' : '#DDD5C9',
-                          },
+                          { backgroundColor: '#10B981', borderColor: '#6EE7B7' },
                         ]}
                       >
-                        <Text
-                          style={[styles.ctaText, { color: theme.textPrimary }]}
-                        >
+                        <Text style={[styles.ctaText, { color: '#042217' }]}>
                           Join
                         </Text>
-                        <ArrowRight
-                          size={12}
-                          color={theme.textPrimary}
-                          strokeWidth={2.5}
-                        />
+                        <ArrowRight size={12} color="#042217" strokeWidth={2.6} />
                       </View>
                     </View>
                   </View>
-                </LobbyKeycap>
+                </ArenaCardShell>
               </View>
             </View>
-          </View>
 
-          {/* 3. QUIET PRESENCE — Study Room #142 */}
-          <View style={styles.section}>
-            <SectionRuleHeader
-              label="QUIET PRESENCE"
-              readout="NO RP"
-              accentColor={emerald}
-              theme={theme}
-            />
-            <LobbyKeycap
-              bgTop={darkTop}
-              bgBottom={darkBot}
-              ledge={darkLedge}
-              border={
-                isDark ? 'rgba(79, 179, 128, 0.22)' : 'rgba(46, 125, 79, 0.18)'
-              }
-              bevel={darkBevel}
-              radius={22}
-              ledgeHeight={4.5}
-              style={styles.quietCard}
+            {/* 3. QUIET PRESENCE: Study Room #142 */}
+            <ArenaCardShell
+              topColor="#0F1D18"
+              bottomColor="#0A110F"
+              ledgeColor="#040807"
+              borderColor="rgba(52, 211, 153, 0.24)"
+              bevelColor="rgba(110, 231, 183, 0.28)"
+              glowColor={emerald}
               entranceAnim={cardAnims[3]}
-              isDark={isDark}
+              style={styles.quietCard}
               onPress={() => launchAndClose(onEnterStudyRoom)}
             >
-              <View style={styles.quietCopy}>
-                <View style={styles.pulseRow}>
+              <View style={styles.quietLeft}>
+                <View style={styles.kickerRow}>
                   <Animated.View
                     style={[
-                      styles.pulseDot,
+                      styles.liveDot,
                       { backgroundColor: emerald, opacity: pulseOpacity },
                     ]}
                   />
-                  <Text style={[styles.cardKicker, { color: emerald }]}>
+                  <Text style={[styles.kicker, { color: emerald }]}>
                     {`${STUDY_ROOM_ONLINE_COUNT} STUDYING NOW · CHILL`}
                   </Text>
                 </View>
-                <Text style={[styles.quietTitle, { color: theme.textPrimary }]}>
+                <Text style={styles.quietTitle}>
                   {`Study Room #${STUDY_ROOM_ID}`}
                 </Text>
-                <Text style={[styles.quietSub, { color: theme.textMuted }]}>
-                  Silent timer + #pyq chat
+                <Text style={styles.dualMeta}>
+                  Silent timer + #pyq chat · no RP risk
                 </Text>
               </View>
-              <View
-                style={[
-                  styles.ctaLedge,
-                  { backgroundColor: isDark ? '#0D0C10' : '#CFC6B9' },
-                ]}
-              >
+
+              <View style={[styles.ctaLedge, { backgroundColor: '#0A2E23' }]}>
                 <View
                   style={[
                     styles.ctaPill,
                     {
-                      backgroundColor: isDark ? '#2A2832' : '#FFFFFF',
-                      borderColor: isDark ? '#3C3946' : '#DDD5C9',
+                      backgroundColor: '#133D30',
+                      borderColor: 'rgba(110, 231, 183, 0.45)',
                     },
                   ]}
                 >
-                  <Text style={[styles.ctaText, { color: theme.textPrimary }]}>
+                  <Text style={[styles.ctaText, { color: '#A7F3D0' }]}>
                     Enter
                   </Text>
-                  <ArrowRight
-                    size={12}
-                    color={theme.textPrimary}
-                    strokeWidth={2.5}
-                  />
+                  <ArrowRight size={12} color="#A7F3D0" strokeWidth={2.6} />
                 </View>
               </View>
-            </LobbyKeycap>
-          </View>
+            </ArenaCardShell>
 
-          <Text style={[styles.footerHint, { color: theme.textMuted }]}>
-            Only 1v1, Group Fights & 9 PM Sprint affect your RP
-          </Text>
-        </ScrollView>
-      </Animated.View>
+            <Text style={styles.footerCaption}>
+              Only 1v1, Group Fights & 9 PM Sprint affect your RP
+            </Text>
+          </ScrollView>
+        </Animated.View>
       </View>
     </Modal>
   );
@@ -1048,20 +662,20 @@ const styles = StyleSheet.create({
   modalRoot: {
     justifyContent: 'flex-end',
     zIndex: 800,
-    elevation: 14,
+    elevation: 16,
   },
   sheet: {
     width: '100%',
     borderTopLeftRadius: 30,
     borderTopRightRadius: 30,
-    borderTopWidth: 1,
+    borderTopWidth: 1.5,
     borderLeftWidth: 1,
     borderRightWidth: 1,
     overflow: 'hidden',
   },
   dragArea: {
     paddingTop: 10,
-    paddingHorizontal: 22,
+    paddingHorizontal: 20,
     paddingBottom: 14,
   },
   handlePill: {
@@ -1069,7 +683,8 @@ const styles = StyleSheet.create({
     height: 4,
     borderRadius: 2,
     alignSelf: 'center',
-    marginBottom: 16,
+    backgroundColor: 'rgba(110, 231, 183, 0.28)',
+    marginBottom: 14,
   },
   headerRow: {
     flexDirection: 'row',
@@ -1081,70 +696,42 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   eyebrow: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 10.5,
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontSize: 10,
     letterSpacing: 1.5,
+    color: '#34D399',
   },
   title: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
     fontSize: 25,
     letterSpacing: -0.6,
-    lineHeight: 30,
+    color: '#F4FBF8',
   },
   metaSub: {
-    fontFamily: 'PlusJakartaSans_500Medium',
-    fontSize: 12.5,
-    marginTop: 2,
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontSize: 12,
+    color: '#86A398',
     fontVariant: ['tabular-nums'],
+    marginTop: 1,
   },
-  closeCircle: {
+  closeBtn: {
     width: 34,
     height: 34,
     borderRadius: 17,
     borderWidth: 1,
+    borderColor: 'rgba(110, 231, 183, 0.22)',
+    backgroundColor: '#11211B',
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 2,
   },
-  divider: {
-    height: 1,
-    marginHorizontal: 22,
-  },
-  scrollHost: {
-    flexShrink: 1,
-  },
-  gridHost: {
-    paddingHorizontal: 20,
-    paddingTop: 18,
+  scrollBody: {
+    paddingHorizontal: 18,
     paddingBottom: 10,
-    gap: 16,
-  },
-  section: {
-    gap: 8,
-  },
-  sectionHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 4,
-  },
-  sectionEyebrow: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 10,
-    letterSpacing: 1.5,
-  },
-  sectionRule: {
-    flex: 1,
-    height: 1,
-  },
-  sectionReadout: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 9.5,
-    letterSpacing: 1.0,
-    fontVariant: ['tabular-nums'],
+    gap: 13,
   },
   cardBase: {
-    width: '100%',
+    borderRadius: 22,
     borderWidth: 1,
     borderTopWidth: 1.5,
     overflow: 'hidden',
@@ -1153,67 +740,74 @@ const styles = StyleSheet.create({
   sprintCard: {
     paddingHorizontal: 18,
     paddingVertical: 16,
-    gap: 12,
+    gap: 6,
   },
-  sprintCardCompact: {
-    paddingVertical: 13,
-  },
-  sprintMark: {
+  sprintDeco: {
     position: 'absolute',
-    top: 10,
+    top: 8,
     right: 6,
   },
-  sprintCopy: {
-    gap: 2,
-    paddingRight: 88,
+  kickerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
     zIndex: 2,
   },
-  cardKicker: {
-    fontFamily: 'PlusJakartaSans_700Bold',
+  kicker: {
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     fontSize: 9.5,
-    letterSpacing: 1.0,
-    lineHeight: 13,
+    letterSpacing: 1.1,
   },
   sprintTitle: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 21,
+    fontSize: 22,
     letterSpacing: -0.5,
-    lineHeight: 25,
+    color: '#FFFBEB',
     marginTop: 2,
+    zIndex: 2,
   },
   sprintTimer: {
     fontFamily: 'PlusJakartaSans_700Bold',
     fontSize: 12.5,
+    color: '#FDE68A',
     fontVariant: ['tabular-nums'],
-    marginTop: 2,
+    marginBottom: 8,
+    zIndex: 2,
   },
-  multiRow: {
+  dualRow: {
     flexDirection: 'row',
-    alignItems: 'stretch',
     gap: 11,
   },
   flexOne: {
     flex: 1,
   },
-  multiCard: {
-    paddingHorizontal: 15,
-    paddingVertical: 15,
+  dualCard: {
+    minHeight: 152,
+    paddingHorizontal: 14,
+    paddingVertical: 14,
     justifyContent: 'space-between',
   },
-  multiMark: {
-    position: 'absolute',
-    top: 26,
-    right: -4,
-  },
-  multiBottom: {
-    gap: 10,
+  dualTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     zIndex: 2,
   },
-  multiTitle: {
+  dualBottom: {
+    gap: 4,
+    zIndex: 2,
+  },
+  dualTitle: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 16.5,
+    fontSize: 17,
     letterSpacing: -0.4,
-    lineHeight: 20.5,
+    color: '#F8FAFC',
+  },
+  dualMeta: {
+    fontFamily: 'PlusJakartaSans_500Medium',
+    fontSize: 11,
+    color: '#94A39B',
+    marginBottom: 6,
   },
   quietCard: {
     paddingHorizontal: 16,
@@ -1221,32 +815,24 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 12,
+    gap: 10,
   },
-  quietCopy: {
+  quietLeft: {
     flex: 1,
     gap: 2,
     zIndex: 2,
   },
-  pulseRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
+  quietTitle: {
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontSize: 17,
+    letterSpacing: -0.4,
+    color: '#ECFDF5',
+    marginTop: 2,
   },
-  pulseDot: {
+  liveDot: {
     width: 6,
     height: 6,
     borderRadius: 3,
-  },
-  quietTitle: {
-    fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 16.5,
-    letterSpacing: -0.4,
-    lineHeight: 21,
-  },
-  quietSub: {
-    fontFamily: 'PlusJakartaSans_500Medium',
-    fontSize: 11.5,
   },
   ctaLedge: {
     alignSelf: 'flex-start',
@@ -1258,22 +844,20 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    minHeight: 27,
-    paddingHorizontal: 12,
-    paddingVertical: 5,
+    paddingHorizontal: 13,
+    paddingVertical: 6,
     borderRadius: 999,
     borderWidth: 1,
   },
   ctaText: {
-    fontFamily: 'PlusJakartaSans_700Bold',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     fontSize: 12,
-    lineHeight: 14,
   },
-  footerHint: {
+  footerCaption: {
     fontFamily: 'PlusJakartaSans_500Medium',
     fontSize: 11.5,
-    letterSpacing: 0.2,
+    color: '#739186',
     textAlign: 'center',
-    marginTop: 2,
+    paddingTop: 4,
   },
 });

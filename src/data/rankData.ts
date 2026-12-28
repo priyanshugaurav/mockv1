@@ -139,6 +139,50 @@ export const GHOST_OPPONENTS = [
 export const STUDY_ROOM_ONLINE_COUNT = 128;
 export const STUDY_ROOM_ID = 142;
 
+export const LIVE_ARENA_FEED: {
+  id: string;
+  actor: string;
+  event: string;
+  delta: string;
+  tone: 'emerald' | 'gold' | 'crimson';
+}[] = [
+  {
+    id: 'f1',
+    actor: 'Raghav',
+    event: 'won a 1v1 Duel',
+    delta: '+18 RP',
+    tone: 'emerald',
+  },
+  {
+    id: 'f2',
+    actor: 'Ananya',
+    event: 'placed #1 in Group Fight',
+    delta: '+26 RP',
+    tone: 'gold',
+  },
+  {
+    id: 'f3',
+    actor: 'Kabir',
+    event: 'extended 6-win streak',
+    delta: '+14 RP',
+    tone: 'emerald',
+  },
+  {
+    id: 'f4',
+    actor: 'Priya',
+    event: 'entered Study Room #142',
+    delta: 'CHILL',
+    tone: 'emerald',
+  },
+  {
+    id: 'f5',
+    actor: 'Devansh',
+    event: 'challenged a Gold I rival',
+    delta: 'LIVE',
+    tone: 'crimson',
+  },
+];
+
 export function getTierBadgeLabel(rp: number): string {
   if (rp >= 1800) return 'PLATINUM II';
   if (rp >= 1650) return 'PLATINUM I';
