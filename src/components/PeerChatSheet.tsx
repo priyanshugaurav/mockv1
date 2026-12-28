@@ -196,7 +196,7 @@ export function PeerAvatarStack({
               height: size,
               borderRadius: size / 2,
               backgroundColor: theme.isDark ? peer.colorDark : peer.colorLight,
-              borderColor: theme.isDark ? '#3F4047' : ringColor,
+              borderColor: ringColor,
               marginLeft: idx === 0 ? 0 : -overlap,
               zIndex: visible.length - idx,
             },

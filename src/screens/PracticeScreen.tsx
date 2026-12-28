@@ -40,7 +40,6 @@ import {
   PeerChatSheet,
 } from '../components/PeerChatSheet';
 import {
-  getFeedAccentColor,
   getFeedBorderColor,
   getFeedSurfaceColor,
 } from '../components/FeedBackdrop';
@@ -1363,7 +1362,6 @@ export function PracticeScreen({
     ? 16
     : Math.max(insets.bottom, 16) + 16 + Math.round(viewportHeight * 0.02);
 
-  const feedDotColor = getFeedAccentColor(theme.isDark);
   const isPeerRoom = isFeed && feedSessionKind === 'group';
 
   const renderReel = useCallback(
@@ -1942,10 +1940,9 @@ export function PracticeScreen({
                 style={({ pressed }) => [
                   styles.groupRoomCard,
                   {
-                    backgroundColor: theme.isDark ? '#151519' : '#FAF8F4',
-                    borderColor: theme.isDark ? '#27272E' : '#DBD3C8',
-                    borderTopColor: theme.isDark ? '#363640' : '#FFFFFF',
-                    opacity: pressed ? 0.8 : 1,
+                    backgroundColor: theme.surface,
+                    borderColor: theme.border,
+                    opacity: pressed ? 0.72 : 1,
                   },
                 ]}
                 accessibilityRole="button"
@@ -1953,8 +1950,8 @@ export function PracticeScreen({
               >
                 <PeerAvatarStack
                   theme={theme}
-                  ringColor={theme.isDark ? '#151519' : '#FAF8F4'}
-                  size={29}
+                  ringColor={theme.surface}
+                  size={25}
                 />
 
                 <View style={styles.groupCardTextCol}>
@@ -1962,7 +1959,7 @@ export function PracticeScreen({
                     <View
                       style={[
                         styles.livePeerDot,
-                        { backgroundColor: feedDotColor },
+                        { backgroundColor: theme.accentCrimson },
                       ]}
                     />
                     <Text
@@ -1972,49 +1969,44 @@ export function PracticeScreen({
                       ]}
                       numberOfLines={1}
                     >
-                      {otherPeerCount} studying now
+                      {otherPeerCount} studying
                     </Text>
                   </View>
                   <Text
                     style={[
                       styles.groupCardSubline,
-                      { color: theme.isDark ? '#928F89' : '#6A655E' },
+                      { color: theme.textMuted },
                     ]}
                     numberOfLines={1}
                   >
-                    Aarav, Meera & {otherPeerCount - 2} more · tap to chat
+                    Aarav, Meera + {otherPeerCount - 2}
                   </Text>
                 </View>
 
                 <View
                   style={[
-                    styles.chatIconWell,
-                    {
-                      backgroundColor: theme.isDark
-                        ? 'rgba(255, 255, 255, 0.055)'
-                        : 'rgba(30, 27, 24, 0.05)',
-                      borderColor: theme.isDark
-                        ? 'rgba(255, 255, 255, 0.09)'
-                        : 'rgba(30, 27, 24, 0.09)',
-                    },
+                    styles.chatActionSlot,
+                    { borderLeftColor: theme.border },
                   ]}
                 >
-                  <MessageCircle
-                    size={17}
-                    color={theme.textPrimary}
-                    strokeWidth={2}
-                  />
-                  {hasUnreadChat ? (
-                    <View
-                      style={[
-                        styles.chatIconUnreadDot,
-                        {
-                          backgroundColor: feedDotColor,
-                          borderColor: theme.isDark ? '#1F1F25' : '#EFECE6',
-                        },
-                      ]}
+                  <View style={styles.chatIconAnchor}>
+                    <MessageCircle
+                      size={16.5}
+                      color={theme.textSecondary}
+                      strokeWidth={2}
                     />
-                  ) : null}
+                    {hasUnreadChat ? (
+                      <View
+                        style={[
+                          styles.chatIconUnreadDot,
+                          {
+                            backgroundColor: theme.accentCrimson,
+                            borderColor: theme.surface,
+                          },
+                        ]}
+                      />
+                    ) : null}
+                  </View>
                 </View>
               </Pressable>
             ) : null}
@@ -2166,7 +2158,7 @@ export function PracticeScreen({
         >
           <Hash
             size={12}
-            color={getFeedAccentColor(true)}
+            color={theme.accentCrimson}
             strokeWidth={2.6}
           />
           <Text
@@ -2392,41 +2384,44 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    borderRadius: 18,
+    borderRadius: 12,
     borderWidth: 1,
-    borderTopWidth: 1.25,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    gap: 11,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    gap: 10,
   },
   groupCardTextCol: {
     flex: 1,
-    gap: 2,
+    gap: 1,
     minWidth: 0,
   },
   groupCardHeadline: {
     fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 13,
-    letterSpacing: -0.15,
+    fontSize: 12.5,
+    letterSpacing: -0.1,
     fontVariant: ['tabular-nums'],
   },
   groupCardSubline: {
     fontFamily: 'PlusJakartaSans_500Medium',
-    fontSize: 11.5,
+    fontSize: 11,
   },
-  chatIconWell: {
+  chatActionSlot: {
+    height: 24,
+    paddingLeft: 12,
+    paddingRight: 2,
+    borderLeftWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  chatIconAnchor: {
     position: 'relative',
-    width: 36,
-    height: 36,
-    borderRadius: 12,
-    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
   chatIconUnreadDot: {
     position: 'absolute',
-    top: 6,
-    right: 6,
+    top: -2,
+    right: -3,
     width: 7,
     height: 7,
     borderRadius: 3.5,
@@ -2519,8 +2514,8 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   livePeerDot: {
-    width: 6,
-    height: 6,
+    width: 5.5,
+    height: 5.5,
     borderRadius: 3,
   },
   peerActiveText: {
