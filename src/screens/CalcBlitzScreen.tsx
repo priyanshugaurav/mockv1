@@ -1816,16 +1816,8 @@ export function CalcBlitzScreen({
         </Text>
       </View>
 
-      {/* Unified Braun Hardware Console Deck */}
-      <View
-        style={[
-          styles.consoleDeck,
-          {
-            backgroundColor: theme.surface,
-            borderColor: theme.border,
-          },
-        ]}
-      >
+      {/* MODE & DRILL FOCUS directly on canvas (no outer box) */}
+      <View style={styles.controlsStack}>
         {/* MODE section */}
         <View style={styles.deckSection}>
           <View style={styles.eyebrowRow}>
@@ -1843,10 +1835,6 @@ export function CalcBlitzScreen({
             amber={amber}
           />
         </View>
-
-        <View
-          style={[styles.deckDivider, { backgroundColor: theme.border }]}
-        />
 
         {/* DRILL FOCUS section */}
         <View style={styles.deckSection}>
@@ -2001,19 +1989,11 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
 
-  // UNIFIED BRAUN CONSOLE DECK
-  consoleDeck: {
-    borderRadius: 20,
-    borderWidth: 1,
-    padding: 14,
-    gap: 14,
+  controlsStack: {
+    gap: 20,
   },
   deckSection: {
     gap: 9,
-  },
-  deckDivider: {
-    height: StyleSheet.hairlineWidth,
-    width: '100%',
   },
   eyebrowRow: {
     flexDirection: 'row',
