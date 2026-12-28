@@ -20,7 +20,7 @@ import Animated, {
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
-import Svg, { Circle, G, Path, Rect } from 'react-native-svg';
+import Svg, { Circle, G, Line, Path, Rect } from 'react-native-svg';
 import * as Haptics from 'expo-haptics';
 import {
   ArrowLeft,
@@ -30,6 +30,7 @@ import {
   Flame,
   Infinity as InfinityIcon,
   RotateCcw,
+  Shuffle,
   SkipForward,
   Swords,
   Trophy,
@@ -79,20 +80,27 @@ interface CalcBlitzScreenProps {
   onChallengeDuel?: (summary: CalcBlitzRunSummary) => void;
 }
 
-const DURATION_OPTIONS: { key: BlitzDuration; label: string }[] = [
-  { key: 30, label: '30s' },
-  { key: 60, label: '60s' },
-  { key: 90, label: '90s' },
-  { key: 'infinite', label: '∞' },
+const DURATION_OPTIONS: {
+  key: BlitzDuration;
+  label: string;
+  hint: string;
+}[] = [
+  { key: 30, label: '30s', hint: 'Rapid fire' },
+  { key: 60, label: '60s', hint: 'Classic sprint' },
+  { key: 90, label: '90s', hint: 'Endurance' },
+  { key: 'infinite', label: '∞', hint: 'Endless Zen' },
 ];
 
-const CATEGORY_GLYPHS: Record<CalcCategory, string> = {
-  mix: '✦',
-  mul_div: '×÷',
-  pct_frac: '%',
-  sq_cube: 'x²',
-  add_sub: '+−',
-  mixed: '( )',
+const CATEGORY_META: Record<
+  CalcCategory,
+  { glyph: string; hint: string }
+> = {
+  mix: { glyph: '', hint: 'All 5' },
+  mul_div: { glyph: '×÷', hint: 'Base-100' },
+  pct_frac: { glyph: '%', hint: 'SSC Frac' },
+  sq_cube: { glyph: 'x²', hint: 'Roots' },
+  add_sub: { glyph: '+−', hint: 'Carry' },
+  mixed: { glyph: '( )', hint: 'BODMAS' },
 };
 
 const TRACK_PAD = 3;
@@ -113,89 +121,174 @@ function getExpressionFontSize(expr: string, compact: boolean): number {
 }
 
 /**
- * Braun pocket-calculator tilted 3×3 key matrix echoing ModeLaunchGrid's
- * Calc Blitz card identity as a subtle editorial hero watermark.
+ * Precision Knight medallion echoing Home's DottedStatsRing:
+ * 12 radial instrument ticks, real Blitz XP amber arc around the rim,
+ * and a crafted 42×42 enamel Braun calpad pin docked at 4 o'clock.
  */
-const BraunKeyMatrixMark = React.memo(function BraunKeyMatrixMark({
+const KnightBlitzMedallion = React.memo(function KnightBlitzMedallion({
   theme,
-  size = 116,
+  size,
+  progress,
+  amber,
+  ringColorOverride,
+  showCalpadPin = true,
+  children,
 }: {
   theme: ThemePalette;
-  size?: number;
+  size: number;
+  progress: number;
+  amber: string;
+  ringColorOverride?: string;
+  showCalpadPin?: boolean;
+  children: React.ReactNode;
 }) {
-  const ink = theme.isDark ? '#F7F5F2' : '#1E1B18';
-  const amber = theme.accentWarm;
-  const cells = [
-    { r: 0, c: 0, accent: false },
-    { r: 0, c: 1, accent: false },
-    { r: 0, c: 2, accent: false },
-    { r: 1, c: 0, accent: false },
-    { r: 1, c: 1, accent: true },
-    { r: 1, c: 2, accent: false },
-    { r: 2, c: 0, accent: false },
-    { r: 2, c: 1, accent: false },
-    { r: 2, c: 2, accent: false },
-  ];
+  const strokeW = 2.5;
+  const arcRadius = size / 2 - 9;
+  const center = size / 2;
+  const circumference = 2 * Math.PI * arcRadius;
+  const arcColor = ringColorOverride ?? amber;
+  const clamped = Math.max(0.06, Math.min(1, progress));
+  const dashOffset = circumference * (1 - clamped);
+  const innerDisc = size - 24;
+  const tickInk = theme.isDark ? '#F7F5F2' : '#1E1B18';
+  const trackStroke = theme.isDark
+    ? 'rgba(255, 255, 255, 0.08)'
+    : 'rgba(30, 27, 24, 0.09)';
 
   return (
-    <Svg width={size} height={size} viewBox="0 0 96 96" pointerEvents="none">
-      <G rotation={-11} origin="48, 48">
-        {cells.map((k) => {
-          const x = 16 + k.c * 22;
-          const y = 16 + k.r * 22;
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <Svg
+        width={size}
+        height={size}
+        viewBox={`0 0 ${size} ${size}`}
+        style={StyleSheet.absoluteFill}
+        pointerEvents="none"
+      >
+        {/* 12 subtle radial dial ticks */}
+        {Array.from({ length: 12 }).map((_, i) => {
+          const angle = (i * 30 - 90) * (Math.PI / 180);
+          const isCardinal = i % 3 === 0;
+          const rOuter = size / 2 - 1;
+          const rInner = rOuter - (isCardinal ? 5 : 3);
           return (
-            <G key={`m-${k.r}-${k.c}`}>
-              <Rect
-                x={x}
-                y={y + 2}
-                width={17}
-                height={17}
-                rx={4.5}
-                fill={k.accent ? amber : ink}
-                fillOpacity={k.accent ? 0.18 : 0.04}
-              />
-              <Rect
-                x={x}
-                y={y}
-                width={17}
-                height={17}
-                rx={4.5}
-                fill={k.accent ? amber : ink}
-                fillOpacity={
-                  k.accent
-                    ? theme.isDark
-                      ? 0.28
-                      : 0.2
-                    : theme.isDark
-                      ? 0.065
-                      : 0.05
-                }
-                stroke={k.accent ? amber : ink}
-                strokeOpacity={k.accent ? 0.5 : 0.1}
-                strokeWidth={1}
-              />
-              {k.accent ? (
-                <Path
-                  d={`M${x + 5.2} ${y + 8.5} H${x + 11.8} M${x + 8.5} ${y + 5.2} V${y + 11.8}`}
-                  stroke={amber}
-                  strokeOpacity={0.92}
-                  strokeWidth={1.6}
-                  strokeLinecap="round"
-                />
-              ) : (
-                <Circle
-                  cx={x + 8.5}
-                  cy={y + 8.5}
-                  r={1.7}
-                  fill={ink}
-                  fillOpacity={0.2}
-                />
-              )}
-            </G>
+            <Line
+              key={i}
+              x1={center + Math.cos(angle) * rInner}
+              y1={center + Math.sin(angle) * rInner}
+              x2={center + Math.cos(angle) * rOuter}
+              y2={center + Math.sin(angle) * rOuter}
+              stroke={tickInk}
+              strokeOpacity={isCardinal ? 0.34 : 0.14}
+              strokeWidth={isCardinal ? 1.5 : 1}
+              strokeLinecap="round"
+            />
           );
         })}
-      </G>
-    </Svg>
+
+        {/* Base circular track */}
+        <Circle
+          cx={center}
+          cy={center}
+          r={arcRadius}
+          fill="none"
+          stroke={trackStroke}
+          strokeWidth={strokeW}
+        />
+
+        {/* Real Blitz XP progress arc */}
+        <Circle
+          cx={center}
+          cy={center}
+          r={arcRadius}
+          fill="none"
+          stroke={arcColor}
+          strokeWidth={strokeW}
+          strokeDasharray={`${circumference}`}
+          strokeDashoffset={`${dashOffset}`}
+          strokeLinecap="round"
+          transform={`rotate(-90 ${center} ${center})`}
+        />
+      </Svg>
+
+      {/* Soft recessed disc holding the woven Knight */}
+      <View
+        style={[
+          styles.medallionDisc,
+          {
+            width: innerDisc,
+            height: innerDisc,
+            borderRadius: innerDisc / 2,
+            backgroundColor: theme.medallionCenter,
+            borderColor: theme.isDark
+              ? 'rgba(255, 255, 255, 0.06)'
+              : 'rgba(30, 27, 24, 0.07)',
+          },
+        ]}
+      >
+        {children}
+      </View>
+
+      {/* Crafted enamel Braun 3×3 calpad pin seated intentionally on the rim */}
+      {showCalpadPin ? (
+        <View
+          pointerEvents="none"
+          style={[
+            styles.calpadPinCutout,
+            {
+              backgroundColor: theme.isDark ? '#151418' : '#EFEBE4',
+            },
+          ]}
+        >
+          <View
+            style={[
+              styles.calpadPinInner,
+              {
+                backgroundColor: theme.isDark ? '#1E1D25' : '#FAF8F4',
+                borderColor: theme.isDark
+                  ? 'rgba(232, 165, 48, 0.42)'
+                  : 'rgba(201, 123, 14, 0.38)',
+              },
+            ]}
+          >
+            <Svg width={28} height={28} viewBox="0 0 28 28">
+              {[0, 1, 2].map((r) =>
+                [0, 1, 2].map((c) => {
+                  const isCenter = r === 1 && c === 1;
+                  const x = 3 + c * 8;
+                  const y = 3 + r * 8;
+                  return (
+                    <G key={`${r}-${c}`}>
+                      <Rect
+                        x={x}
+                        y={y}
+                        width={6}
+                        height={6}
+                        rx={1.8}
+                        fill={
+                          isCenter
+                            ? amber
+                            : theme.isDark
+                              ? 'rgba(247, 245, 242, 0.28)'
+                              : 'rgba(30, 27, 24, 0.24)'
+                        }
+                      />
+                      {isCenter ? (
+                        <Path
+                          d={`M${x + 1.5} ${y + 3} H${x + 4.5} M${x + 3} ${y + 1.5} V${y + 4.5}`}
+                          stroke={theme.isDark ? '#141215' : '#FAF8F4'}
+                          strokeWidth={1.1}
+                          strokeLinecap="round"
+                        />
+                      ) : null}
+                    </G>
+                  );
+                })
+              )}
+            </Svg>
+          </View>
+        </View>
+      ) : null}
+    </View>
   );
 });
 
@@ -257,8 +350,10 @@ const DurationSlider = React.memo(function DurationSlider({
       style={[
         styles.durationTrack,
         {
-          backgroundColor: theme.isDark ? '#15141A' : '#EFEAE2',
-          borderColor: theme.border,
+          backgroundColor: theme.isDark ? '#100F14' : '#ECE6DD',
+          borderColor: theme.isDark
+            ? 'rgba(255, 255, 255, 0.065)'
+            : 'rgba(30, 27, 24, 0.08)',
         },
       ]}
     >
@@ -286,7 +381,9 @@ const DurationSlider = React.memo(function DurationSlider({
             style={styles.durationBtn}
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}
-            accessibilityLabel={isInf ? 'Infinite practice mode' : `${opt.label} Blitz`}
+            accessibilityLabel={
+              isInf ? 'Infinite practice mode' : `${opt.label} Blitz`
+            }
           >
             {isInf ? (
               <InfinityIcon
@@ -316,6 +413,161 @@ const DurationSlider = React.memo(function DurationSlider({
   );
 });
 
+interface DrillKeycapProps {
+  catKey: CalcCategory;
+  label: string;
+  active: boolean;
+  theme: ThemePalette;
+  amber: string;
+  amberSoft: string;
+  amberBorder: string;
+  onSelect: (key: CalcCategory) => void;
+}
+
+/**
+ * Braun / Teenage Engineering inspired hardware keycap tile with a left glyph
+ * badge, corner status LED dot, bold label, and whisper-quiet sublabel.
+ */
+const DrillKeycap = React.memo(function DrillKeycap({
+  catKey,
+  label,
+  active,
+  theme,
+  amber,
+  amberSoft,
+  amberBorder,
+  onSelect,
+}: DrillKeycapProps) {
+  const pressScale = useSharedValue(1);
+  const meta = CATEGORY_META[catKey];
+
+  const animStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: pressScale.value }],
+  }));
+
+  const handlePressIn = useCallback(() => {
+    pressScale.set(withTiming(0.955, { duration: 55 }));
+  }, [pressScale]);
+
+  const handlePressOut = useCallback(() => {
+    pressScale.set(withSpring(1, { damping: 16, stiffness: 420 }));
+  }, [pressScale]);
+
+  const handlePress = useCallback(() => {
+    hapticSelection();
+    onSelect(catKey);
+  }, [catKey, onSelect]);
+
+  return (
+    <Pressable
+      onPressIn={handlePressIn}
+      onPressOut={handlePressOut}
+      onPress={handlePress}
+      style={styles.drillKeyFlex}
+      accessibilityRole="tab"
+      accessibilityState={{ selected: active }}
+    >
+      <Animated.View
+        style={[
+          styles.drillKeycap,
+          {
+            backgroundColor: active
+              ? amberSoft
+              : theme.isDark
+                ? '#1B1A21'
+                : '#F3EFE9',
+            borderColor: active
+              ? amberBorder
+              : theme.isDark
+                ? 'rgba(255, 255, 255, 0.07)'
+                : 'rgba(30, 27, 24, 0.08)',
+          },
+          animStyle,
+        ]}
+      >
+        <View style={styles.drillKeyTopRow}>
+          <View
+            style={[
+              styles.drillGlyphBadge,
+              {
+                backgroundColor: active
+                  ? theme.isDark
+                    ? 'rgba(232, 165, 48, 0.2)'
+                    : 'rgba(201, 123, 14, 0.16)'
+                  : theme.isDark
+                    ? 'rgba(255, 255, 255, 0.05)'
+                    : 'rgba(30, 27, 24, 0.055)',
+              },
+            ]}
+          >
+            {catKey === 'mix' ? (
+              <Shuffle
+                size={12.5}
+                color={active ? amber : theme.textSecondary}
+                strokeWidth={2.3}
+              />
+            ) : (
+              <Text
+                style={[
+                  styles.drillGlyphText,
+                  { color: active ? amber : theme.textSecondary },
+                ]}
+              >
+                {meta.glyph}
+              </Text>
+            )}
+          </View>
+
+          <View
+            style={[
+              styles.hardwareLed,
+              {
+                backgroundColor: active
+                  ? amber
+                  : theme.isDark
+                    ? 'rgba(255, 255, 255, 0.12)'
+                    : 'rgba(30, 27, 24, 0.14)',
+              },
+            ]}
+          />
+        </View>
+
+        <View style={styles.drillKeyBottom}>
+          <Text
+            numberOfLines={1}
+            style={[
+              styles.drillKeyTitle,
+              {
+                color: active ? theme.textPrimary : theme.textSecondary,
+                fontFamily: active
+                  ? 'PlusJakartaSans_800ExtraBold'
+                  : 'PlusJakartaSans_700Bold',
+              },
+            ]}
+          >
+            {label}
+          </Text>
+          <Text
+            numberOfLines={1}
+            style={[
+              styles.drillKeyHint,
+              {
+                color: active
+                  ? theme.isDark
+                    ? 'rgba(232, 165, 48, 0.85)'
+                    : 'rgba(180, 105, 8, 0.9)'
+                  : theme.textMuted,
+              },
+            ]}
+          >
+            {meta.hint}
+          </Text>
+        </View>
+      </Animated.View>
+    </Pressable>
+  );
+});
+
 interface NumpadKeyProps {
   label?: string;
   variant?: 'digit' | 'skip' | 'backspace';
@@ -340,7 +592,7 @@ const NumpadKey = React.memo(function NumpadKey({
   const idleBg =
     variant === 'digit'
       ? theme.isDark
-        ? '#1A1920'
+        ? '#1B1A21'
         : '#FAF8F4'
       : theme.isDark
         ? 'rgba(255, 255, 255, 0.032)'
@@ -349,14 +601,26 @@ const NumpadKey = React.memo(function NumpadKey({
   const activeBg =
     variant === 'digit'
       ? theme.isDark
-        ? '#29262E'
-        : '#EBE4DA'
+        ? '#2A2730'
+        : '#EAE2D7'
       : theme.isDark
-        ? 'rgba(245, 158, 11, 0.12)'
-        : 'rgba(217, 119, 6, 0.12)';
+        ? 'rgba(232, 165, 48, 0.14)'
+        : 'rgba(201, 123, 14, 0.12)';
+
+  const idleBorder = theme.isDark
+    ? 'rgba(255, 255, 255, 0.075)'
+    : 'rgba(30, 27, 24, 0.1)';
+  const activeBorder = theme.isDark
+    ? 'rgba(232, 165, 48, 0.42)'
+    : 'rgba(201, 123, 14, 0.36)';
 
   const animStyle = useAnimatedStyle(() => ({
     backgroundColor: interpolateColor(pressSV.value, [0, 1], [idleBg, activeBg]),
+    borderColor: interpolateColor(
+      pressSV.value,
+      [0, 1],
+      [idleBorder, activeBorder]
+    ),
     transform: [{ scale: 1 - pressSV.value * 0.048 }],
   }));
 
@@ -380,18 +644,7 @@ const NumpadKey = React.memo(function NumpadKey({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
     >
-      <Animated.View
-        style={[
-          styles.numKey,
-          {
-            minHeight: keyHeight,
-            borderColor: theme.isDark
-              ? 'rgba(255, 255, 255, 0.075)'
-              : 'rgba(30, 27, 24, 0.1)',
-          },
-          animStyle,
-        ]}
-      >
+      <Animated.View style={[styles.numKey, { minHeight: keyHeight }, animStyle]}>
         {variant === 'digit' ? (
           <View style={styles.digitInner}>
             <Text style={[styles.numKeyDigit, { color: theme.textPrimary }]}>
@@ -423,9 +676,9 @@ const NumpadKey = React.memo(function NumpadKey({
 });
 
 /**
- * Calc Blitz flagship screen blending Home's woven Knight mascot & matte
- * obsidian/parchment minimalism with Calc Blitz's signature Braun amber/brass
- * keycap personality, plus Timed (30s/60s/90s) and Infinite (∞) practice modes.
+ * Calc Blitz flagship screen blending Home's woven Knight medallion & matte
+ * obsidian/parchment craft with Braun pocket-calculator amber hardware UI,
+ * supporting Timed (30s/60s/90s) and Infinite (∞) practice modes.
  */
 export function CalcBlitzScreen({
   theme,
@@ -441,7 +694,6 @@ export function CalcBlitzScreen({
   const [category, setCategory] = useState<CalcCategory>('mix');
   const [stats, setStats] = useState<CalcBlitzStats>(() => loadCalcBlitzStats());
 
-  // Playing UI state (low-frequency updates only)
   const [question, setQuestion] = useState<CalcQuestion>(() =>
     generateCalcQuestion('mix', 0)
   );
@@ -454,7 +706,6 @@ export function CalcBlitzScreen({
   const [result, setResult] = useState<CalcBlitzRunSummary | null>(null);
   const [duelHintVisible, setDuelHintVisible] = useState(false);
 
-  // Authoritative refs for rapid zero-latency two-thumb taps
   const runActiveRef = useRef(false);
   const startTimeRef = useRef(0);
   const endTimeRef = useRef(0);
@@ -470,7 +721,6 @@ export function CalcBlitzScreen({
   const categoryRef = useRef<CalcCategory>(category);
   const durationRef = useRef<BlitzDuration>(durationSec);
 
-  // UI-thread Reanimated values
   const mascotFloatY = useSharedValue(0);
   const timerProgress = useSharedValue(1);
   const inputShakeX = useSharedValue(0);
@@ -486,10 +736,10 @@ export function CalcBlitzScreen({
 
   const amber = theme.isDark ? '#E8A530' : '#C97B0E';
   const amberSoft = theme.isDark
-    ? 'rgba(232, 165, 48, 0.14)'
-    : 'rgba(201, 123, 14, 0.1)';
+    ? 'rgba(232, 165, 48, 0.12)'
+    : 'rgba(201, 123, 14, 0.09)';
   const amberBorder = theme.isDark
-    ? 'rgba(232, 165, 48, 0.42)'
+    ? 'rgba(232, 165, 48, 0.44)'
     : 'rgba(201, 123, 14, 0.36)';
   const emerald = theme.isDark ? '#3CA368' : '#2E7D4F';
   const emeraldBg = theme.isDark
@@ -499,6 +749,7 @@ export function CalcBlitzScreen({
   const crimsonBg = theme.isDark
     ? 'rgba(201, 90, 82, 0.2)'
     : 'rgba(169, 63, 57, 0.12)';
+  const lcdBg = theme.isDark ? '#111015' : '#F3EFE9';
   const ctaBg = theme.isDark ? '#EFECE6' : '#1E1B18';
   const ctaInk = theme.isDark ? '#141215' : '#FAF8F4';
 
@@ -509,7 +760,6 @@ export function CalcBlitzScreen({
     }
   }, []);
 
-  // Gentle Knight idle breathing on setup/result screens only
   useEffect(() => {
     if (phase === 'playing') {
       mascotFloatY.set(0);
@@ -518,8 +768,8 @@ export function CalcBlitzScreen({
     mascotFloatY.set(
       withRepeat(
         withSequence(
-          withTiming(-4, { duration: 1700, easing: Easing.inOut(Easing.sin) }),
-          withTiming(0, { duration: 1700, easing: Easing.inOut(Easing.sin) })
+          withTiming(-3.5, { duration: 1750, easing: Easing.inOut(Easing.sin) }),
+          withTiming(0, { duration: 1750, easing: Easing.inOut(Easing.sin) })
         ),
         -1,
         true
@@ -701,7 +951,6 @@ export function CalcBlitzScreen({
     );
   }, [caretOpacity, phase]);
 
-  // Urgency pulse under 10s (timed mode only)
   useEffect(() => {
     if (
       phase === 'playing' &&
@@ -902,7 +1151,6 @@ export function CalcBlitzScreen({
     setPhase('setup');
   }, [finishRun, stopTimer]);
 
-  // Animated styles
   const mascotFloatStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: mascotFloatY.value }],
   }));
@@ -932,8 +1180,8 @@ export function CalcBlitzScreen({
         : interpolateColor(errorFlash.value, [0, 1], [theme.border, crimson]);
     const bgCol =
       correctFlash.value > errorFlash.value
-        ? interpolateColor(correctFlash.value, [0, 1], [theme.surface, emeraldBg])
-        : interpolateColor(errorFlash.value, [0, 1], [theme.surface, crimsonBg]);
+        ? interpolateColor(correctFlash.value, [0, 1], [lcdBg, emeraldBg])
+        : interpolateColor(errorFlash.value, [0, 1], [lcdBg, crimsonBg]);
     return {
       borderColor: borderCol,
       backgroundColor: bgCol,
@@ -959,6 +1207,8 @@ export function CalcBlitzScreen({
   const selectedDurPb = isInfiniteSelected
     ? stats.bestInfiniteStreak
     : (stats.bestQpmByDuration[durationSec] ?? 0);
+  const selectedModeHint =
+    DURATION_OPTIONS.find((o) => o.key === durationSec)?.hint ?? '';
   const isPlayingInfinite = durationSec === 'infinite';
   const comboMult = getComboMultiplier(streak);
   const exprFontSize = getExpressionFontSize(question.expression, isCompact);
@@ -967,14 +1217,11 @@ export function CalcBlitzScreen({
     Math.min(72, Math.round(screenHeight * 0.088))
   );
   const isUrgent = !isPlayingInfinite && clockSec <= 10;
-  const heroRingSize = isCompact ? 132 : 156;
-  const mascotSize = Math.round(heroRingSize * 0.72);
-  const heroEyebrow = isInfiniteSelected
-    ? 'ENDLESS · ZEN NUMPAD'
-    : `${durationSec}S NUMPAD · SPEED MATH`;
+  const heroRingSize = isCompact ? 138 : 162;
+  const mascotSize = Math.round(heroRingSize * 0.66);
 
   // ══════════════════════════════════════════════════════════════════
-  // PLAYING PHASE (Full-screen, bottom nav hidden, Braun numpad)
+  // PLAYING PHASE (Full-screen, recessed LCD readout, Braun numpad)
   // ══════════════════════════════════════════════════════════════════
   if (phase === 'playing') {
     return (
@@ -1002,7 +1249,7 @@ export function CalcBlitzScreen({
               <View
                 style={[
                   styles.progressFill,
-                  { backgroundColor: amber, opacity: 0.65 },
+                  { backgroundColor: amber, opacity: 0.68 },
                 ]}
               />
             ) : (
@@ -1075,10 +1322,7 @@ export function CalcBlitzScreen({
                 <Animated.View
                   style={[
                     styles.comboPill,
-                    {
-                      backgroundColor: amberSoft,
-                      borderColor: amberBorder,
-                    },
+                    { backgroundColor: amberSoft, borderColor: amberBorder },
                     comboAnimStyle,
                   ]}
                 >
@@ -1092,10 +1336,7 @@ export function CalcBlitzScreen({
               <View
                 style={[
                   styles.scoreBadge,
-                  {
-                    backgroundColor: theme.surface,
-                    borderColor: theme.border,
-                  },
+                  { backgroundColor: theme.surface, borderColor: theme.border },
                 ]}
               >
                 <Text
@@ -1116,11 +1357,13 @@ export function CalcBlitzScreen({
           </View>
         </View>
 
-        {/* Middle ~45%: Giant expression + crisp live input box */}
         <View style={styles.playMiddleSection}>
-          <Text style={[styles.catEyebrow, { color: amber }]}>
-            {getCalcCategoryBadge(question.category)}
-          </Text>
+          <View style={styles.catLedRow}>
+            <View style={[styles.catLedDot, { backgroundColor: amber }]} />
+            <Text style={[styles.catEyebrow, { color: amber }]}>
+              {getCalcCategoryBadge(question.category)}
+            </Text>
+          </View>
 
           <Animated.View style={[styles.exprStage, exprAnimStyle]}>
             <Text
@@ -1180,7 +1423,6 @@ export function CalcBlitzScreen({
           </View>
         </View>
 
-        {/* Bottom ~40%: Braun-styled 3×4 edge-to-edge in-app numpad */}
         <View style={styles.numpadWrap}>
           {[
             ['1', '2', '3'],
@@ -1231,7 +1473,7 @@ export function CalcBlitzScreen({
   }
 
   // ══════════════════════════════════════════════════════════════════
-  // RESULT PHASE (Knight badge + amber PB card + inverted keycap CTA)
+  // RESULT PHASE (Knight XP-arc badge + amber PB card + keycap CTA)
   // ══════════════════════════════════════════════════════════════════
   if (phase === 'result' && result) {
     const wasInfinite = result.durationSec === 'infinite';
@@ -1286,28 +1528,24 @@ export function CalcBlitzScreen({
 
         <View style={styles.resultCenter}>
           <View style={styles.resultMascotRow}>
-            <View
-              style={[
-                styles.miniMedallion,
-                {
-                  backgroundColor: theme.medallionCenter,
-                  borderColor: result.isNewPb ? emerald : theme.border,
-                },
-              ]}
+            <KnightBlitzMedallion
+              theme={theme}
+              size={92}
+              progress={levelInfo.progress}
+              amber={amber}
+              ringColorOverride={result.isNewPb ? emerald : amber}
+              showCalpadPin={false}
             >
               <Animated.View style={mascotFloatStyle}>
-                <CharacterMascot size={62} />
+                <CharacterMascot size={58} />
               </Animated.View>
-            </View>
+            </KnightBlitzMedallion>
           </View>
 
           <View
             style={[
               styles.resultCard,
-              {
-                backgroundColor: theme.surface,
-                borderColor: theme.border,
-              },
+              { backgroundColor: theme.surface, borderColor: theme.border },
             ]}
           >
             <View style={styles.resultTopRow}>
@@ -1493,7 +1731,7 @@ export function CalcBlitzScreen({
   }
 
   // ══════════════════════════════════════════════════════════════════
-  // SETUP PHASE (Knight Medallion + Braun Matrix + Amber Keycaps)
+  // SETUP PHASE (Precision Knight Medallion + Enamel Pin + Braun Deck)
   // ══════════════════════════════════════════════════════════════════
   return (
     <View
@@ -1506,7 +1744,7 @@ export function CalcBlitzScreen({
         },
       ]}
     >
-      {/* Top Bar: Minimal back + Calc Blitz + dynamic PB / Best Streak chip */}
+      {/* Minimal Header */}
       <View style={styles.setupHeader}>
         <Pressable
           onPress={() => {
@@ -1552,83 +1790,50 @@ export function CalcBlitzScreen({
         </View>
       </View>
 
-      {/* Flagship Hero Stage: Woven Knight Medallion + Braun 3×3 Watermark */}
+      {/* Symmetrical Hero: Knight inside XP-arc dial + enamel Braun calpad pin */}
       <View style={styles.heroStage}>
-        <View style={styles.heroVisualWrap}>
-          <View style={styles.braunWatermark}>
-            <BraunKeyMatrixMark theme={theme} size={isCompact ? 104 : 122} />
-          </View>
+        <KnightBlitzMedallion
+          theme={theme}
+          size={heroRingSize}
+          progress={levelInfo.progress}
+          amber={amber}
+        >
+          <Animated.View style={mascotFloatStyle}>
+            <CharacterMascot size={mascotSize} />
+          </Animated.View>
+        </KnightBlitzMedallion>
 
-          <View
-            style={[
-              styles.medallionRing,
-              {
-                width: heroRingSize,
-                height: heroRingSize,
-                borderRadius: heroRingSize / 2,
-                backgroundColor: theme.medallionCenter,
-                borderColor: theme.isDark
-                  ? 'rgba(255, 255, 255, 0.09)'
-                  : 'rgba(30, 27, 24, 0.1)',
-              },
-            ]}
-          >
-            <View
-              style={[
-                styles.medallionInnerRing,
-                {
-                  borderRadius: heroRingSize / 2,
-                  borderColor: amberBorder,
-                },
-              ]}
-            />
-            <Animated.View style={mascotFloatStyle}>
-              <CharacterMascot size={mascotSize} />
-            </Animated.View>
-          </View>
-        </View>
-
-        <Text style={[styles.heroEyebrow, { color: amber }]}>
-          {heroEyebrow}
-        </Text>
         <Text style={[styles.heroTitle, { color: theme.textPrimary }]}>
           Calc Blitz
         </Text>
-
-        {/* Quiet 1-line Blitz XP/Level strip (separate from Solo PYQ Elo) */}
-        <View style={styles.heroMetaBar}>
-          <Text style={[styles.heroLevelText, { color: theme.textPrimary }]}>
+        <Text style={[styles.heroSubMeta, { color: theme.textMuted }]}>
+          <Text style={{ color: amber, fontFamily: 'PlusJakartaSans_800ExtraBold' }}>
             LV {levelInfo.level}
           </Text>
-          <View style={[styles.miniXpTrack, { backgroundColor: theme.track }]}>
-            <View
-              style={[
-                styles.xpBarFill,
-                {
-                  width: `${Math.max(4, Math.round(levelInfo.progress * 100))}%`,
-                  backgroundColor: amber,
-                },
-              ]}
-            />
-          </View>
-          <Text style={[styles.heroStatsText, { color: theme.textMuted }]}>
-            {stats.totalSolved} solved
-            {stats.dailyStreak > 0 ? ` · ${stats.dailyStreak}d` : ''}
-          </Text>
-        </View>
+          {'  ·  '}
+          {stats.totalSolved} solved
+          {stats.dailyStreak > 0 ? `  ·  ${stats.dailyStreak}d streak` : ''}
+        </Text>
       </View>
 
-      {/* Controls */}
-      <View style={styles.controlsStack}>
-        <View style={styles.setupSection}>
+      {/* Unified Braun Hardware Console Deck */}
+      <View
+        style={[
+          styles.consoleDeck,
+          {
+            backgroundColor: theme.surface,
+            borderColor: theme.border,
+          },
+        ]}
+      >
+        {/* MODE section */}
+        <View style={styles.deckSection}>
           <View style={styles.eyebrowRow}>
             <Text style={[styles.sectionEyebrow, { color: theme.textMuted }]}>
               MODE
             </Text>
-            <Text style={[styles.sectionHint, { color: theme.textMuted }]}>
-              {isInfiniteSelected
-                ? 'No timer · finish anytime'
-                : `${durationSec}s sprint · auto-submit`}
+            <Text style={[styles.sectionHint, { color: amber }]}>
+              {selectedModeHint}
             </Text>
           </View>
           <DurationSlider
@@ -1639,62 +1844,38 @@ export function CalcBlitzScreen({
           />
         </View>
 
-        <View style={styles.setupSection}>
-          <Text style={[styles.sectionEyebrow, { color: theme.textMuted }]}>
-            DRILL FOCUS
-          </Text>
-          <View style={styles.categoryGrid}>
+        <View
+          style={[styles.deckDivider, { backgroundColor: theme.border }]}
+        />
+
+        {/* DRILL FOCUS section */}
+        <View style={styles.deckSection}>
+          <View style={styles.eyebrowRow}>
+            <Text style={[styles.sectionEyebrow, { color: theme.textMuted }]}>
+              DRILL FOCUS
+            </Text>
+            <Text style={[styles.sectionHint, { color: theme.textMuted }]}>
+              {CALC_CATEGORIES.find((c) => c.key === category)?.label}
+            </Text>
+          </View>
+
+          <View style={styles.drillGrid}>
             {[0, 1].map((rowIdx) => (
-              <View key={rowIdx} style={styles.categoryRow}>
+              <View key={rowIdx} style={styles.drillRow}>
                 {CALC_CATEGORIES.slice(rowIdx * 3, rowIdx * 3 + 3).map(
-                  (item) => {
-                    const active = category === item.key;
-                    return (
-                      <Pressable
-                        key={item.key}
-                        onPress={() => {
-                          hapticSelection();
-                          setCategory(item.key);
-                        }}
-                        style={({ pressed }) => [
-                          styles.categoryKeycap,
-                          {
-                            backgroundColor: active ? amberSoft : theme.surface,
-                            borderColor: active ? amberBorder : theme.border,
-                            opacity: pressed ? 0.78 : 1,
-                            transform: [{ scale: pressed ? 0.96 : 1 }],
-                          },
-                        ]}
-                        accessibilityRole="tab"
-                        accessibilityState={{ selected: active }}
-                      >
-                        <Text
-                          style={[
-                            styles.categoryGlyph,
-                            { color: active ? amber : theme.textMuted },
-                          ]}
-                        >
-                          {CATEGORY_GLYPHS[item.key]}
-                        </Text>
-                        <Text
-                          style={[
-                            styles.categoryChipText,
-                            {
-                              color: active
-                                ? theme.textPrimary
-                                : theme.textSecondary,
-                              fontFamily: active
-                                ? 'PlusJakartaSans_700Bold'
-                                : 'PlusJakartaSans_600SemiBold',
-                            },
-                          ]}
-                          numberOfLines={1}
-                        >
-                          {item.label}
-                        </Text>
-                      </Pressable>
-                    );
-                  }
+                  (item) => (
+                    <DrillKeycap
+                      key={item.key}
+                      catKey={item.key}
+                      label={item.label}
+                      active={category === item.key}
+                      theme={theme}
+                      amber={amber}
+                      amberSoft={amberSoft}
+                      amberBorder={amberBorder}
+                      onSelect={setCategory}
+                    />
+                  )
                 )}
               </View>
             ))}
@@ -1777,79 +1958,62 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
 
-  // HERO STAGE (Knight + Braun 3×3 key matrix)
+  // PRECISION KNIGHT MEDALLION + ENAMEL PIN
   heroStage: {
     alignItems: 'center',
-    paddingVertical: 4,
   },
-  heroVisualWrap: {
-    position: 'relative',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 14,
-  },
-  braunWatermark: {
-    position: 'absolute',
-    right: -54,
-    top: -10,
-    opacity: 0.92,
-  },
-  medallionRing: {
-    alignItems: 'center',
-    justifyContent: 'center',
+  medallionDisc: {
     borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  medallionInnerRing: {
+  calpadPinCutout: {
     position: 'absolute',
-    top: 6,
-    right: 6,
+    right: -2,
     bottom: 6,
-    left: 6,
-    borderWidth: 1,
-    opacity: 0.45,
+    width: 44,
+    height: 44,
+    borderRadius: 13,
+    padding: 3.5,
+    transform: [{ rotate: '-9deg' }],
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  heroEyebrow: {
-    fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 10.5,
-    letterSpacing: 1.5,
-    marginBottom: 4,
+  calpadPinInner: {
+    width: '100%',
+    height: '100%',
+    borderRadius: 9.5,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   heroTitle: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 32,
+    fontSize: 31,
     letterSpacing: -1,
-    lineHeight: 36,
+    lineHeight: 35,
+    marginTop: 12,
   },
-  heroMetaBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    marginTop: 10,
-    paddingHorizontal: 8,
-  },
-  heroLevelText: {
-    fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 11.5,
-    letterSpacing: 0.5,
-    fontVariant: ['tabular-nums'],
-  },
-  miniXpTrack: {
-    width: 82,
-    height: 4,
-    borderRadius: 2,
-    overflow: 'hidden',
-  },
-  heroStatsText: {
+  heroSubMeta: {
     fontFamily: 'PlusJakartaSans_500Medium',
-    fontSize: 11.5,
+    fontSize: 12.5,
+    marginTop: 4,
     fontVariant: ['tabular-nums'],
   },
 
-  controlsStack: {
-    gap: 18,
+  // UNIFIED BRAUN CONSOLE DECK
+  consoleDeck: {
+    borderRadius: 20,
+    borderWidth: 1,
+    padding: 14,
+    gap: 14,
   },
-  setupSection: {
+  deckSection: {
     gap: 9,
+  },
+  deckDivider: {
+    height: StyleSheet.hairlineWidth,
+    width: '100%',
   },
   eyebrowRow: {
     flexDirection: 'row',
@@ -1859,19 +2023,18 @@ const styles = StyleSheet.create({
   },
   sectionEyebrow: {
     fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 10.5,
-    letterSpacing: 1.25,
-    paddingHorizontal: 2,
+    fontSize: 10,
+    letterSpacing: 1.3,
   },
   sectionHint: {
-    fontFamily: 'PlusJakartaSans_500Medium',
+    fontFamily: 'PlusJakartaSans_600SemiBold',
     fontSize: 11,
   },
   durationTrack: {
     position: 'relative',
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 14,
+    borderRadius: 13,
     borderWidth: 1,
     padding: TRACK_PAD,
   },
@@ -1880,43 +2043,73 @@ const styles = StyleSheet.create({
     left: TRACK_PAD,
     top: TRACK_PAD,
     bottom: TRACK_PAD,
-    borderRadius: 10,
+    borderRadius: 9.5,
   },
   durationBtn: {
     flex: 1,
-    height: 44,
+    height: 42,
     alignItems: 'center',
     justifyContent: 'center',
   },
   durationLabel: {
-    fontSize: 14.5,
+    fontSize: 14,
     fontVariant: ['tabular-nums'],
   },
-  categoryGrid: {
+
+  // HARDWARE LED DRILL KEYCAPS
+  drillGrid: {
     gap: 8,
   },
-  categoryRow: {
+  drillRow: {
     flexDirection: 'row',
     gap: 8,
   },
-  categoryKeycap: {
+  drillKeyFlex: {
     flex: 1,
-    minHeight: 58,
-    borderRadius: 13,
+  },
+  drillKeycap: {
+    minHeight: 70,
+    borderRadius: 14,
     borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 9,
+    justifyContent: 'space-between',
+  },
+  drillKeyTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  drillGlyphBadge: {
+    width: 26,
+    height: 24,
+    borderRadius: 7,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 2,
-    paddingHorizontal: 6,
   },
-  categoryGlyph: {
+  drillGlyphText: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 13.5,
+    fontSize: 11,
+    letterSpacing: -0.3,
+  },
+  hardwareLed: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  drillKeyBottom: {
+    gap: 1,
+    marginTop: 6,
+  },
+  drillKeyTitle: {
+    fontSize: 12.5,
     letterSpacing: -0.2,
   },
-  categoryChipText: {
-    fontSize: 12,
+  drillKeyHint: {
+    fontFamily: 'PlusJakartaSans_500Medium',
+    fontSize: 10,
   },
+
   xpBarTrack: {
     height: 4,
     borderRadius: 2,
@@ -2067,6 +2260,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     gap: 16,
   },
+  catLedRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  catLedDot: {
+    width: 5.5,
+    height: 5.5,
+    borderRadius: 3,
+  },
   catEyebrow: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
     fontSize: 11,
@@ -2179,21 +2382,13 @@ const styles = StyleSheet.create({
   },
   resultMascotRow: {
     alignItems: 'center',
-    marginBottom: -28,
+    marginBottom: -34,
     zIndex: 2,
-  },
-  miniMedallion: {
-    width: 82,
-    height: 82,
-    borderRadius: 41,
-    borderWidth: 1.5,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   resultCard: {
     borderRadius: 20,
     borderWidth: 1,
-    paddingTop: 38,
+    paddingTop: 42,
     overflow: 'hidden',
   },
   resultTopRow: {
