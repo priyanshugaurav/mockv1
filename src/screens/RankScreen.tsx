@@ -57,7 +57,7 @@ import {
   saveSprintReminderEnabled,
 } from '../utils/sprintReminderStore';
 
-const FORTRESS_ARCH_BG = require('../../assets/rank-fortress-arch.jpg') as ImageSourcePropType;
+const ARENA_COURTYARD_BG = require('../../assets/rank-arena-courtyard.jpg') as ImageSourcePropType;
 
 const PEER_AVATARS: ImageSourcePropType[] = [
   require('../../assets/rank-peer-1.jpg') as ImageSourcePropType,
@@ -351,7 +351,7 @@ export function RankScreen({
   onEnterStudyRoom,
 }: RankScreenProps) {
   const insets = useSafeAreaInsets();
-  const { height: screenHeight } = useWindowDimensions();
+  const { width: screenWidth, height: screenHeight } = useWindowDimensions();
   const isCompact = screenHeight < 760;
 
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -415,9 +415,15 @@ export function RankScreen({
   }, []);
 
   const rankTier = getRankTierFromElo(liveRp);
-  const knightSize = isCompact ? 132 : 166;
-  const shadowW = isCompact ? 114 : 138;
+  const topPad = Math.max(insets.top, 12) + 6;
+  const knightSize = isCompact ? 124 : 152;
+  const knightBottomPad = isCompact ? 38 : 48;
+  const heroH = topPad + 36 + (isCompact ? 14 : 22) + knightSize + 8 + knightBottomPad;
+  const shadowW = isCompact ? 106 : 130;
   const bentoH = isCompact ? 138 : 162;
+  const innerW = Math.max(280, screenWidth - 36);
+  const trophyW = Math.round((innerW - 11) * 0.64);
+  const trophyArtW = Math.max(trophyW, Math.round(bentoH * (16 / 9)));
   const bannerH = isCompact ? 102 : 120;
   const coinsArtW = Math.round(bannerH * (16 / 9));
   const peerSize = isCompact ? 38 : 42;
@@ -446,55 +452,57 @@ export function RankScreen({
 
   return (
     <View style={styles.root}>
-      <View
-        style={[
-          styles.inner,
-          isCompact && styles.innerCompact,
-          { paddingBottom: 14 },
-        ]}
-      >
-        {/* Full-bleed miniature basalt fortress stage framing top bar + Knight */}
+      {/* Full-bleed edge-to-edge open-air obsidian arena courtyard stage */}
+      <View style={[styles.heroBackdropFrame, { width: screenWidth, height: heroH }]}>
+        <Image
+          source={ARENA_COURTYARD_BG}
+          style={{
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            width: screenWidth,
+            height: heroH,
+          }}
+          resizeMode="cover"
+        />
+
+        {/* Soft obsidian scrims so sky frames header & floor melts seamlessly */}
+        <Svg
+          width={screenWidth}
+          height={heroH}
+          viewBox="0 0 100 100"
+          preserveAspectRatio="none"
+          style={StyleSheet.absoluteFill}
+          pointerEvents="none"
+        >
+          <Defs>
+            <LinearGradient id="arenaVertFade" x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor="#09090B" stopOpacity="0.62" />
+              <Stop offset="0.22" stopColor="#09090B" stopOpacity="0.14" />
+              <Stop offset="0.72" stopColor="#0B0A0D" stopOpacity="0" />
+              <Stop offset="0.88" stopColor="#0B0A0D" stopOpacity="0.58" />
+              <Stop offset="1" stopColor="#0B0A0D" stopOpacity="1" />
+            </LinearGradient>
+            <LinearGradient id="arenaSideFade" x1="0" y1="0" x2="1" y2="0">
+              <Stop offset="0" stopColor="#09090B" stopOpacity="0.28" />
+              <Stop offset="0.14" stopColor="#09090B" stopOpacity="0" />
+              <Stop offset="0.86" stopColor="#09090B" stopOpacity="0" />
+              <Stop offset="1" stopColor="#09090B" stopOpacity="0.28" />
+            </LinearGradient>
+          </Defs>
+          <Rect x="0" y="0" width="100" height="100" fill="url(#arenaVertFade)" />
+          <Rect x="0" y="0" width="100" height="100" fill="url(#arenaSideFade)" />
+        </Svg>
+
         <View
           style={[
-            styles.heroBackdropFrame,
+            styles.heroForeground,
             {
-              paddingTop: Math.max(insets.top, 12) + 6,
-              paddingBottom: isCompact ? 16 : 26,
+              paddingTop: topPad,
+              paddingBottom: knightBottomPad,
             },
           ]}
         >
-          <Image
-            source={FORTRESS_ARCH_BG}
-            style={styles.fortressImg}
-            resizeMode="cover"
-          />
-
-          {/* Soft obsidian scrims so arch melts seamlessly into Home's rugged canvas */}
-          <Svg
-            style={StyleSheet.absoluteFill}
-            viewBox="0 0 100 100"
-            preserveAspectRatio="none"
-            pointerEvents="none"
-          >
-            <Defs>
-              <LinearGradient id="fortressVertFade" x1="0" y1="0" x2="0" y2="1">
-                <Stop offset="0" stopColor="#09090B" stopOpacity="0.62" />
-                <Stop offset="0.24" stopColor="#09090B" stopOpacity="0.16" />
-                <Stop offset="0.62" stopColor="#0B0A0D" stopOpacity="0.06" />
-                <Stop offset="0.86" stopColor="#0B0A0D" stopOpacity="0.72" />
-                <Stop offset="1" stopColor="#0B0A0D" stopOpacity="0.98" />
-              </LinearGradient>
-              <LinearGradient id="fortressSideFade" x1="0" y1="0" x2="1" y2="0">
-                <Stop offset="0" stopColor="#09090B" stopOpacity="0.34" />
-                <Stop offset="0.16" stopColor="#09090B" stopOpacity="0" />
-                <Stop offset="0.84" stopColor="#09090B" stopOpacity="0" />
-                <Stop offset="1" stopColor="#09090B" stopOpacity="0.34" />
-              </LinearGradient>
-            </Defs>
-            <Rect x="0" y="0" width="100" height="100" fill="url(#fortressVertFade)" />
-            <Rect x="0" y="0" width="100" height="100" fill="url(#fortressSideFade)" />
-          </Svg>
-
           {/* 1. Top Utility Bar: Settings + Bell | Quiet Coin RP Pill */}
           <View style={styles.topBar}>
             <View style={styles.topLeftIcons}>
@@ -570,12 +578,12 @@ export function RankScreen({
             </TouchableOpacity>
           </View>
 
-          {/* 2. Knight Grounded on Fortress Flagstones */}
+          {/* 2. Knight Grounded Inside the Circular Arena Ring */}
           <View style={styles.knightHeroWrap}>
             <View
               style={[
                 styles.knightStage,
-                { width: shadowW + 30, height: knightSize + 10 },
+                { width: shadowW + 30, height: knightSize + 8 },
               ]}
             >
               <Svg
@@ -587,12 +595,12 @@ export function RankScreen({
                 <Defs>
                   <RadialGradient id="knightFloorShadow" cx="50%" cy="50%" r="50%">
                     <Stop offset="0%" stopColor="#000000" stopOpacity="0.72" />
-                    <Stop offset="55%" stopColor="#000000" stopOpacity="0.3" />
+                    <Stop offset="55%" stopColor="#000000" stopOpacity="0.32" />
                     <Stop offset="100%" stopColor="#000000" stopOpacity="0" />
                   </RadialGradient>
                 </Defs>
                 <Ellipse
-                  cx={shadowW / 2 - 4}
+                  cx={shadowW / 2 - 3}
                   cy={11}
                   rx={shadowW / 2 - 4}
                   ry={9}
@@ -610,6 +618,15 @@ export function RankScreen({
             </View>
           </View>
         </View>
+      </View>
+
+      <View
+        style={[
+          styles.lowerBody,
+          isCompact && styles.innerCompact,
+          { paddingBottom: 14 },
+        ]}
+      >
 
         {/* 3. 7-Day Activity Strip (Today centered with muted green border) */}
         <View style={styles.weekRow}>
@@ -717,26 +734,35 @@ export function RankScreen({
           >
             <Image
               source={PALETTE.trophyBg}
-              style={StyleSheet.absoluteFill}
+              style={{
+                position: 'absolute',
+                right: 0,
+                top: 0,
+                width: trophyArtW,
+                height: bentoH,
+              }}
               resizeMode="cover"
             />
             <Svg
+              width={trophyW}
+              height={bentoH}
+              viewBox="0 0 100 100"
+              preserveAspectRatio="none"
               style={StyleSheet.absoluteFill}
-              width="100%"
-              height="100%"
               pointerEvents="none"
             >
               <Defs>
                 <LinearGradient id="trophyScrim" x1="0" y1="0" x2="1" y2="0">
-                  <Stop offset="0" stopColor={CARD_BG} stopOpacity="0.45" />
-                  <Stop offset="0.48" stopColor={CARD_BG} stopOpacity="0.18" />
+                  <Stop offset="0" stopColor={CARD_BG} stopOpacity="0.5" />
+                  <Stop offset="0.46" stopColor={CARD_BG} stopOpacity="0.18" />
                   <Stop offset="0.68" stopColor={CARD_BG} stopOpacity="0" />
                 </LinearGradient>
               </Defs>
-              <Rect x="0" y="0" width="100%" height="100%" fill="url(#trophyScrim)" />
+              <Rect x="0" y="0" width="100" height="100" fill="url(#trophyScrim)" />
             </Svg>
 
-            <View style={styles.trophyLeft}>
+            <View style={styles.trophyContent}>
+              <View style={styles.trophyLeft}>
               <View>
                 <Text style={styles.cardTitle}>Keep it up!</Text>
                 <Text style={styles.trophySub}>
@@ -754,6 +780,7 @@ export function RankScreen({
                 <View style={styles.streakDotTodo} />
                 <View style={styles.streakDotTodo} />
               </View>
+            </View>
             </View>
           </TouchableOpacity>
         </View>
@@ -926,7 +953,7 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: 'transparent',
   },
-  inner: {
+  lowerBody: {
     flex: 1,
     paddingHorizontal: 18,
     justifyContent: 'space-between',
@@ -936,19 +963,15 @@ const styles = StyleSheet.create({
     gap: 7,
   },
 
-  /* Full-bleed miniature basalt fortress hero stage */
+  /* Full-bleed edge-to-edge arena courtyard stage (zero padding on outer clip) */
   heroBackdropFrame: {
-    marginHorizontal: -18,
-    paddingHorizontal: 18,
     position: 'relative',
     overflow: 'hidden',
-    gap: 14,
   },
-  fortressImg: {
-    ...StyleSheet.absoluteFill,
-    width: '100%',
-    height: '100%',
-    opacity: 0.9,
+  heroForeground: {
+    flex: 1,
+    paddingHorizontal: 18,
+    justifyContent: 'space-between',
   },
 
   /* 1. Top Utility Bar */
@@ -1143,6 +1166,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: CARD_BORDER,
     overflow: 'hidden',
+    position: 'relative',
+  },
+  trophyContent: {
+    flex: 1,
     paddingHorizontal: 15,
     paddingVertical: 15,
   },
