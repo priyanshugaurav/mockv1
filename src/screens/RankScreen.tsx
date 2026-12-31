@@ -186,7 +186,6 @@ const RANK_GREEN_PRESETS: Record<RankGreenId, RankGreenPreset> = {
 const PALETTE = RANK_GREEN_PRESETS[ACTIVE_RANK_GREEN];
 const LIME = PALETTE.accent;
 const LIME_SOFT = PALETTE.soft;
-const LIME_LEDGE = PALETTE.ledge;
 const CARD_BG = PALETTE.cardBg;
 const CARD_BORDER = 'rgba(255,255,255,0.065)';
 const PILL_BG = 'rgba(22, 22, 26, 0.88)';
@@ -194,6 +193,13 @@ const INK_WHITE = '#F5F7F2';
 const INK_MUTED = '#91948E';
 const INK_DIM = '#6E706A';
 const INK_DARK = PALETTE.iconInk;
+
+const CREAM_BG = '#EFECE6';
+const CREAM_LEDGE = '#B7AEA0';
+const CREAM_BORDER = '#E2DBD0';
+const CREAM_INK = '#141215';
+const CREAM_MUTED = '#6C655D';
+const CREAM_ARROW_BG = 'rgba(20, 18, 21, 0.1)';
 
 const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
 
@@ -234,7 +240,7 @@ function getTierProgress(rp: number): { ratio: number; nextLabel: string } {
   if (!band) return { ratio: 1, nextLabel: 'Top tier' };
   const span = Math.max(1, band.max - band.min);
   const ratio = Math.max(0.06, Math.min(1, (rp - band.min) / span));
-  return { ratio, nextLabel: `${band.max - rp} RP to ${band.next}` };
+  return { ratio, nextLabel: `${band.max - rp} to ${band.next}` };
 }
 
 /**
@@ -323,9 +329,9 @@ export function RankScreen({
   const tierProgress = getTierProgress(liveRp);
   const rankTier = getRankTierFromElo(liveRp);
   const duelLosses = Math.max(0, profile.duelsPlayed - profile.duelWins);
-  const knightSize = isCompact ? 116 : 140;
-  const pedestalW = isCompact ? 118 : 138;
-  const glowSize = isCompact ? 156 : 186;
+  const knightSize = isCompact ? 114 : 140;
+  const shadowW = isCompact ? 98 : 118;
+  const glowSize = isCompact ? 156 : 188;
   const bentoH = isCompact ? 124 : 142;
   const bannerH = isCompact ? 92 : 106;
   const coinsArtW = Math.round(bannerH * (16 / 9));
@@ -440,171 +446,161 @@ export function RankScreen({
           </TouchableOpacity>
         </View>
 
-        {/* 2. Arena Knight Stage with Flanking Minimal Stats */}
-        <View style={styles.arenaHero}>
-          <View style={styles.arenaStageRow}>
-            {/* Left Wing: Win Rate */}
-            <TouchableOpacity
-              activeOpacity={0.74}
-              onPress={() => {
-                hapticLight();
-                setHistoryOpen(true);
-              }}
-              style={styles.wingLeft}
-              accessibilityRole="button"
-              accessibilityLabel="View match history and win rate"
-            >
-              <Text style={styles.wingKicker}>WIN RATE</Text>
-              <Text style={[styles.wingValue, isCompact && styles.wingValueCompact]}>
-                {`${winRate}%`}
-              </Text>
-              <View style={styles.wingTrack}>
-                <View
-                  style={[
-                    styles.wingFill,
-                    { width: `${Math.max(8, Math.min(100, winRate))}%` },
-                  ]}
-                />
-              </View>
-              <Text style={styles.wingMeta}>
-                {profile.duelsPlayed > 0
-                  ? `${profile.duelWins}W · ${duelLosses}L`
-                  : 'Last 14 duels'}
-              </Text>
-            </TouchableOpacity>
-
-            {/* Center: Knight on Minimal Glowing Arena Pedestal */}
-            <View
+        {/* 2. Clean Centered Knight Hero (soft floor shadow, zero portal ring) */}
+        <View style={styles.knightHeroWrap}>
+          <View
+            style={[
+              styles.knightStage,
+              { width: shadowW + 30, height: knightSize + 12 },
+            ]}
+          >
+            <Svg
+              width={glowSize}
+              height={glowSize}
               style={[
-                styles.knightStage,
-                { width: pedestalW, height: knightSize + 18 },
+                styles.knightGlow,
+                {
+                  left: (shadowW + 30 - glowSize) / 2,
+                  top: knightSize * 0.5 - glowSize / 2 + 4,
+                },
               ]}
+              pointerEvents="none"
             >
-              <Svg
-                width={glowSize}
-                height={glowSize}
-                style={[
-                  styles.knightGlow,
-                  {
-                    left: (pedestalW - glowSize) / 2,
-                    top: knightSize * 0.5 - glowSize / 2 + 8,
-                  },
-                ]}
-                pointerEvents="none"
-              >
-                <Defs>
-                  <RadialGradient id="arenaKnightGlow" cx="50%" cy="50%" r="50%">
-                    <Stop offset="0%" stopColor={LIME} stopOpacity="0.2" />
-                    <Stop offset="52%" stopColor={LIME} stopOpacity="0.06" />
-                    <Stop offset="100%" stopColor={LIME} stopOpacity="0" />
-                  </RadialGradient>
-                </Defs>
-                <Circle
-                  cx={glowSize / 2}
-                  cy={glowSize / 2}
-                  r={glowSize / 2}
-                  fill="url(#arenaKnightGlow)"
-                />
-              </Svg>
+              <Defs>
+                <RadialGradient id="arenaKnightGlow" cx="50%" cy="50%" r="50%">
+                  <Stop offset="0%" stopColor={LIME} stopOpacity="0.14" />
+                  <Stop offset="55%" stopColor={LIME} stopOpacity="0.04" />
+                  <Stop offset="100%" stopColor={LIME} stopOpacity="0" />
+                </RadialGradient>
+              </Defs>
+              <Circle
+                cx={glowSize / 2}
+                cy={glowSize / 2}
+                r={glowSize / 2}
+                fill="url(#arenaKnightGlow)"
+              />
+            </Svg>
 
-              <Svg
-                width={pedestalW}
-                height={34}
-                style={styles.knightPedestal}
-                pointerEvents="none"
-              >
-                <Ellipse
-                  cx={pedestalW / 2}
-                  cy={17}
-                  rx={pedestalW / 2 - 12}
-                  ry={10.5}
-                  fill="rgba(8, 9, 8, 0.52)"
-                  stroke={LIME}
-                  strokeOpacity={0.34}
-                  strokeWidth={1}
-                />
-                <Ellipse
-                  cx={pedestalW / 2}
-                  cy={17}
-                  rx={pedestalW / 2 - 28}
-                  ry={6}
-                  fill={LIME}
-                  fillOpacity={0.07}
-                />
-              </Svg>
+            <Svg
+              width={shadowW}
+              height={24}
+              style={styles.knightShadow}
+              pointerEvents="none"
+            >
+              <Defs>
+                <RadialGradient id="knightFloorShadow" cx="50%" cy="50%" r="50%">
+                  <Stop offset="0%" stopColor="#000000" stopOpacity="0.68" />
+                  <Stop offset="52%" stopColor="#000000" stopOpacity="0.28" />
+                  <Stop offset="100%" stopColor="#000000" stopOpacity="0" />
+                </RadialGradient>
+              </Defs>
+              <Ellipse
+                cx={shadowW / 2}
+                cy={12}
+                rx={shadowW / 2}
+                ry={10}
+                fill="url(#knightFloorShadow)"
+              />
+            </Svg>
 
-              <View style={styles.knightAnchor}>
-                <CharacterMascot
-                  size={knightSize}
-                  align="trim"
-                  rankTier={rankTier}
-                />
-              </View>
+            <View style={styles.knightAnchor}>
+              <CharacterMascot
+                size={knightSize}
+                align="trim"
+                rankTier={rankTier}
+              />
             </View>
-
-            {/* Right Wing: Streak */}
-            <TouchableOpacity
-              activeOpacity={0.74}
-              onPress={() => {
-                hapticLight();
-                setLbOpen(true);
-              }}
-              style={styles.wingRight}
-              accessibilityRole="button"
-              accessibilityLabel="View weekly league streak"
-            >
-              <Text style={styles.wingKicker}>STREAK</Text>
-              <Text style={[styles.wingValue, isCompact && styles.wingValueCompact]}>
-                {`${streakDays}d`}
-              </Text>
-              <View style={styles.wingPips}>
-                {[0, 1, 2, 3, 4].map((idx) => (
-                  <View
-                    key={idx}
-                    style={[
-                      styles.wingPip,
-                      idx < Math.min(5, Math.max(1, profile.duelWinStreak || 4))
-                        ? styles.wingPipLit
-                        : styles.wingPipIdle,
-                    ]}
-                  />
-                ))}
-              </View>
-              <Text style={styles.wingMeta}>
-                {profile.duelWinStreak > 0
-                  ? `${profile.duelWinStreak}W duel run`
-                  : 'Daily climb'}
-              </Text>
-            </TouchableOpacity>
           </View>
+        </View>
 
-          {/* Grounding Tier Progress Strip (League Rank integrated cleanly) */}
+        {/* 3. Three Compact Stat Cards (Win Rate | Streak | Tier -> Next) */}
+        <View style={styles.statCardsRow}>
           <TouchableOpacity
-            activeOpacity={0.76}
+            activeOpacity={0.78}
+            onPress={() => {
+              hapticLight();
+              setHistoryOpen(true);
+            }}
+            style={[styles.miniStatCard, isCompact && styles.miniStatCardCompact]}
+            accessibilityRole="button"
+            accessibilityLabel="View match history and win rate"
+          >
+            <Text style={styles.miniCardKicker}>WIN RATE</Text>
+            <Text style={styles.miniCardValue}>{`${winRate}%`}</Text>
+            <View style={styles.miniCardTrack}>
+              <View
+                style={[
+                  styles.miniCardFill,
+                  { width: `${Math.max(8, Math.min(100, winRate))}%` },
+                ]}
+              />
+            </View>
+            <Text style={styles.miniCardSub} numberOfLines={1}>
+              {profile.duelsPlayed > 0
+                ? `${profile.duelWins}W · ${duelLosses}L`
+                : 'Last 14 duels'}
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            activeOpacity={0.78}
             onPress={() => {
               hapticLight();
               setLbOpen(true);
             }}
-            style={styles.tierGauge}
+            style={[styles.miniStatCard, isCompact && styles.miniStatCardCompact]}
             accessibilityRole="button"
-            accessibilityLabel="View league ranking"
+            accessibilityLabel="View streak and weekly league"
           >
-            <View style={styles.tierGaugeMeta}>
-              <View style={styles.tierGaugeLeft}>
-                <Text style={styles.tierGaugeLabel}>{tierLabel}</Text>
-                <Text style={styles.tierGaugeDot}>·</Text>
-                <Text style={styles.tierGaugeRank}>{`#${leagueRank}`}</Text>
-              </View>
-              <Text style={styles.tierGaugeNext}>{tierProgress.nextLabel}</Text>
+            <Text style={styles.miniCardKicker}>STREAK</Text>
+            <Text style={styles.miniCardValue}>{`${streakDays}d`}</Text>
+            <View style={styles.miniCardPips}>
+              {[0, 1, 2, 3, 4].map((idx) => (
+                <View
+                  key={idx}
+                  style={[
+                    styles.miniCardPip,
+                    idx < Math.min(5, Math.max(1, profile.duelWinStreak || 4))
+                      ? styles.wingPipLit
+                      : styles.wingPipIdle,
+                  ]}
+                />
+              ))}
             </View>
-            <View style={styles.tierGaugeTrack}>
+            <Text style={styles.miniCardSub} numberOfLines={1}>
+              {profile.duelWinStreak > 0
+                ? `${profile.duelWinStreak}W duel run`
+                : 'Daily climb'}
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            activeOpacity={0.78}
+            onPress={() => {
+              hapticLight();
+              setLbOpen(true);
+            }}
+            style={[styles.miniStatCard, isCompact && styles.miniStatCardCompact]}
+            accessibilityRole="button"
+            accessibilityLabel="View tier progression"
+          >
+            <Text style={styles.miniCardKicker} numberOfLines={1}>
+              {tierLabel}
+            </Text>
+            <Text style={[styles.miniCardValue, styles.miniCardValueAccent]}>
+              {`#${leagueRank}`}
+            </Text>
+            <View style={styles.miniCardTrack}>
               <View
                 style={[
-                  styles.tierGaugeFill,
+                  styles.miniCardFill,
                   { width: `${Math.round(tierProgress.ratio * 100)}%` },
                 ]}
               />
             </View>
+            <Text style={styles.miniCardSub} numberOfLines={1}>
+              {tierProgress.nextLabel}
+            </Text>
           </TouchableOpacity>
         </View>
 
@@ -848,7 +844,7 @@ export function RankScreen({
               </View>
 
               <View style={styles.launchArrowCircle}>
-                <ArrowRight size={18} color={PALETTE.ctaInk} strokeWidth={2.6} />
+                <ArrowRight size={18} color={CREAM_INK} strokeWidth={2.6} />
               </View>
             </Animated.View>
           </View>
@@ -974,89 +970,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
 
-  /* 2. Arena Knight Stage & Flanking Minimal Stats */
+  /* 2. Clean Centered Knight Hero */
   avatarImg: {
     width: '100%',
     height: '100%',
   },
-  arenaHero: {
-    gap: 10,
-    paddingTop: 4,
-    paddingBottom: 2,
-  },
-  arenaStageRow: {
-    flexDirection: 'row',
+  knightHeroWrap: {
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 6,
-  },
-  wingLeft: {
-    flex: 1,
-    alignItems: 'flex-start',
-    gap: 4,
-    paddingTop: 6,
-  },
-  wingRight: {
-    flex: 1,
-    alignItems: 'flex-end',
-    gap: 4,
-    paddingTop: 6,
-  },
-  wingKicker: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 9.5,
-    letterSpacing: 1.2,
-    color: INK_DIM,
-  },
-  wingValue: {
-    fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 27,
-    letterSpacing: -0.9,
-    color: INK_WHITE,
-    fontVariant: ['tabular-nums'],
-    lineHeight: 30,
-  },
-  wingValueCompact: {
-    fontSize: 23,
-    lineHeight: 26,
-  },
-  wingTrack: {
-    width: 54,
-    height: 3,
-    borderRadius: 2,
-    backgroundColor: 'rgba(255,255,255,0.1)',
-    overflow: 'hidden',
-    marginTop: 1,
-  },
-  wingFill: {
-    height: '100%',
-    borderRadius: 2,
-    backgroundColor: LIME,
-  },
-  wingPips: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    height: 6,
-    marginTop: 1,
-  },
-  wingPip: {
-    width: 7,
-    height: 3.5,
-    borderRadius: 1.75,
-  },
-  wingPipLit: {
-    backgroundColor: LIME,
-  },
-  wingPipIdle: {
-    backgroundColor: 'rgba(255,255,255,0.14)',
-  },
-  wingMeta: {
-    fontFamily: 'PlusJakartaSans_500Medium',
-    fontSize: 10.5,
-    color: INK_MUTED,
-    fontVariant: ['tabular-nums'],
-    marginTop: 1,
+    justifyContent: 'center',
+    paddingVertical: 2,
   },
   knightStage: {
     alignItems: 'center',
@@ -1066,61 +988,87 @@ const styles = StyleSheet.create({
   knightGlow: {
     position: 'absolute',
   },
-  knightPedestal: {
+  knightShadow: {
     position: 'absolute',
     bottom: 0,
   },
   knightAnchor: {
-    marginBottom: 11,
+    marginBottom: 8,
   },
-  tierGauge: {
-    gap: 6,
-    paddingHorizontal: 2,
-  },
-  tierGaugeMeta: {
+
+  /* 3. Three Compact Stat Cards */
+  statCardsRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: 8,
   },
-  tierGaugeLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
+  miniStatCard: {
+    flex: 1,
+    backgroundColor: CARD_BG,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: CARD_BORDER,
+    paddingHorizontal: 11,
+    paddingVertical: 10,
+    gap: 4,
   },
-  tierGaugeLabel: {
-    fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 11,
-    letterSpacing: 1.1,
-    color: INK_WHITE,
+  miniStatCardCompact: {
+    paddingHorizontal: 9,
+    paddingVertical: 8,
+    gap: 3,
   },
-  tierGaugeDot: {
+  miniCardKicker: {
     fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 11,
+    fontSize: 9,
+    letterSpacing: 0.9,
     color: INK_DIM,
   },
-  tierGaugeRank: {
+  miniCardValue: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 11.5,
+    fontSize: 19,
+    letterSpacing: -0.6,
+    color: INK_WHITE,
+    fontVariant: ['tabular-nums'],
+    lineHeight: 22,
+  },
+  miniCardValueAccent: {
     color: LIME,
-    fontVariant: ['tabular-nums'],
   },
-  tierGaugeNext: {
-    fontFamily: 'PlusJakartaSans_500Medium',
-    fontSize: 11,
-    color: INK_MUTED,
-    fontVariant: ['tabular-nums'],
-  },
-  tierGaugeTrack: {
+  miniCardTrack: {
     width: '100%',
     height: 3,
     borderRadius: 2,
     backgroundColor: 'rgba(255,255,255,0.09)',
     overflow: 'hidden',
+    marginTop: 1,
   },
-  tierGaugeFill: {
+  miniCardFill: {
     height: '100%',
     borderRadius: 2,
     backgroundColor: LIME,
+  },
+  miniCardPips: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3.5,
+    height: 4,
+    marginTop: 1,
+  },
+  miniCardPip: {
+    flex: 1,
+    height: 3,
+    borderRadius: 1.5,
+  },
+  wingPipLit: {
+    backgroundColor: LIME,
+  },
+  wingPipIdle: {
+    backgroundColor: 'rgba(255,255,255,0.12)',
+  },
+  miniCardSub: {
+    fontFamily: 'PlusJakartaSans_500Medium',
+    fontSize: 10,
+    color: INK_MUTED,
+    fontVariant: ['tabular-nums'],
   },
 
   /* 4. 7-Day Activity Strip */
@@ -1324,7 +1272,7 @@ const styles = StyleSheet.create({
   ctaWell: {
     borderRadius: 21,
     paddingBottom: 5,
-    backgroundColor: LIME_LEDGE,
+    backgroundColor: CREAM_LEDGE,
   },
   launchCardFace: {
     position: 'relative',
@@ -1334,8 +1282,8 @@ const styles = StyleSheet.create({
     minHeight: 68,
     borderRadius: 19,
     borderWidth: 1,
-    borderColor: PALETTE.border,
-    backgroundColor: LIME,
+    borderColor: CREAM_BORDER,
+    backgroundColor: CREAM_BG,
     paddingHorizontal: 20,
     overflow: 'hidden',
   },
@@ -1346,19 +1294,19 @@ const styles = StyleSheet.create({
     fontFamily: 'PlusJakartaSans_800ExtraBold',
     fontSize: 18,
     letterSpacing: -0.4,
-    color: PALETTE.ctaInk,
+    color: CREAM_INK,
   },
   launchSubtitle: {
     fontFamily: 'PlusJakartaSans_600SemiBold',
     fontSize: 11.5,
     letterSpacing: 0.2,
-    color: PALETTE.ctaMuted,
+    color: CREAM_MUTED,
   },
   launchArrowCircle: {
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: PALETTE.ctaArrowBg,
+    backgroundColor: CREAM_ARROW_BG,
     alignItems: 'center',
     justifyContent: 'center',
   },
