@@ -56,21 +56,141 @@ const PEER_AVATARS: ImageSourcePropType[] = [
   require('../../assets/rank-peer-2.jpg') as ImageSourcePropType,
   require('../../assets/rank-peer-3.jpg') as ImageSourcePropType,
 ];
-const TROPHY_CARD_BG = require('../../assets/rank-trophy-card.jpg') as ImageSourcePropType;
-const COINS_CARD_BG = require('../../assets/rank-coins-card.jpg') as ImageSourcePropType;
 
-// Exact palette extracted from the reference layout + generated 3D assets
-const LIME = '#B4F02E';
-const LIME_SOFT = '#A2DD24';
-const LIME_LEDGE = '#7BA814';
-const CANVAS_BG = '#0C0D0B';
-const CARD_BG = '#161815';
-const CARD_BORDER = 'rgba(255,255,255,0.055)';
-const PILL_BG = '#1B1D19';
+export type RankGreenId =
+  | 'sage'   // Matte Arena Sage-Emerald (calm, pairs with Home)
+  | 'forest' // Deep Forest Jade (rich table/arena green)
+  | 'mint'   // Mineral Mint (crisp athletic green, zero neon yellow)
+  | 'moss'   // Warm Olive Moss (earthy, warm with obsidian & parchment)
+  | 'teal'   // Tactical Sea-Teal (cool emerald-teal)
+  | 'lime';  // Original electric neon lime from reference
+
+/**
+ * Switch Rank's green palette (UI + 3D trophy + 3D coins) in ONE line.
+ * Try: 'sage' | 'forest' | 'mint' | 'moss' | 'teal' | 'lime'
+ */
+export const ACTIVE_RANK_GREEN: RankGreenId = 'sage';
+
+interface RankGreenPreset {
+  label: string;
+  accent: string;
+  soft: string;
+  ledge: string;
+  border: string;
+  activeDayBg: string;
+  iconInk: string;
+  ctaInk: string;
+  ctaMuted: string;
+  ctaArrowBg: string;
+  cardBg: string;
+  trophyBg: ImageSourcePropType;
+  coinsBg: ImageSourcePropType;
+}
+
+const RANK_GREEN_PRESETS: Record<RankGreenId, RankGreenPreset> = {
+  sage: {
+    label: 'Arena Sage',
+    accent: '#5BB58B',
+    soft: '#4CA07A',
+    ledge: '#2E6A4F',
+    border: '#76C9A2',
+    activeDayBg: 'rgba(91, 181, 139, 0.08)',
+    iconInk: '#0A120E',
+    ctaInk: '#09110D',
+    ctaMuted: 'rgba(9, 17, 13, 0.68)',
+    ctaArrowBg: 'rgba(9, 17, 13, 0.13)',
+    cardBg: '#141517',
+    trophyBg: require('../../assets/rank-themes/trophy-sage.jpg') as ImageSourcePropType,
+    coinsBg: require('../../assets/rank-themes/coins-sage.jpg') as ImageSourcePropType,
+  },
+  forest: {
+    label: 'Forest Jade',
+    accent: '#3D9E72',
+    soft: '#358C65',
+    ledge: '#1F563D',
+    border: '#57B88C',
+    activeDayBg: 'rgba(61, 158, 114, 0.09)',
+    iconInk: '#08120D',
+    ctaInk: '#F4F8F6',
+    ctaMuted: 'rgba(244, 248, 246, 0.74)',
+    ctaArrowBg: 'rgba(244, 248, 246, 0.16)',
+    cardBg: '#131416',
+    trophyBg: require('../../assets/rank-themes/trophy-forest.jpg') as ImageSourcePropType,
+    coinsBg: require('../../assets/rank-themes/coins-forest.jpg') as ImageSourcePropType,
+  },
+  mint: {
+    label: 'Mineral Mint',
+    accent: '#52CFA0',
+    soft: '#44B88C',
+    ledge: '#267557',
+    border: '#74DFB6',
+    activeDayBg: 'rgba(82, 207, 160, 0.08)',
+    iconInk: '#09120E',
+    ctaInk: '#09110E',
+    ctaMuted: 'rgba(9, 17, 14, 0.66)',
+    ctaArrowBg: 'rgba(9, 17, 14, 0.13)',
+    cardBg: '#141517',
+    trophyBg: require('../../assets/rank-themes/trophy-mint.jpg') as ImageSourcePropType,
+    coinsBg: require('../../assets/rank-themes/coins-mint.jpg') as ImageSourcePropType,
+  },
+  moss: {
+    label: 'Olive Moss',
+    accent: '#83B364',
+    soft: '#709D54',
+    ledge: '#466631',
+    border: '#9CC780',
+    activeDayBg: 'rgba(131, 179, 100, 0.08)',
+    iconInk: '#0D1209',
+    ctaInk: '#0C1108',
+    ctaMuted: 'rgba(12, 17, 8, 0.66)',
+    ctaArrowBg: 'rgba(12, 17, 8, 0.13)',
+    cardBg: '#141517',
+    trophyBg: require('../../assets/rank-themes/trophy-moss.jpg') as ImageSourcePropType,
+    coinsBg: require('../../assets/rank-themes/coins-moss.jpg') as ImageSourcePropType,
+  },
+  teal: {
+    label: 'Sea Teal',
+    accent: '#3BB0A2',
+    soft: '#32968A',
+    ledge: '#1D5E56',
+    border: '#59C7BA',
+    activeDayBg: 'rgba(59, 176, 162, 0.08)',
+    iconInk: '#081211',
+    ctaInk: '#081110',
+    ctaMuted: 'rgba(8, 17, 16, 0.68)',
+    ctaArrowBg: 'rgba(8, 17, 16, 0.13)',
+    cardBg: '#141517',
+    trophyBg: require('../../assets/rank-themes/trophy-teal.jpg') as ImageSourcePropType,
+    coinsBg: require('../../assets/rank-themes/coins-teal.jpg') as ImageSourcePropType,
+  },
+  lime: {
+    label: 'Neon Lime',
+    accent: '#B4F02E',
+    soft: '#A2DD24',
+    ledge: '#7BA814',
+    border: '#C5F854',
+    activeDayBg: '#131711',
+    iconInk: '#0C0F08',
+    ctaInk: '#0C0F08',
+    ctaMuted: 'rgba(12, 15, 8, 0.65)',
+    ctaArrowBg: 'rgba(12, 15, 8, 0.12)',
+    cardBg: '#161815',
+    trophyBg: require('../../assets/rank-trophy-card.jpg') as ImageSourcePropType,
+    coinsBg: require('../../assets/rank-coins-card.jpg') as ImageSourcePropType,
+  },
+};
+
+const PALETTE = RANK_GREEN_PRESETS[ACTIVE_RANK_GREEN];
+const LIME = PALETTE.accent;
+const LIME_SOFT = PALETTE.soft;
+const LIME_LEDGE = PALETTE.ledge;
+const CARD_BG = PALETTE.cardBg;
+const CARD_BORDER = 'rgba(255,255,255,0.065)';
+const PILL_BG = 'rgba(22, 22, 26, 0.88)';
 const INK_WHITE = '#F5F7F2';
-const INK_MUTED = '#8A8F86';
-const INK_DIM = '#646960';
-const INK_DARK = '#0C0F08';
+const INK_MUTED = '#91948E';
+const INK_DIM = '#6E706A';
+const INK_DARK = PALETTE.iconInk;
 
 const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
 
@@ -529,7 +649,7 @@ export function RankScreen({
             accessibilityLabel="Open weekly leaderboard"
           >
             <Image
-              source={TROPHY_CARD_BG}
+              source={PALETTE.trophyBg}
               style={StyleSheet.absoluteFill}
               resizeMode="cover"
             />
@@ -580,7 +700,7 @@ export function RankScreen({
           accessibilityLabel="9 PM Sprint event"
         >
           <Image
-            source={COINS_CARD_BG}
+            source={PALETTE.coinsBg}
             style={[styles.coinsArt, { width: coinsArtW, height: bannerH }]}
             resizeMode="cover"
           />
@@ -664,7 +784,7 @@ export function RankScreen({
               </View>
 
               <View style={styles.launchArrowCircle}>
-                <ArrowRight size={18} color={INK_DARK} strokeWidth={2.6} />
+                <ArrowRight size={18} color={PALETTE.ctaInk} strokeWidth={2.6} />
               </View>
             </Animated.View>
           </View>
@@ -723,7 +843,7 @@ export function RankScreen({
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: CANVAS_BG,
+    backgroundColor: 'transparent',
   },
   inner: {
     flex: 1,
@@ -761,7 +881,7 @@ const styles = StyleSheet.create({
     borderRadius: 3.5,
     backgroundColor: LIME,
     borderWidth: 1.5,
-    borderColor: CANVAS_BG,
+    borderColor: '#111114',
   },
   rpPill: {
     flexDirection: 'row',
@@ -874,12 +994,12 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   dayTileIdle: {
-    backgroundColor: 'rgba(255,255,255,0.03)',
+    backgroundColor: 'rgba(255,255,255,0.035)',
     borderWidth: 1,
-    borderColor: 'transparent',
+    borderColor: 'rgba(255,255,255,0.03)',
   },
   dayTileActive: {
-    backgroundColor: '#131711',
+    backgroundColor: PALETTE.activeDayBg,
     borderWidth: 1.2,
     borderColor: LIME,
   },
@@ -1067,7 +1187,7 @@ const styles = StyleSheet.create({
     minHeight: 68,
     borderRadius: 19,
     borderWidth: 1,
-    borderColor: '#C5F854',
+    borderColor: PALETTE.border,
     backgroundColor: LIME,
     paddingHorizontal: 20,
     overflow: 'hidden',
@@ -1079,19 +1199,19 @@ const styles = StyleSheet.create({
     fontFamily: 'PlusJakartaSans_800ExtraBold',
     fontSize: 18,
     letterSpacing: -0.4,
-    color: INK_DARK,
+    color: PALETTE.ctaInk,
   },
   launchSubtitle: {
     fontFamily: 'PlusJakartaSans_600SemiBold',
     fontSize: 11.5,
     letterSpacing: 0.2,
-    color: 'rgba(12, 15, 8, 0.65)',
+    color: PALETTE.ctaMuted,
   },
   launchArrowCircle: {
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: 'rgba(12, 15, 8, 0.12)',
+    backgroundColor: PALETTE.ctaArrowBg,
     alignItems: 'center',
     justifyContent: 'center',
   },
