@@ -136,12 +136,12 @@ export const DottedStatsRing = React.memo(function DottedStatsRing({
             fill="none"
           />
 
-          {/* Subtle knight-crimson accent tip dot */}
+          {/* Editable theme accent tip dot */}
           <Circle
             cx={tipX}
             cy={tipY}
             r={4.8}
-            fill={theme.accentCrimson}
+            fill={theme.brandAccent}
             stroke={theme.medallionCenter}
             strokeWidth={2}
           />

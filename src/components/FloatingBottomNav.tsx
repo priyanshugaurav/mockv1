@@ -167,9 +167,7 @@ const NavTabButton = React.memo(function NavTabButton({
             styles.activeAura,
             {
               opacity: activeAnim,
-              backgroundColor: theme.isDark
-                ? 'rgba(168, 88, 79, 0.16)'
-                : 'rgba(148, 76, 68, 0.11)',
+              backgroundColor: theme.brandAccentSoft,
             },
           ]}
         />
@@ -309,7 +307,7 @@ export const FloatingBottomNav = React.memo(function FloatingBottomNav({
 
               <Polygon
                 points="38,7.5 41.5,11 38,14.5 34.5,11"
-                fill={theme.accentCrimson}
+                fill={theme.brandAccent}
               />
             </Svg>
           </Animated.View>
