@@ -29,7 +29,6 @@ import {
   Bell,
   Check,
   Play,
-  Plus,
   Settings,
 } from 'lucide-react-native';
 import {
@@ -56,8 +55,6 @@ import {
   loadSprintReminderEnabled,
   saveSprintReminderEnabled,
 } from '../utils/sprintReminderStore';
-
-const ARENA_COURTYARD_BG = require('../../assets/rank-arena-courtyard.png') as ImageSourcePropType;
 
 const PEER_AVATARS: ImageSourcePropType[] = [
   require('../../assets/rank-peer-1.jpg') as ImageSourcePropType,
@@ -239,8 +236,8 @@ interface RankScreenProps {
 }
 
 /**
- * Quiet coin mark for the top-right RP pill — dark disc with moss chevrons
- * to keep green restrained across the header.
+ * Quiet coin mark for the hero RP readout — dark disc with moss chevrons
+ * to keep green restrained across the screen.
  */
 function LimeCoinMark({ size = 20 }: { size?: number }) {
   return (
@@ -248,21 +245,6 @@ function LimeCoinMark({ size = 20 }: { size?: number }) {
       <Circle cx="12" cy="12" r="10.5" fill="#232522" stroke="rgba(255,255,255,0.12)" strokeWidth={1} />
       <Polygon points="11,8 6.8,12 11,16" fill={LIME} />
       <Polygon points="13,8 17.2,12 13,16" fill={LIME} />
-    </Svg>
-  );
-}
-
-/**
- * Crisp faceted diamond icon matching the muted minimal Rank header palette.
- */
-function DiamondMark({ size = 15 }: { size?: number }) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 24 24">
-      <Polygon points="6.5,4 17.5,4 21.5,9.5 12,20.5 2.5,9.5" fill="#B8D4E6" />
-      <Polygon points="6.5,4 12,9.5 2.5,9.5" fill="#DCECF6" />
-      <Polygon points="17.5,4 21.5,9.5 12,9.5" fill="#92B5CC" />
-      <Polygon points="12,9.5 16.5,9.5 12,20.5" fill="#7DA3BC" />
-      <Polygon points="7.5,9.5 12,9.5 12,20.5" fill="#CBE1EF" />
     </Svg>
   );
 }
@@ -430,13 +412,11 @@ export function RankScreen({
   }, []);
 
   const rankTier = getRankTierFromElo(liveRp);
-  const diamonds = 180;
   const topPad = Math.max(insets.top, 12) + 6;
-  const heroH = isCompact ? topPad + 228 : topPad + 270;
-  const knightSize = Math.min(isCompact ? 128 : 154, Math.round(heroH * 0.48));
-  // Ring center sits at exact pixel y = 0.822 * heroH in rank-arena-courtyard.png
-  const ringBottomOffset = Math.round(heroH * (1 - 0.822));
-  const shadowW = isCompact ? 102 : 124;
+  const knightSize = isCompact ? 152 : 192;
+  const shadowW = isCompact ? 116 : 146;
+  const deltaPos = todayDelta >= 0;
+  const deltaLabel = `${deltaPos ? '+' : '−'}${Math.abs(todayDelta)} today`;
   const bentoH = isCompact ? 138 : 162;
   const innerW = Math.max(280, screenWidth - 36);
   const trophyW = Math.round((innerW - 11) * 0.64);
@@ -469,32 +449,14 @@ export function RankScreen({
 
   return (
     <View style={styles.root}>
-      {/* Cinema-graded golden-twilight arena courtyard ending cleanly above the date strip */}
-      <Image
-        source={ARENA_COURTYARD_BG}
-        style={{
-          position: 'absolute',
-          top: 0,
-          left: 0,
-          width: screenWidth,
-          height: heroH,
-        }}
-        resizeMode="cover"
-        pointerEvents="none"
-      />
-
-      {/* Top Arena Stage (Top Bar + Static Knight Grounded at Exact Ring Center) */}
       <View
         style={[
-          styles.heroForeground,
-          {
-            width: screenWidth,
-            height: heroH,
-            paddingTop: topPad,
-          },
+          styles.lowerBody,
+          isCompact && styles.innerCompact,
+          { paddingTop: topPad, paddingBottom: 14 },
         ]}
       >
-        {/* 1. Top Utility Bar: Settings + Bell | RP + Diamonds Currency Pills */}
+        {/* 1. Minimal Top Utility Bar: Settings + Bell | Quiet Weekly Rank Pill */}
         <View style={styles.topBar}>
           <View style={styles.topLeftIcons}>
             <TouchableOpacity
@@ -538,88 +500,86 @@ export function RankScreen({
             </TouchableOpacity>
           </View>
 
-          <View style={styles.currencyRow}>
-            <TouchableOpacity
-              onPress={() => {
-                hapticLight();
-                setLbOpen(true);
-              }}
-              activeOpacity={0.8}
-              style={styles.currencyPill}
-              accessibilityRole="button"
-              accessibilityLabel="View weekly leaderboard"
+          <TouchableOpacity
+            onPress={() => {
+              hapticLight();
+              setLbOpen(true);
+            }}
+            activeOpacity={0.8}
+            style={styles.rankPill}
+            accessibilityRole="button"
+            accessibilityLabel="View weekly leaderboard"
+          >
+            <Text style={styles.rankPillNum}>{`#${leagueRank}`}</Text>
+            <Text style={styles.rankPillLbl}>Weekly</Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* 2. Open-Canvas Large Knight Hero + Bold RP Readout */}
+        <View style={styles.heroCenter}>
+          <View style={[styles.knightWrap, { width: shadowW + 40, height: knightSize + 8 }]}>
+            <Svg
+              width={shadowW}
+              height={22}
+              style={styles.knightShadow}
+              pointerEvents="none"
             >
-              <LimeCoinMark size={18} />
-              <Text style={styles.currencyVal}>
+              <Defs>
+                <RadialGradient id="knightFloorShadow" cx="50%" cy="50%" r="50%">
+                  <Stop offset="0%" stopColor="#000000" stopOpacity="0.62" />
+                  <Stop offset="55%" stopColor="#000000" stopOpacity="0.22" />
+                  <Stop offset="100%" stopColor="#000000" stopOpacity="0" />
+                </RadialGradient>
+              </Defs>
+              <Ellipse
+                cx={shadowW / 2}
+                cy={11}
+                rx={shadowW / 2 - 4}
+                ry={9}
+                fill="url(#knightFloorShadow)"
+              />
+            </Svg>
+
+            <View style={styles.knightAnchor}>
+              <CharacterMascot
+                size={knightSize}
+                align="trim"
+                rankTier={rankTier}
+              />
+            </View>
+          </View>
+
+          <TouchableOpacity
+            activeOpacity={0.78}
+            onPress={() => {
+              hapticLight();
+              setLbOpen(true);
+            }}
+            style={styles.heroRpBtn}
+            accessibilityRole="button"
+            accessibilityLabel={`Rating ${liveRp} RP. View leaderboard`}
+          >
+            <View style={styles.heroRpRow}>
+              <LimeCoinMark size={isCompact ? 18 : 21} />
+              <Text style={[styles.heroRpVal, isCompact && styles.heroRpValCompact]}>
                 {liveRp.toLocaleString('en-US')}
               </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              onPress={() => {
-                hapticMedium();
-                setLobbyOpen(true);
-              }}
-              activeOpacity={0.8}
-              style={styles.diamondPill}
-              accessibilityRole="button"
-              accessibilityLabel="Diamonds and ranked matches"
-            >
-              <DiamondMark size={15} />
-              <Text style={styles.currencyVal}>{diamonds}</Text>
-              <View style={styles.rpPlusBtn}>
-                <Plus size={13} color={INK_WHITE} strokeWidth={2.6} />
-              </View>
-            </TouchableOpacity>
-          </View>
+              <Text style={styles.heroRpUnit}>RP</Text>
+            </View>
+            <Text style={styles.heroRpMeta}>
+              <Text style={styles.heroTierText}>{tierLabel}</Text>
+              <Text style={styles.heroMetaDot}>{'  ·  '}</Text>
+              <Text
+                style={[
+                  styles.heroDeltaText,
+                  !deltaPos && styles.heroDeltaNeg,
+                ]}
+              >
+                {deltaLabel}
+              </Text>
+            </Text>
+          </TouchableOpacity>
         </View>
-
-        {/* 2. Static Knight Mathematically Grounded Inside the Circular Arena Ring */}
-        <View
-          style={[
-            styles.knightPinned,
-            { bottom: ringBottomOffset },
-          ]}
-          pointerEvents="none"
-        >
-          <Svg
-            width={shadowW}
-            height={20}
-            style={styles.knightShadow}
-          >
-            <Defs>
-              <RadialGradient id="knightFloorShadow" cx="50%" cy="50%" r="50%">
-                <Stop offset="0%" stopColor="#000000" stopOpacity="0.72" />
-                <Stop offset="55%" stopColor="#000000" stopOpacity="0.28" />
-                <Stop offset="100%" stopColor="#000000" stopOpacity="0" />
-              </RadialGradient>
-            </Defs>
-            <Ellipse
-              cx={shadowW / 2 - 2}
-              cy={10}
-              rx={shadowW / 2 - 4}
-              ry={8}
-              fill="url(#knightFloorShadow)"
-            />
-          </Svg>
-
-          <View style={styles.knightAnchor}>
-            <CharacterMascot
-              size={knightSize}
-              align="trim"
-              rankTier={rankTier}
-            />
-          </View>
-        </View>
-      </View>
-
-      <View
-        style={[
-          styles.lowerBody,
-          isCompact && styles.innerCompact,
-          { paddingBottom: 14 },
-        ]}
-      >
 
         {/* 3. 7-Day Activity Strip (Today centered with muted green border) */}
         <View style={styles.weekRow}>
@@ -956,13 +916,6 @@ const styles = StyleSheet.create({
     gap: 7,
   },
 
-  /* Open-air arena courtyard stage */
-  heroForeground: {
-    paddingHorizontal: 18,
-    justifyContent: 'space-between',
-    zIndex: 2,
-  },
-
   /* 1. Top Utility Bar */
   topBar: {
     flexDirection: 'row',
@@ -991,12 +944,7 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: '#111114',
   },
-  currencyRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  currencyPill: {
+  rankPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
@@ -1004,55 +952,92 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: CARD_BORDER,
     borderRadius: 999,
-    paddingLeft: 4,
-    paddingRight: 10,
-    paddingVertical: 4,
+    paddingHorizontal: 11,
+    paddingVertical: 5.5,
   },
-  diamondPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: PILL_BG,
-    borderWidth: 1,
-    borderColor: CARD_BORDER,
-    borderRadius: 999,
-    paddingLeft: 8,
-    paddingRight: 3,
-    paddingVertical: 3,
-  },
-  currencyVal: {
+  rankPillNum: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 12.5,
+    fontSize: 12,
     color: INK_WHITE,
     fontVariant: ['tabular-nums'],
   },
-  rpPlusBtn: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: 'rgba(255,255,255,0.1)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginLeft: 1,
+  rankPillLbl: {
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontSize: 11,
+    color: INK_MUTED,
   },
 
-  /* 2. Static Knight Pinned Directly on Stone Ring Center */
+  /* 2. Open-Canvas Large Knight Hero + Bold RP Readout */
   avatarImg: {
     width: '100%',
     height: '100%',
   },
-  knightPinned: {
-    position: 'absolute',
-    alignSelf: 'center',
+  heroCenter: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    paddingVertical: 2,
+  },
+  knightWrap: {
     alignItems: 'center',
     justifyContent: 'flex-end',
+    position: 'relative',
   },
   knightShadow: {
     position: 'absolute',
-    bottom: -7,
+    bottom: -2,
   },
   knightAnchor: {
-    marginBottom: 0,
+    marginBottom: 4,
+  },
+  heroRpBtn: {
+    alignItems: 'center',
+    gap: 2,
+    paddingHorizontal: 12,
+    paddingVertical: 2,
+  },
+  heroRpRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+  },
+  heroRpVal: {
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontSize: 40,
+    lineHeight: 44,
+    letterSpacing: -1.3,
+    color: INK_WHITE,
+    fontVariant: ['tabular-nums'],
+  },
+  heroRpValCompact: {
+    fontSize: 34,
+    lineHeight: 38,
+  },
+  heroRpUnit: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 12.5,
+    letterSpacing: 1.3,
+    color: INK_DIM,
+    marginTop: 10,
+  },
+  heroRpMeta: {
+    fontSize: 11.5,
+    fontVariant: ['tabular-nums'],
+  },
+  heroTierText: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    letterSpacing: 1.1,
+    color: INK_MUTED,
+  },
+  heroMetaDot: {
+    color: INK_DIM,
+  },
+  heroDeltaText: {
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    color: LIME_SOFT,
+  },
+  heroDeltaNeg: {
+    color: '#D27D73',
   },
 
   /* 3. 7-Day Activity Strip */
