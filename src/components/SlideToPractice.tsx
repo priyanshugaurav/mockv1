@@ -7,7 +7,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import Svg, { Circle, Path } from 'react-native-svg';
+import Svg, { G, Path, Rect } from 'react-native-svg';
 import { ArrowRight, Play } from 'lucide-react-native';
 import { ThemePalette } from '../theme/colors';
 import { hapticLight, hapticMedium } from '../utils/haptics';
@@ -21,72 +21,145 @@ interface SlideToPracticeProps {
 }
 
 /**
- * Subtle Home-native dotted arc motif echoing the hero DottedStatsRing.
- * Positioned strictly left of the circular arrow badge so it never overlaps it.
+ * Meaningful fanned MCQ practice card deck (3 stacked quiz cards with a
+ * terracotta checked option tile) — immediately communicates "Practice Deck"
+ * unlike Calc Blitz's calculator keypad, positioned strictly clear of the arrow.
  */
-const HomeDialMark = React.memo(function HomeDialMark({
+const PracticeDeckMark = React.memo(function PracticeDeckMark({
   ink,
   accent,
+  isDark,
 }: {
   ink: string;
   accent: string;
+  isDark: boolean;
 }) {
-  const cx = 42;
-  const cy = 62;
-  const radii = [24, 38];
-  const dots = Array.from({ length: 9 }, (_, i) => {
-    const angle = (-152 + i * 16) * (Math.PI / 180);
-    return {
-      x: cx + 38 * Math.cos(angle),
-      y: cy + 38 * Math.sin(angle),
-      isAccent: i === 6,
-    };
-  });
+  const frontFill = isDark ? '#FAF8F4' : '#2D2A31';
+  const backFill = isDark ? '#E3DDD2' : '#232026';
+  const strokeCol = isDark ? 'rgba(20,18,21,0.18)' : 'rgba(250,248,244,0.18)';
+  const checkCol = '#FAF8F4';
 
   return (
     <Svg
-      width={78}
-      height={68}
-      viewBox="0 0 84 68"
+      width={72}
+      height={58}
+      viewBox="0 0 72 58"
       style={styles.launchMark}
       pointerEvents="none"
     >
-      {radii.map((r) => (
+      {/* Back card peeking left */}
+      <G rotation={-14} origin="36, 30">
+        <Rect
+          x={14}
+          y={11}
+          width={36}
+          height={40}
+          rx={6}
+          fill={backFill}
+          stroke={strokeCol}
+          strokeWidth={1}
+          fillOpacity={0.75}
+        />
+      </G>
+
+      {/* Soft grounded shadow under front card */}
+      <G rotation={7} origin="38, 30">
+        <Rect
+          x={22}
+          y={11}
+          width={36}
+          height={40}
+          rx={6}
+          fill={isDark ? '#141215' : '#000000'}
+          fillOpacity={isDark ? 0.14 : 0.35}
+        />
+      </G>
+
+      {/* Front MCQ Practice Card */}
+      <G rotation={7} origin="38, 28">
+        <Rect
+          x={22}
+          y={9}
+          width={36}
+          height={40}
+          rx={6}
+          fill={frontFill}
+          stroke={isDark ? 'rgba(20,18,21,0.2)' : 'rgba(250,248,244,0.24)'}
+          strokeWidth={1}
+        />
+
+        {/* Top tiny question prompt bars */}
+        <Rect
+          x={27.5}
+          y={15}
+          width={20}
+          height={2.6}
+          rx={1.3}
+          fill={ink}
+          fillOpacity={0.55}
+        />
+        <Rect
+          x={27.5}
+          y={20}
+          width={13}
+          height={2.2}
+          rx={1.1}
+          fill={ink}
+          fillOpacity={0.25}
+        />
+
+        {/* 2x2 Option tiles — top-right selected in terracotta with checkmark */}
+        <Rect
+          x={27.5}
+          y={27}
+          width={11.5}
+          height={7.5}
+          rx={2.2}
+          fill={ink}
+          fillOpacity={0.1}
+        />
+        <Rect
+          x={41}
+          y={27}
+          width={11.5}
+          height={7.5}
+          rx={2.2}
+          fill={accent}
+        />
         <Path
-          key={r}
-          d={`M${cx - r} ${cy} A${r} ${r} 0 0 1 ${cx + r} ${cy}`}
+          d="M44.3 30.8 L46 32.5 L49.4 29.1"
+          stroke={checkCol}
+          strokeWidth={1.35}
+          strokeLinecap="round"
+          strokeLinejoin="round"
           fill="none"
-          stroke={ink}
-          strokeOpacity={r === 24 ? 0.1 : 0.06}
-          strokeWidth={1.2}
-          strokeDasharray={r === 24 ? '2 4' : undefined}
         />
-      ))}
-      <Path
-        d={`M${cx - 10} ${cy - 48} A50 50 0 0 1 ${cx + 28} ${cy - 34}`}
-        fill="none"
-        stroke={accent}
-        strokeOpacity={0.28}
-        strokeWidth={1.6}
-        strokeLinecap="round"
-      />
-      {dots.map((d, idx) => (
-        <Circle
-          key={idx}
-          cx={d.x}
-          cy={d.y}
-          r={d.isAccent ? 2.6 : 1.35}
-          fill={d.isAccent ? accent : ink}
-          fillOpacity={d.isAccent ? 0.72 : 0.18}
+        <Rect
+          x={27.5}
+          y={36.5}
+          width={11.5}
+          height={7.5}
+          rx={2.2}
+          fill={ink}
+          fillOpacity={0.1}
         />
-      ))}
+        <Rect
+          x={41}
+          y={36.5}
+          width={11.5}
+          height={7.5}
+          rx={2.2}
+          fill={ink}
+          fillOpacity={0.1}
+        />
+      </G>
     </Svg>
   );
 });
 
 /**
  * Home primary 3D launch keycap matching Calc Blitz's tactile parchment depth,
- * paired with a Home-native dotted dial motif clear of the arrow button.
+ * paired with a fanned MCQ Practice Deck mark clear of the arrow button.
  */
 export const SlideToPractice = React.memo(function SlideToPractice({
   onStart,
@@ -147,7 +220,7 @@ export const SlideToPractice = React.memo(function SlideToPractice({
             },
           ]}
         >
-          <HomeDialMark ink={ctaInk} accent={accent} />
+          <PracticeDeckMark ink={ctaInk} accent={accent} isDark={isDark} />
 
           <View style={styles.launchLeft}>
             <View style={styles.launchTitleRow}>
@@ -199,11 +272,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     overflow: 'hidden',
   },
-  // Circular arrow badge sits at right: 20..56, so right: 66 clears it cleanly.
+  // Circular arrow badge sits at right: 20..56, so right: 68 clears it cleanly.
   launchMark: {
     position: 'absolute',
-    right: 66,
-    bottom: 0,
+    right: 68,
+    top: 5,
   },
   launchLeft: {
     gap: 2,
