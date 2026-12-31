@@ -57,6 +57,8 @@ import {
   saveSprintReminderEnabled,
 } from '../utils/sprintReminderStore';
 
+const FORTRESS_ARCH_BG = require('../../assets/rank-fortress-arch.jpg') as ImageSourcePropType;
+
 const PEER_AVATARS: ImageSourcePropType[] = [
   require('../../assets/rank-peer-1.jpg') as ImageSourcePropType,
   require('../../assets/rank-peer-2.jpg') as ImageSourcePropType,
@@ -413,9 +415,8 @@ export function RankScreen({
   }, []);
 
   const rankTier = getRankTierFromElo(liveRp);
-  const knightSize = isCompact ? 138 : 174;
-  const shadowW = isCompact ? 116 : 142;
-  const glowSize = isCompact ? 188 : 232;
+  const knightSize = isCompact ? 132 : 166;
+  const shadowW = isCompact ? 114 : 138;
   const bentoH = isCompact ? 138 : 162;
   const bannerH = isCompact ? 102 : 120;
   const coinsArtW = Math.round(bannerH * (16 / 9));
@@ -449,150 +450,163 @@ export function RankScreen({
         style={[
           styles.inner,
           isCompact && styles.innerCompact,
-          {
-            paddingTop: Math.max(insets.top, 12) + 6,
-            paddingBottom: 14,
-          },
+          { paddingBottom: 14 },
         ]}
       >
-        {/* 1. Top Utility Bar: Settings + Bell | Lime Coin RP Pill */}
-        <View style={styles.topBar}>
-          <View style={styles.topLeftIcons}>
+        {/* Full-bleed miniature basalt fortress stage framing top bar + Knight */}
+        <View
+          style={[
+            styles.heroBackdropFrame,
+            {
+              paddingTop: Math.max(insets.top, 12) + 6,
+              paddingBottom: isCompact ? 16 : 26,
+            },
+          ]}
+        >
+          <Image
+            source={FORTRESS_ARCH_BG}
+            style={styles.fortressImg}
+            resizeMode="cover"
+          />
+
+          {/* Soft obsidian scrims so arch melts seamlessly into Home's rugged canvas */}
+          <Svg
+            style={StyleSheet.absoluteFill}
+            viewBox="0 0 100 100"
+            preserveAspectRatio="none"
+            pointerEvents="none"
+          >
+            <Defs>
+              <LinearGradient id="fortressVertFade" x1="0" y1="0" x2="0" y2="1">
+                <Stop offset="0" stopColor="#09090B" stopOpacity="0.62" />
+                <Stop offset="0.24" stopColor="#09090B" stopOpacity="0.16" />
+                <Stop offset="0.62" stopColor="#0B0A0D" stopOpacity="0.06" />
+                <Stop offset="0.86" stopColor="#0B0A0D" stopOpacity="0.72" />
+                <Stop offset="1" stopColor="#0B0A0D" stopOpacity="0.98" />
+              </LinearGradient>
+              <LinearGradient id="fortressSideFade" x1="0" y1="0" x2="1" y2="0">
+                <Stop offset="0" stopColor="#09090B" stopOpacity="0.34" />
+                <Stop offset="0.16" stopColor="#09090B" stopOpacity="0" />
+                <Stop offset="0.84" stopColor="#09090B" stopOpacity="0" />
+                <Stop offset="1" stopColor="#09090B" stopOpacity="0.34" />
+              </LinearGradient>
+            </Defs>
+            <Rect x="0" y="0" width="100" height="100" fill="url(#fortressVertFade)" />
+            <Rect x="0" y="0" width="100" height="100" fill="url(#fortressSideFade)" />
+          </Svg>
+
+          {/* 1. Top Utility Bar: Settings + Bell | Quiet Coin RP Pill */}
+          <View style={styles.topBar}>
+            <View style={styles.topLeftIcons}>
+              <TouchableOpacity
+                onPress={() => {
+                  hapticLight();
+                  setHistoryOpen(true);
+                }}
+                activeOpacity={0.72}
+                style={styles.iconBtn}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel="Match history and settings"
+              >
+                <Settings size={21} color={INK_WHITE} strokeWidth={2.2} />
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => {
+                  const next = !reminded;
+                  setReminded(next);
+                  saveSprintReminderEnabled(next);
+                  hapticSuccess();
+                }}
+                activeOpacity={0.72}
+                style={styles.iconBtn}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel="Toggle 9 PM Sprint reminder"
+              >
+                <Bell
+                  size={20}
+                  color={INK_WHITE}
+                  fill={INK_WHITE}
+                  strokeWidth={1.6}
+                />
+                <View
+                  style={[
+                    styles.bellDot,
+                    { opacity: reminded ? 1 : 0.85 },
+                  ]}
+                />
+              </TouchableOpacity>
+            </View>
+
             <TouchableOpacity
               onPress={() => {
                 hapticLight();
-                setHistoryOpen(true);
+                setLbOpen(true);
               }}
-              activeOpacity={0.72}
-              style={styles.iconBtn}
-              hitSlop={8}
+              activeOpacity={0.8}
+              style={styles.rpPill}
               accessibilityRole="button"
-              accessibilityLabel="Match history and settings"
+              accessibilityLabel="View weekly leaderboard"
             >
-              <Settings size={21} color={INK_WHITE} strokeWidth={2.2} />
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={() => {
-                const next = !reminded;
-                setReminded(next);
-                saveSprintReminderEnabled(next);
-                hapticSuccess();
-              }}
-              activeOpacity={0.72}
-              style={styles.iconBtn}
-              hitSlop={8}
-              accessibilityRole="button"
-              accessibilityLabel="Toggle 9 PM Sprint reminder"
-            >
-              <Bell
-                size={20}
-                color={INK_WHITE}
-                fill={INK_WHITE}
-                strokeWidth={1.6}
-              />
-              <View
-                style={[
-                  styles.bellDot,
-                  { opacity: reminded ? 1 : 0.85 },
-                ]}
-              />
+              <LimeCoinMark size={20} />
+              <Text style={styles.rpPillVal}>
+                {liveRp.toLocaleString('en-US')}
+              </Text>
+              <TouchableOpacity
+                onPress={(e) => {
+                  e.stopPropagation();
+                  hapticMedium();
+                  setLobbyOpen(true);
+                }}
+                activeOpacity={0.8}
+                style={styles.rpPlusBtn}
+                hitSlop={6}
+                accessibilityRole="button"
+                accessibilityLabel="Start a ranked match"
+              >
+                <Plus size={14} color={INK_WHITE} strokeWidth={2.5} />
+              </TouchableOpacity>
             </TouchableOpacity>
           </View>
 
-          <TouchableOpacity
-            onPress={() => {
-              hapticLight();
-              setLbOpen(true);
-            }}
-            activeOpacity={0.8}
-            style={styles.rpPill}
-            accessibilityRole="button"
-            accessibilityLabel="View weekly leaderboard"
-          >
-            <LimeCoinMark size={20} />
-            <Text style={styles.rpPillVal}>
-              {liveRp.toLocaleString('en-US')}
-            </Text>
-            <TouchableOpacity
-              onPress={(e) => {
-                e.stopPropagation();
-                hapticMedium();
-                setLobbyOpen(true);
-              }}
-              activeOpacity={0.8}
-              style={styles.rpPlusBtn}
-              hitSlop={6}
-              accessibilityRole="button"
-              accessibilityLabel="Start a ranked match"
-            >
-              <Plus size={14} color={INK_WHITE} strokeWidth={2.5} />
-            </TouchableOpacity>
-          </TouchableOpacity>
-        </View>
-
-        {/* 2. Clean Centered Knight Hero (soft floor shadow, zero portal ring) */}
-        <View style={styles.knightHeroWrap}>
-          <View
-            style={[
-              styles.knightStage,
-              { width: shadowW + 30, height: knightSize + 12 },
-            ]}
-          >
-            <Svg
-              width={glowSize}
-              height={glowSize}
+          {/* 2. Knight Grounded on Fortress Flagstones */}
+          <View style={styles.knightHeroWrap}>
+            <View
               style={[
-                styles.knightGlow,
-                {
-                  left: (shadowW + 30 - glowSize) / 2,
-                  top: knightSize * 0.5 - glowSize / 2 + 4,
-                },
+                styles.knightStage,
+                { width: shadowW + 30, height: knightSize + 10 },
               ]}
-              pointerEvents="none"
             >
-              <Defs>
-                <RadialGradient id="arenaKnightGlow" cx="50%" cy="50%" r="50%">
-                  <Stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.055" />
-                  <Stop offset="55%" stopColor="#FFFFFF" stopOpacity="0.015" />
-                  <Stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
-                </RadialGradient>
-              </Defs>
-              <Circle
-                cx={glowSize / 2}
-                cy={glowSize / 2}
-                r={glowSize / 2}
-                fill="url(#arenaKnightGlow)"
-              />
-            </Svg>
+              <Svg
+                width={shadowW}
+                height={22}
+                style={styles.knightShadow}
+                pointerEvents="none"
+              >
+                <Defs>
+                  <RadialGradient id="knightFloorShadow" cx="50%" cy="50%" r="50%">
+                    <Stop offset="0%" stopColor="#000000" stopOpacity="0.72" />
+                    <Stop offset="55%" stopColor="#000000" stopOpacity="0.3" />
+                    <Stop offset="100%" stopColor="#000000" stopOpacity="0" />
+                  </RadialGradient>
+                </Defs>
+                <Ellipse
+                  cx={shadowW / 2 - 4}
+                  cy={11}
+                  rx={shadowW / 2 - 4}
+                  ry={9}
+                  fill="url(#knightFloorShadow)"
+                />
+              </Svg>
 
-            <Svg
-              width={shadowW}
-              height={24}
-              style={styles.knightShadow}
-              pointerEvents="none"
-            >
-              <Defs>
-                <RadialGradient id="knightFloorShadow" cx="50%" cy="50%" r="50%">
-                  <Stop offset="0%" stopColor="#000000" stopOpacity="0.68" />
-                  <Stop offset="52%" stopColor="#000000" stopOpacity="0.28" />
-                  <Stop offset="100%" stopColor="#000000" stopOpacity="0" />
-                </RadialGradient>
-              </Defs>
-              <Ellipse
-                cx={shadowW / 2}
-                cy={12}
-                rx={shadowW / 2}
-                ry={10}
-                fill="url(#knightFloorShadow)"
-              />
-            </Svg>
-
-            <View style={styles.knightAnchor}>
-              <CharacterMascot
-                size={knightSize}
-                align="trim"
-                rankTier={rankTier}
-              />
+              <View style={styles.knightAnchor}>
+                <CharacterMascot
+                  size={knightSize}
+                  align="trim"
+                  rankTier={rankTier}
+                />
+              </View>
             </View>
           </View>
         </View>
@@ -922,6 +936,21 @@ const styles = StyleSheet.create({
     gap: 7,
   },
 
+  /* Full-bleed miniature basalt fortress hero stage */
+  heroBackdropFrame: {
+    marginHorizontal: -18,
+    paddingHorizontal: 18,
+    position: 'relative',
+    overflow: 'hidden',
+    gap: 14,
+  },
+  fortressImg: {
+    ...StyleSheet.absoluteFill,
+    width: '100%',
+    height: '100%',
+    opacity: 0.9,
+  },
+
   /* 1. Top Utility Bar */
   topBar: {
     flexDirection: 'row',
@@ -984,23 +1013,20 @@ const styles = StyleSheet.create({
   },
   knightHeroWrap: {
     alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 2,
+    justifyContent: 'flex-end',
+    paddingTop: 10,
   },
   knightStage: {
     alignItems: 'center',
     justifyContent: 'flex-end',
     position: 'relative',
   },
-  knightGlow: {
-    position: 'absolute',
-  },
   knightShadow: {
     position: 'absolute',
     bottom: 0,
   },
   knightAnchor: {
-    marginBottom: 8,
+    marginBottom: 7,
   },
 
   /* 3. 7-Day Activity Strip */
