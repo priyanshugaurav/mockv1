@@ -212,6 +212,8 @@ interface TactileShellProps {
   bg: string;
   border: string;
   bevel: string;
+  totalHeight?: number;
+  faceHeight?: number;
   style?: object;
   accessibilityLabel: string;
   onPress: () => void;
@@ -223,6 +225,8 @@ const TactileShell = React.memo(function TactileShell({
   bg,
   border,
   bevel,
+  totalHeight,
+  faceHeight,
   style,
   accessibilityLabel,
   onPress,
@@ -235,7 +239,13 @@ const TactileShell = React.memo(function TactileShell({
   });
 
   return (
-    <View style={[styles.keyWell, { backgroundColor: ledge }]}>
+    <View
+      style={[
+        styles.keyWell,
+        { backgroundColor: ledge },
+        typeof totalHeight === 'number' && { height: totalHeight },
+      ]}
+    >
       <Animated.View style={{ transform: [{ translateY }] }}>
         <Pressable
           onPressIn={() => {
@@ -262,6 +272,7 @@ const TactileShell = React.memo(function TactileShell({
           style={[
             styles.cardBase,
             style,
+            typeof faceHeight === 'number' && { height: faceHeight },
             {
               backgroundColor: bg,
               borderColor: border,
@@ -318,8 +329,9 @@ export function ModeLaunchGrid({
 
   const emerald = isDark ? '#4C9A7A' : '#2D6E52';
   const amber = isDark ? '#E8A530' : '#C97B0E';
-  const squareH = compact ? 136 : 156;
-  const blitzH = compact ? 94 : 104;
+  const squareH = compact ? 142 : 162;
+  const squareWellH = squareH + 4.5;
+  const blitzH = compact ? 92 : 102;
   const knightAccent = isDark ? '#A8483E' : '#E07A6E';
 
   return (
@@ -333,22 +345,23 @@ export function ModeLaunchGrid({
         </View>
 
         <View style={styles.row}>
-          {/* Ranked PYQ — bold live Elo anchor + clean Knitted Knight silhouette */}
+          {/* Ranked PYQ — clean symmetrical vertical hero card (warm parchment kept!) */}
           <View style={styles.halfSlot}>
             <TactileShell
               ledge={rankedC.ledge}
               bg={rankedC.bg}
               border={rankedC.border}
               bevel={rankedC.bevel}
+              totalHeight={squareWellH}
+              faceHeight={squareH}
               style={[
                 styles.squareCard,
                 compact && styles.squareCardCompact,
-                { height: squareH },
               ]}
               accessibilityLabel="Ranked PYQ, affects your Elo rating"
               onPress={() => onSelectMode(rankedMode)}
             >
-              <View style={styles.topRow}>
+              <View style={styles.pairedTopRow}>
                 <Text
                   style={[
                     styles.pill,
@@ -362,54 +375,37 @@ export function ModeLaunchGrid({
                 >
                   +Elo
                 </Text>
+                <Text style={[styles.topMetric, { color: knightAccent }]}>
+                  {typeof liveElo === 'number'
+                    ? liveElo.toLocaleString('en-US')
+                    : '1,480'}
+                </Text>
               </View>
 
-              <View style={styles.rankedMidRow}>
-                <View style={styles.rankedStatCol}>
-                  <Text
-                    style={[
-                      styles.rankedEloNum,
-                      compact && styles.rankedEloNumCompact,
-                      { color: rankedC.title },
-                    ]}
-                    numberOfLines={1}
-                    adjustsFontSizeToFit
-                    minimumFontScale={0.78}
-                  >
-                    {typeof liveElo === 'number'
-                      ? liveElo.toLocaleString('en-US')
-                      : '1,480'}
-                  </Text>
-                  <Text style={[styles.rankedEloLabel, { color: knightAccent }]}>
-                    RATING
-                  </Text>
-                </View>
-
-                <View style={[styles.knightWrap, compact && styles.knightWrapCompact]} pointerEvents="none">
-                  <Svg
-                    width={68}
-                    height={14}
-                    viewBox="0 0 68 14"
-                    style={styles.knightShadow}
-                  >
-                    <Ellipse
-                      cx={36}
-                      cy={7}
-                      rx={19}
-                      ry={3.8}
-                      fill={isDark ? '#141215' : '#000000'}
-                      fillOpacity={isDark ? 0.16 : 0.42}
-                    />
-                  </Svg>
-                  <Image
-                    source={KNIGHT_IMG}
-                    resizeMode="contain"
-                    style={[
-                      styles.knightImg,
-                      compact && styles.knightImgCompact,
-                    ]}
+              <View style={styles.knightStage} pointerEvents="none">
+                <Svg
+                  width={84}
+                  height={16}
+                  viewBox="0 0 84 16"
+                  style={styles.knightShadow}
+                >
+                  <Ellipse
+                    cx={42}
+                    cy={8}
+                    rx={22}
+                    ry={4.2}
+                    fill={isDark ? '#141215' : '#000000'}
+                    fillOpacity={isDark ? 0.16 : 0.42}
                   />
-                </View>
+                </Svg>
+                <Image
+                  source={KNIGHT_IMG}
+                  resizeMode="contain"
+                  style={[
+                    styles.knightImg,
+                    compact && styles.knightImgCompact,
+                  ]}
+                />
               </View>
 
               <View style={styles.bottomBlock}>
@@ -433,22 +429,23 @@ export function ModeLaunchGrid({
             </TactileShell>
           </View>
 
-          {/* Free Practice — clean minimal peer avatars + live dot (zero cartoon bubbles) */}
+          {/* Free Practice — exact matched sibling card */}
           <View style={styles.halfSlot}>
             <TactileShell
               ledge={freeC.ledge}
               bg={freeC.bg}
               border={freeC.border}
               bevel={freeC.bevel}
+              totalHeight={squareWellH}
+              faceHeight={squareH}
               style={[
                 styles.squareCard,
                 compact && styles.squareCardCompact,
-                { height: squareH },
               ]}
               accessibilityLabel="Free Practice, no Elo, solo or room 142"
               onPress={() => onSelectMode(freeMode)}
             >
-              <View style={styles.topRow}>
+              <View style={styles.pairedTopRow}>
                 <Text
                   style={[
                     styles.pill,
@@ -460,9 +457,17 @@ export function ModeLaunchGrid({
                 >
                   No Elo
                 </Text>
+                <View style={styles.liveChip}>
+                  <View
+                    style={[styles.liveDot, { backgroundColor: emerald }]}
+                  />
+                  <Text style={[styles.liveCount, { color: emerald }]}>
+                    12
+                  </Text>
+                </View>
               </View>
 
-              <View style={styles.peerCluster}>
+              <View style={styles.peerStage}>
                 <View style={styles.avatarRow}>
                   {[
                     { ch: 'A', bg: isDark ? '#2B3A34' : '#DCE9E2' },
@@ -491,14 +496,9 @@ export function ModeLaunchGrid({
                     </View>
                   ))}
                 </View>
-                <View style={styles.liveRow}>
-                  <View
-                    style={[styles.liveDot, { backgroundColor: emerald }]}
-                  />
-                  <Text style={[styles.liveText, { color: freeC.sub }]}>
-                    Room #142
-                  </Text>
-                </View>
+                <Text style={[styles.roomText, { color: freeC.sub }]}>
+                  Room #142
+                </Text>
               </View>
 
               <View style={styles.bottomBlock}>
@@ -542,10 +542,11 @@ export function ModeLaunchGrid({
               bg={miniC.bg}
               border={miniC.border}
               bevel={miniC.bevel}
+              totalHeight={squareWellH}
+              faceHeight={squareH}
               style={[
                 styles.squareCard,
                 compact && styles.squareCardCompact,
-                { height: squareH },
               ]}
               accessibilityLabel="15 minute Mini Mock, 25 questions, affects Elo"
               onPress={() => onSelectMode(miniMock)}
@@ -605,10 +606,11 @@ export function ModeLaunchGrid({
               bg={rapidC.bg}
               border={rapidC.border}
               bevel={rapidC.bevel}
+              totalHeight={squareWellH}
+              faceHeight={squareH}
               style={[
                 styles.squareCard,
                 compact && styles.squareCardCompact,
-                { height: squareH },
               ]}
               accessibilityLabel="5 minute Rapid Mock, 10 questions, affects Elo"
               onPress={() => onSelectMode(rapidMock)}
@@ -803,95 +805,78 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
 
-  /* Ranked PYQ balanced Elo + Knight interior */
-  rankedMidRow: {
+  /* Ranked PYQ clean vertical hero interior */
+  pairedTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 4,
+    zIndex: 2,
   },
-  rankedStatCol: {
-    flex: 1,
-    gap: 1,
-    minWidth: 0,
-  },
-  rankedEloNum: {
+  topMetric: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 23,
-    lineHeight: 26,
-    letterSpacing: -0.9,
+    fontSize: 12.5,
     fontVariant: ['tabular-nums'],
+    letterSpacing: -0.2,
   },
-  rankedEloNumCompact: {
-    fontSize: 20,
-    lineHeight: 23,
-  },
-  rankedEloLabel: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 8.5,
-    letterSpacing: 1.15,
-  },
-  knightWrap: {
-    width: 68,
-    height: 68,
+  knightStage: {
+    flex: 1,
     alignItems: 'center',
-    justifyContent: 'flex-end',
-    marginRight: -4,
-  },
-  knightWrapCompact: {
-    width: 56,
-    height: 56,
-    marginRight: -2,
+    justifyContent: 'center',
+    marginLeft: 6, // optical offset for left-side spear
   },
   knightShadow: {
     position: 'absolute',
-    bottom: 0,
+    bottom: 2,
   },
   knightImg: {
-    width: 66,
-    height: 66,
-    marginBottom: 2,
+    width: 72,
+    height: 72,
   },
   knightImgCompact: {
-    width: 54,
-    height: 54,
-    marginBottom: 2,
+    width: 60,
+    height: 60,
   },
 
-  /* Free Practice minimal real avatar stack */
-  peerCluster: {
-    gap: 5,
-    marginVertical: 4,
+  /* Free Practice matched sibling interior */
+  liveChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4.5,
+  },
+  liveCount: {
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontSize: 12,
+    fontVariant: ['tabular-nums'],
+  },
+  peerStage: {
+    flex: 1,
+    justifyContent: 'center',
+    gap: 6,
   },
   avatarRow: {
     flexDirection: 'row',
     alignItems: 'center',
   },
   peerDot: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
     borderWidth: 2,
     alignItems: 'center',
     justifyContent: 'center',
   },
   peerLetter: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 10,
-  },
-  liveRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
+    fontSize: 11,
   },
   liveDot: {
     width: 5.5,
     height: 5.5,
     borderRadius: 2.75,
   },
-  liveText: {
+  roomText: {
     fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontSize: 10.5,
+    fontSize: 11.5,
     fontVariant: ['tabular-nums'],
   },
 
