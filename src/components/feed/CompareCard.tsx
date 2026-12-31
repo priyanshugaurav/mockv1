@@ -103,7 +103,6 @@ interface CompareCardProps {
   metaTrailing?: React.ReactNode;
   toolbarSlot?: React.ReactNode;
   interactionHeight?: number;
-  pinHeaderTop?: boolean;
 }
 
 /**
@@ -118,7 +117,6 @@ export const CompareCard = React.memo(function CompareCard({
   metaTrailing,
   toolbarSlot,
   interactionHeight,
-  pinHeaderTop = false,
 }: CompareCardProps) {
   const palette = useMemo(() => getGamePalette(theme), [theme]);
 
@@ -164,150 +162,22 @@ export const CompareCard = React.memo(function CompareCard({
 
   const isSplit = toolbarSlot !== undefined && interactionHeight !== undefined;
 
-  const renderMeta = () => (
-    <View style={styles.metaRow}>
-      <Text style={[styles.typeBadge, { color: palette.terracotta }]}>
-        COMPARE
-      </Text>
-      <Text style={[styles.metaDot, { color: palette.textMuted }]}>·</Text>
-      <Text
-        style={[styles.tagText, { color: palette.textSecondary }]}
-        numberOfLines={1}
-      >
-        {card.tag}
-      </Text>
-      {metaTrailing}
-    </View>
-  );
-
-  const renderInteractive = () => (
-    <>
-      {/* Side-by-Side Expression Cards */}
-      <View style={styles.compareRow}>
-        <View
-          style={[
-            styles.exprCard,
-            { backgroundColor: palette.cardBg, borderColor: palette.cardBorder },
-          ]}
-        >
-          <Text style={[styles.exprEyebrow, { color: palette.textMuted }]}>
-            LEFT
-          </Text>
-          <Text
-            style={[styles.exprValue, { color: palette.textPrimary }]}
-            adjustsFontSizeToFit
-            numberOfLines={2}
-          >
-            {card.leftExpr}
-          </Text>
-        </View>
-
-        <View
-          style={[
-            styles.centerSymbol,
-            {
-              backgroundColor: graded
-                ? picked === card.answer || isCompleted
-                  ? palette.emeraldBg
-                  : palette.errorBg
-                : palette.cardBg,
-              borderColor: graded
-                ? picked === card.answer || isCompleted
-                  ? palette.emerald
-                  : palette.error
-                : palette.cardBorder,
-            },
-          ]}
-        >
-          <Text
-            style={[
-              styles.centerSymbolText,
-              {
-                color: graded
-                  ? picked === card.answer || isCompleted
-                    ? palette.emerald
-                    : palette.error
-                  : palette.textMuted,
-              },
-            ]}
-          >
-            {graded ? card.answer : '?'}
-          </Text>
-        </View>
-
-        <View
-          style={[
-            styles.exprCard,
-            { backgroundColor: palette.cardBg, borderColor: palette.cardBorder },
-          ]}
-        >
-          <Text style={[styles.exprEyebrow, { color: palette.textMuted }]}>
-            RIGHT
-          </Text>
-          <Text
-            style={[styles.exprValue, { color: palette.textPrimary }]}
-            adjustsFontSizeToFit
-            numberOfLines={2}
-          >
-            {card.rightExpr}
-          </Text>
-        </View>
-      </View>
-
-      {/* 3 Oversized Thumb Buttons */}
-      <View style={styles.operatorsRow}>
-        {OPERATORS.map((op) => {
-          const state = !graded
-            ? 'idle'
-            : op === card.answer
-              ? 'correct'
-              : picked === op
-                ? 'wrong'
-                : 'dim';
-
-          return (
-            <OpButton
-              key={op}
-              op={op}
-              state={state}
-              disabled={graded}
-              shakeKey={shakeTicks[op] ?? 0}
-              snapKey={snapTicks[op] ?? 0}
-              palette={palette}
-              onPress={() => handlePick(op)}
-            />
-          );
-        })}
-      </View>
-
-      <Text style={[styles.hintText, { color: palette.textMuted }]}>
-        {graded
-          ? `${card.leftExpr}  ${card.answer}  ${card.rightExpr}`
-          : 'Tap the true relation'}
-      </Text>
-    </>
-  );
-
-  if (pinHeaderTop && !isSplit) {
-    return (
-      <View style={styles.rootPinned}>
-        {renderMeta()}
-        <View style={styles.pinnedBody}>
-          {card.prompt ? (
-            <Text style={[styles.prompt, { color: palette.textPrimary }]}>
-              {card.prompt}
-            </Text>
-          ) : null}
-          {renderInteractive()}
-        </View>
-      </View>
-    );
-  }
-
   return (
     <View style={[styles.root, isSplit && styles.rootSplit]}>
       <View style={isSplit ? styles.promptStage : styles.inlineStage}>
-        {renderMeta()}
+        <View style={styles.metaRow}>
+          <Text style={[styles.typeBadge, { color: palette.terracotta }]}>
+            COMPARE
+          </Text>
+          <Text style={[styles.metaDot, { color: palette.textMuted }]}>·</Text>
+          <Text
+            style={[styles.tagText, { color: palette.textSecondary }]}
+            numberOfLines={1}
+          >
+            {card.tag}
+          </Text>
+          {metaTrailing}
+        </View>
 
         {card.prompt ? (
           <Text style={[styles.prompt, { color: palette.textPrimary }]}>
@@ -325,7 +195,109 @@ export const CompareCard = React.memo(function CompareCard({
             : styles.inlineBody
         }
       >
-        {renderInteractive()}
+        {/* Side-by-Side Expression Cards */}
+        <View style={styles.compareRow}>
+          <View
+            style={[
+              styles.exprCard,
+              { backgroundColor: palette.cardBg, borderColor: palette.cardBorder },
+            ]}
+          >
+            <Text style={[styles.exprEyebrow, { color: palette.textMuted }]}>
+              LEFT
+            </Text>
+            <Text
+              style={[styles.exprValue, { color: palette.textPrimary }]}
+              adjustsFontSizeToFit
+              numberOfLines={2}
+            >
+              {card.leftExpr}
+            </Text>
+          </View>
+
+          <View
+            style={[
+              styles.centerSymbol,
+              {
+                backgroundColor: graded
+                  ? picked === card.answer || isCompleted
+                    ? palette.emeraldBg
+                    : palette.errorBg
+                  : palette.cardBg,
+                borderColor: graded
+                  ? picked === card.answer || isCompleted
+                    ? palette.emerald
+                    : palette.error
+                  : palette.cardBorder,
+              },
+            ]}
+          >
+            <Text
+              style={[
+                styles.centerSymbolText,
+                {
+                  color: graded
+                    ? picked === card.answer || isCompleted
+                      ? palette.emerald
+                      : palette.error
+                    : palette.textMuted,
+                },
+              ]}
+            >
+              {graded ? card.answer : '?'}
+            </Text>
+          </View>
+
+          <View
+            style={[
+              styles.exprCard,
+              { backgroundColor: palette.cardBg, borderColor: palette.cardBorder },
+            ]}
+          >
+            <Text style={[styles.exprEyebrow, { color: palette.textMuted }]}>
+              RIGHT
+            </Text>
+            <Text
+              style={[styles.exprValue, { color: palette.textPrimary }]}
+              adjustsFontSizeToFit
+              numberOfLines={2}
+            >
+              {card.rightExpr}
+            </Text>
+          </View>
+        </View>
+
+        {/* 3 Oversized Thumb Buttons */}
+        <View style={styles.operatorsRow}>
+          {OPERATORS.map((op) => {
+            const state = !graded
+              ? 'idle'
+              : op === card.answer
+                ? 'correct'
+                : picked === op
+                  ? 'wrong'
+                  : 'dim';
+
+            return (
+              <OpButton
+                key={op}
+                op={op}
+                state={state}
+                disabled={graded}
+                shakeKey={shakeTicks[op] ?? 0}
+                snapKey={snapTicks[op] ?? 0}
+                palette={palette}
+                onPress={() => handlePick(op)}
+              />
+            );
+          })}
+        </View>
+
+        <Text style={[styles.hintText, { color: palette.textMuted }]}>
+          {graded
+            ? `${card.leftExpr}  ${card.answer}  ${card.rightExpr}`
+            : 'Tap the true relation'}
+        </Text>
       </View>
     </View>
   );
@@ -340,15 +312,6 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 0,
     justifyContent: 'space-between',
-  },
-  rootPinned: {
-    flex: 1,
-    width: '100%',
-  },
-  pinnedBody: {
-    flex: 1,
-    justifyContent: 'center',
-    gap: 14,
   },
   inlineStage: {
     gap: 12,

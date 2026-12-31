@@ -157,7 +157,6 @@ interface SpotMistakeCardProps {
   metaTrailing?: React.ReactNode;
   toolbarSlot?: React.ReactNode;
   interactionHeight?: number;
-  pinHeaderTop?: boolean;
 }
 
 /**
@@ -173,7 +172,6 @@ export const SpotMistakeCard = React.memo(function SpotMistakeCard({
   metaTrailing,
   toolbarSlot,
   interactionHeight,
-  pinHeaderTop = false,
 }: SpotMistakeCardProps) {
   const palette = useMemo(() => getGamePalette(theme), [theme]);
 
@@ -232,91 +230,22 @@ export const SpotMistakeCard = React.memo(function SpotMistakeCard({
 
   const isSplit = toolbarSlot !== undefined && interactionHeight !== undefined;
 
-  const renderMeta = () => (
-    <View style={styles.metaRow}>
-      <Text style={[styles.typeBadge, { color: palette.terracotta }]}>
-        SPOT MISTAKE
-      </Text>
-      <Text style={[styles.metaDot, { color: palette.textMuted }]}>·</Text>
-      <Text
-        style={[styles.tagText, { color: palette.textSecondary }]}
-        numberOfLines={1}
-      >
-        {card.tag}
-      </Text>
-      {metaTrailing}
-    </View>
-  );
-
-  const renderBody = () => (
-    <>
-      <View style={styles.stepsStack}>
-        {card.steps.map((step, idx) => {
-          const state =
-            (resolved || isCompleted) && step.isWrong
-              ? 'revealed_bug'
-              : wrongPicks.has(step.id)
-                ? 'wrong_pick'
-                : 'idle';
-
-          return (
-            <StepRow
-              key={step.id}
-              step={step}
-              index={idx}
-              state={state}
-              disabled={resolved || isCompleted || wrongPicks.has(step.id)}
-              shakeKey={shakeTicks[step.id] ?? 0}
-              palette={palette}
-              onPress={() => handleTapStep(step)}
-            />
-          );
-        })}
-      </View>
-
-      <Text
-        style={[
-          styles.hintText,
-          {
-            color: resolved
-              ? wrongPicks.size === 0
-                ? palette.emerald
-                : palette.textSecondary
-              : wrongPicks.size === 1
-                ? palette.error
-                : palette.textMuted,
-          },
-        ]}
-      >
-        {resolved
-          ? wrongPicks.size === 0
-            ? 'Sharp catch'
-            : 'Added to Mistakes for review'
-          : wrongPicks.size === 1
-            ? 'That step is valid — 1 try left'
-            : 'Tap the broken step'}
-      </Text>
-    </>
-  );
-
-  if (pinHeaderTop && !isSplit) {
-    return (
-      <View style={styles.rootPinned}>
-        {renderMeta()}
-        <View style={styles.pinnedBody}>
-          <Text style={[styles.question, { color: palette.textPrimary }]}>
-            {card.question}
-          </Text>
-          {renderBody()}
-        </View>
-      </View>
-    );
-  }
-
   return (
     <View style={[styles.root, isSplit && styles.rootSplit]}>
       <View style={isSplit ? styles.promptStage : styles.inlineStage}>
-        {renderMeta()}
+        <View style={styles.metaRow}>
+          <Text style={[styles.typeBadge, { color: palette.terracotta }]}>
+            SPOT MISTAKE
+          </Text>
+          <Text style={[styles.metaDot, { color: palette.textMuted }]}>·</Text>
+          <Text
+            style={[styles.tagText, { color: palette.textSecondary }]}
+            numberOfLines={1}
+          >
+            {card.tag}
+          </Text>
+          {metaTrailing}
+        </View>
 
         <Text style={[styles.question, { color: palette.textPrimary }]}>
           {card.question}
@@ -332,7 +261,52 @@ export const SpotMistakeCard = React.memo(function SpotMistakeCard({
             : styles.inlineBody
         }
       >
-        {renderBody()}
+        <View style={styles.stepsStack}>
+          {card.steps.map((step, idx) => {
+            const state =
+              (resolved || isCompleted) && step.isWrong
+                ? 'revealed_bug'
+                : wrongPicks.has(step.id)
+                  ? 'wrong_pick'
+                  : 'idle';
+
+            return (
+              <StepRow
+                key={step.id}
+                step={step}
+                index={idx}
+                state={state}
+                disabled={resolved || isCompleted || wrongPicks.has(step.id)}
+                shakeKey={shakeTicks[step.id] ?? 0}
+                palette={palette}
+                onPress={() => handleTapStep(step)}
+              />
+            );
+          })}
+        </View>
+
+        <Text
+          style={[
+            styles.hintText,
+            {
+              color: resolved
+                ? wrongPicks.size === 0
+                  ? palette.emerald
+                  : palette.textSecondary
+                : wrongPicks.size === 1
+                  ? palette.error
+                  : palette.textMuted,
+            },
+          ]}
+        >
+          {resolved
+            ? wrongPicks.size === 0
+              ? 'Sharp catch'
+              : 'Added to Mistakes for review'
+            : wrongPicks.size === 1
+              ? 'That step is valid — 1 try left'
+              : 'Tap the broken step'}
+        </Text>
       </View>
     </View>
   );
@@ -347,15 +321,6 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 0,
     justifyContent: 'space-between',
-  },
-  rootPinned: {
-    flex: 1,
-    width: '100%',
-  },
-  pinnedBody: {
-    flex: 1,
-    justifyContent: 'center',
-    gap: 12,
   },
   inlineStage: {
     gap: 12,

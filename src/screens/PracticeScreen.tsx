@@ -24,6 +24,7 @@ import {
   Hash,
   MessageCircle,
   ShieldCheck,
+  SlidersHorizontal,
 } from 'lucide-react-native';
 import { CelebrationData, DopamineBadge } from '../components/DopamineBadge';
 import { CharacterMascot } from '../components/CharacterMascot';
@@ -33,11 +34,6 @@ import {
   EloFlipTicker,
   PracticeFlipEvent,
 } from '../components/feed/EloFlipTicker';
-import {
-  FeedToolboxBackdrop,
-  FeedToolboxPopover,
-  ToolboxTriggerButton,
-} from '../components/feed/FeedToolboxPopover';
 import { GameSolutionSheet } from '../components/feed/GameSolutionSheet';
 import {
   PeerAvatarStack,
@@ -83,7 +79,7 @@ import {
 } from '../types/feedCards';
 import { feedCardToStatsQuestion } from '../utils/feedCardAdapter';
 import { buildFeedQueue } from '../utils/feedQueue';
-import { hapticSuccess, hapticWarning } from '../utils/haptics';
+import { hapticLight, hapticSuccess, hapticWarning } from '../utils/haptics';
 
 interface ReelQuestionInstance {
   instanceKey: string;
@@ -94,6 +90,18 @@ interface ReelQuestionInstance {
 type PagerIndex = 0 | 1 | 2;
 
 const OPTION_LETTERS = ['A', 'B', 'C', 'D'] as const;
+
+const ROTATION_OPTIONS: { key: FeedRotationMode; label: string }[] = [
+  { key: 'mix', label: 'Mix' },
+  { key: 'pyq', label: 'PYQ' },
+  { key: 'drills', label: 'Drills' },
+];
+
+const LANG_OPTIONS: { key: LangCode; label: string }[] = [
+  { key: 'HIN', label: 'HIN' },
+  { key: 'ENG', label: 'ENG' },
+  { key: 'HING', label: 'HING' },
+];
 
 const ALL_PYQ_CARDS: PyqMcqCard[] = PRACTICE_QUESTIONS.map((q) => ({
   ...q,
@@ -760,16 +768,14 @@ export function PracticeScreen({
   }, []);
 
   useEffect(() => {
-    if (isFeed) return;
+    const isOpen = isFeed ? toolboxOpen : langPopoverOpen;
     Animated.timing(langPopoverAnim, {
-      toValue: langPopoverOpen ? 1 : 0,
-      duration: langPopoverOpen ? 135 : 90,
-      easing: langPopoverOpen
-        ? Easing.bezier(0.22, 1, 0.36, 1)
-        : Easing.in(Easing.cubic),
+      toValue: isOpen ? 1 : 0,
+      duration: isOpen ? 135 : 90,
+      easing: isOpen ? Easing.bezier(0.22, 1, 0.36, 1) : Easing.in(Easing.cubic),
       useNativeDriver: true,
     }).start();
-  }, [isFeed, langPopoverAnim, langPopoverOpen]);
+  }, [isFeed, langPopoverAnim, langPopoverOpen, toolboxOpen]);
 
   const enabledChapterIds = useMemo(() => {
     const ids = new Set<string>();
@@ -1232,14 +1238,6 @@ export function PracticeScreen({
     }
   }, [filteredGamePool.length, filteredMcqPool.length, isFeed]);
 
-  const handleToggleToolbox = useCallback(() => {
-    setToolboxOpen((v) => !v);
-  }, []);
-
-  const handleCloseToolbox = useCallback(() => {
-    setToolboxOpen(false);
-  }, []);
-
   const handleOpenRoomChat = useCallback(() => {
     setLangPopoverOpen(false);
     setToolboxOpen(false);
@@ -1494,11 +1492,18 @@ export function PracticeScreen({
             },
           ]}
         >
-          {isFeed ? (
-            <FeedToolboxBackdrop
-              open={toolboxOpen}
-              theme={theme}
-              onClose={handleCloseToolbox}
+          {isFeed && toolboxOpen ? (
+            <Pressable
+              style={[
+                StyleSheet.absoluteFill,
+                styles.toolboxDismissBackdrop,
+                {
+                  backgroundColor: theme.isDark
+                    ? 'rgba(0, 0, 0, 0.24)'
+                    : 'rgba(30, 27, 24, 0.08)',
+                },
+              ]}
+              onPress={() => setToolboxOpen(false)}
             />
           ) : null}
 
@@ -1658,12 +1663,32 @@ export function PracticeScreen({
                       />
                     </ScaleButton>
 
-                    {/* Matching Rounded-Square Toolbox Button (morphs Sliders ↔ X) */}
-                    <ToolboxTriggerButton
-                      open={toolboxOpen}
-                      theme={theme}
-                      onPress={handleToggleToolbox}
-                    />
+                    {/* Matching Rounded-Square Toolbox Button */}
+                    <ScaleButton
+                      style={[
+                        styles.toolboxCircle,
+                        {
+                          backgroundColor: toolboxOpen
+                            ? theme.accentCrimson
+                            : theme.isDark
+                              ? '#18181D'
+                              : '#FAF8F4',
+                          borderColor: toolboxOpen
+                            ? theme.accentCrimson
+                            : theme.isDark
+                              ? '#2D2C35'
+                              : '#D9D1C7',
+                        },
+                      ]}
+                      onPress={() => setToolboxOpen((v) => !v)}
+                      accessibilityLabel="Open feed mode and language toolbox"
+                    >
+                      <SlidersHorizontal
+                        size={15.5}
+                        color={toolboxOpen ? '#FAF8F4' : theme.textPrimary}
+                        strokeWidth={2.2}
+                      />
+                    </ScaleButton>
                   </>
                 ) : (
                   <>
@@ -1755,17 +1780,132 @@ export function PracticeScreen({
               </View>
             </View>
 
-            {/* Popover: Reanimated Toolbox in FEED (stays open on selection) or LanguageSwitcher in Arena */}
+            {/* Popover: Toolbox in FEED (Mix/PYQ/Drills + Language) or LanguageSwitcher in Arena */}
             {isFeed ? (
-              <FeedToolboxPopover
-                open={toolboxOpen}
-                theme={theme}
-                rotationMode={rotationMode}
-                language={language}
-                onChangeRotationMode={handleChangeRotationMode}
-                onLanguageChange={onLanguageChange}
-                onClose={handleCloseToolbox}
-              />
+              <Animated.View
+                pointerEvents={toolboxOpen ? 'auto' : 'none'}
+                style={[
+                  styles.toolboxPopover,
+                  {
+                    backgroundColor: theme.isDark ? '#16161B' : '#FAF8F4',
+                    borderColor: theme.isDark ? '#2B2932' : '#D9D1C7',
+                    opacity: langPopoverAnim,
+                    transform: [
+                      { translateY: langPopoverTranslateY },
+                      { scale: langPopoverScale },
+                    ],
+                  },
+                ]}
+              >
+                <View style={styles.toolboxSection}>
+                  <Text style={[styles.toolboxEyebrow, { color: theme.textMuted }]}>
+                    FEED MODE
+                  </Text>
+                  <View
+                    style={[
+                      styles.toolboxSegmentRow,
+                      {
+                        backgroundColor: theme.isDark
+                          ? 'rgba(255, 255, 255, 0.045)'
+                          : 'rgba(30, 27, 24, 0.05)',
+                        borderColor: theme.border,
+                      },
+                    ]}
+                  >
+                    {ROTATION_OPTIONS.map((opt) => {
+                      const active = rotationMode === opt.key;
+                      return (
+                        <Pressable
+                          key={opt.key}
+                          onPress={() => {
+                            hapticLight();
+                            handleChangeRotationMode(opt.key);
+                            setToolboxOpen(false);
+                          }}
+                          style={({ pressed }) => [
+                            styles.toolboxSegmentBtn,
+                            active && { backgroundColor: theme.accentCrimson },
+                            pressed && !active && { opacity: 0.7 },
+                          ]}
+                          accessibilityRole="tab"
+                          accessibilityState={{ selected: active }}
+                        >
+                          <Text
+                            style={[
+                              styles.toolboxSegmentLabel,
+                              {
+                                color: active ? '#FAF8F4' : theme.textSecondary,
+                              },
+                            ]}
+                          >
+                            {opt.label}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+
+                <View
+                  style={[
+                    styles.toolboxDivider,
+                    {
+                      backgroundColor: theme.isDark
+                        ? 'rgba(255, 255, 255, 0.08)'
+                        : 'rgba(30, 27, 24, 0.08)',
+                    },
+                  ]}
+                />
+
+                <View style={styles.toolboxSection}>
+                  <Text style={[styles.toolboxEyebrow, { color: theme.textMuted }]}>
+                    LANGUAGE
+                  </Text>
+                  <View
+                    style={[
+                      styles.toolboxSegmentRow,
+                      {
+                        backgroundColor: theme.isDark
+                          ? 'rgba(255, 255, 255, 0.045)'
+                          : 'rgba(30, 27, 24, 0.05)',
+                        borderColor: theme.border,
+                      },
+                    ]}
+                  >
+                    {LANG_OPTIONS.map((opt) => {
+                      const active = language === opt.key;
+                      return (
+                        <Pressable
+                          key={opt.key}
+                          onPress={() => {
+                            hapticLight();
+                            onLanguageChange(opt.key);
+                            setToolboxOpen(false);
+                          }}
+                          style={({ pressed }) => [
+                            styles.toolboxSegmentBtn,
+                            active && { backgroundColor: theme.accentCrimson },
+                            pressed && !active && { opacity: 0.7 },
+                          ]}
+                          accessibilityRole="tab"
+                          accessibilityState={{ selected: active }}
+                        >
+                          <Text
+                            style={[
+                              styles.toolboxSegmentLabel,
+                              {
+                                color: active ? '#FAF8F4' : theme.textSecondary,
+                              },
+                            ]}
+                          >
+                            {opt.label}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+              </Animated.View>
             ) : (
               <Animated.View
                 pointerEvents={langPopoverOpen ? 'auto' : 'none'}
@@ -2078,6 +2218,59 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     letterSpacing: -0.1,
     fontVariant: ['tabular-nums'],
+  },
+  toolboxCircle: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  toolboxDismissBackdrop: {
+    zIndex: 18,
+  },
+  toolboxPopover: {
+    position: 'absolute',
+    top: 44,
+    right: 20,
+    width: 244,
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 13,
+    gap: 11,
+    zIndex: 40,
+    transformOrigin: 'top right',
+  },
+  toolboxSection: {
+    gap: 7,
+  },
+  toolboxEyebrow: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 10,
+    letterSpacing: 1.2,
+  },
+  toolboxSegmentRow: {
+    flexDirection: 'row',
+    borderRadius: 11,
+    borderWidth: 1,
+    padding: 3,
+    gap: 3,
+  },
+  toolboxSegmentBtn: {
+    flex: 1,
+    paddingVertical: 7,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  toolboxSegmentLabel: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 12,
+  },
+  toolboxDivider: {
+    height: StyleSheet.hairlineWidth,
+    width: '100%',
   },
   metaTrailingRow: {
     flexDirection: 'row',

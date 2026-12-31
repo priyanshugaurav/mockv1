@@ -629,13 +629,13 @@ export const PeerChatSheet = React.memo(function PeerChatSheet({
                         styles.bubble,
                         msg.isMe
                           ? {
-                              backgroundColor: myBubbleBg,
-                              borderColor: myBubbleBorder,
-                            }
+                            backgroundColor: myBubbleBg,
+                            borderColor: myBubbleBorder,
+                          }
                           : {
-                              backgroundColor: cardBg,
-                              borderColor: cardBorder,
-                            },
+                            backgroundColor: cardBg,
+                            borderColor: cardBorder,
+                          },
                       ]}
                     >
                       <Text
