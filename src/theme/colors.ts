@@ -1,21 +1,178 @@
 export type AccentPresetId =
-  | 'terracotta' // Refined warm terracotta (#CC6D62)
-  | 'amber'      // Signal Amber (#E8A530) — Calc Blitz warmth
-  | 'emerald'    // Arena Emerald (#4C9A7A) — Rank calm
-  | 'cobalt'     // Slate Cobalt (#5B8CFF) — crisp tech blue
-  | 'coral'      // Signal Coral (#E06B58) — energetic warm pop
-  | 'violet';    // Iris Violet (#9B84F5) — sleek evening glow
+  | 'amber'      // Braun Signal Amber (Calc Blitz warmth)
+  | 'emerald'    // Matte Arena Sage-Emerald (Rank calm)
+  | 'cobalt'     // Electric Slate Cobalt (crisp modern tech)
+  | 'coral'      // Warm Signal Coral (fresh energetic pop)
+  | 'violet'     // Soft Iris Violet (evening dark-mode glow)
+  | 'terracotta'; // Original muted terracotta-brown
 
 /**
  * Switch the app's primary accent color in ONE line.
- * Try: 'terracotta' | 'amber' | 'emerald' | 'cobalt' | 'coral' | 'violet'
+ * Try: 'amber' | 'emerald' | 'cobalt' | 'coral' | 'violet' | 'terracotta'
  */
 export const ACTIVE_ACCENT: AccentPresetId = 'terracotta';
+
+export type CtaSurfaceId =
+  | 'cream'         // Warm parchment keycap (Calc Blitz default)
+  | 'sandstone'     // Softer muted taupe stone
+  | 'obsidian'      // Sleek matte dark keycap (minimal dark mode)
+  | 'charcoal_warm' // Warm espresso charcoal
+  | 'terracotta'    // Deep muted terracotta (matches Rank green weight)
+  | 'sage';         // Deep muted sage-emerald (Rank-style tone)
+
+/**
+ * Switch the Home "Start Practice" button background in ONE line.
+ * Try: 'cream' | 'sandstone' | 'obsidian' | 'charcoal_warm' | 'terracotta' | 'sage'
+ */
+export const ACTIVE_CTA_SURFACE: CtaSurfaceId = 'cream';
+
+export interface CtaSurfaceTokens {
+  bg: string;
+  ledge: string;
+  border: string;
+  ink: string;
+  muted: string;
+  arrowBg: string;
+  isLightFace: boolean;
+}
+
+export const CTA_SURFACE_PRESETS: Record<
+  CtaSurfaceId,
+  { label: string; dark: CtaSurfaceTokens; light: CtaSurfaceTokens }
+> = {
+  cream: {
+    label: 'Warm Parchment',
+    dark: {
+      bg: '#EFECE6',
+      ledge: '#B7AEA0',
+      border: '#E2DBD0',
+      ink: '#141215',
+      muted: '#6C655D',
+      arrowBg: 'rgba(20, 18, 21, 0.1)',
+      isLightFace: true,
+    },
+    light: {
+      bg: '#1E1B18',
+      ledge: '#090807',
+      border: '#2D2926',
+      ink: '#FAF8F4',
+      muted: '#A8A29E',
+      arrowBg: 'rgba(250, 248, 244, 0.14)',
+      isLightFace: false,
+    },
+  },
+  sandstone: {
+    label: 'Muted Sandstone',
+    dark: {
+      bg: '#D8CFC2',
+      ledge: '#9E9384',
+      border: '#C7BCB0',
+      ink: '#181512',
+      muted: '#5D554B',
+      arrowBg: 'rgba(24, 21, 18, 0.1)',
+      isLightFace: true,
+    },
+    light: {
+      bg: '#3B342E',
+      ledge: '#1F1B17',
+      border: '#4D443D',
+      ink: '#FAF6F0',
+      muted: '#C8BFAF',
+      arrowBg: 'rgba(250, 246, 240, 0.14)',
+      isLightFace: false,
+    },
+  },
+  obsidian: {
+    label: 'Matte Obsidian',
+    dark: {
+      bg: '#1E1C24',
+      ledge: '#09080C',
+      border: '#322F3C',
+      ink: '#F7F5F2',
+      muted: '#9A9490',
+      arrowBg: 'rgba(247, 245, 242, 0.09)',
+      isLightFace: false,
+    },
+    light: {
+      bg: '#FAF8F4',
+      ledge: '#CFC6B9',
+      border: '#DDD5C9',
+      ink: '#1E1B18',
+      muted: '#78716C',
+      arrowBg: 'rgba(30, 27, 24, 0.07)',
+      isLightFace: true,
+    },
+  },
+  charcoal_warm: {
+    label: 'Warm Charcoal',
+    dark: {
+      bg: '#2A2423',
+      ledge: '#120F0F',
+      border: '#3F3634',
+      ink: '#F7F3EE',
+      muted: '#ABA09B',
+      arrowBg: 'rgba(247, 243, 238, 0.1)',
+      isLightFace: false,
+    },
+    light: {
+      bg: '#332B29',
+      ledge: '#181312',
+      border: '#483D3A',
+      ink: '#FAF6F2',
+      muted: '#BEB2AC',
+      arrowBg: 'rgba(250, 246, 242, 0.14)',
+      isLightFace: false,
+    },
+  },
+  terracotta: {
+    label: 'Deep Terracotta',
+    dark: {
+      bg: '#7A3C36',
+      ledge: '#441F1C',
+      border: 'rgba(204, 109, 98, 0.4)',
+      ink: '#F7F3EE',
+      muted: 'rgba(247, 243, 238, 0.72)',
+      arrowBg: 'rgba(247, 243, 238, 0.16)',
+      isLightFace: false,
+    },
+    light: {
+      bg: '#944C44',
+      ledge: '#5A2B26',
+      border: 'rgba(148, 76, 68, 0.45)',
+      ink: '#FAF8F4',
+      muted: 'rgba(250, 248, 244, 0.76)',
+      arrowBg: 'rgba(250, 248, 244, 0.16)',
+      isLightFace: false,
+    },
+  },
+  sage: {
+    label: 'Deep Sage',
+    dark: {
+      bg: '#25483A',
+      ledge: '#13271F',
+      border: 'rgba(76, 154, 122, 0.38)',
+      ink: '#F2F5F3',
+      muted: 'rgba(242, 245, 243, 0.72)',
+      arrowBg: 'rgba(242, 245, 243, 0.14)',
+      isLightFace: false,
+    },
+    light: {
+      bg: '#2D6E52',
+      ledge: '#183F2E',
+      border: 'rgba(45, 110, 82, 0.4)',
+      ink: '#F5F7F5',
+      muted: 'rgba(245, 247, 245, 0.76)',
+      arrowBg: 'rgba(245, 247, 245, 0.16)',
+      isLightFace: false,
+    },
+  },
+};
 
 export interface AccentPreset {
   label: string;
   dark: string;
   light: string;
+  /** Stronger shade used over light/cream surfaces (e.g. keycap CTA icon). */
   onCream: string;
   softDark: string;
   softLight: string;
@@ -24,16 +181,6 @@ export interface AccentPreset {
 }
 
 export const ACCENT_PRESETS: Record<AccentPresetId, AccentPreset> = {
-  terracotta: {
-    label: 'Warm Terracotta',
-    dark: '#CC6D62',
-    light: '#9E473D',
-    onCream: '#9E473D',
-    softDark: 'rgba(204, 109, 98, 0.16)',
-    softLight: 'rgba(158, 71, 61, 0.11)',
-    borderDark: 'rgba(204, 109, 98, 0.34)',
-    borderLight: 'rgba(158, 71, 61, 0.28)',
-  },
   amber: {
     label: 'Signal Amber',
     dark: '#E8A530',
@@ -41,8 +188,8 @@ export const ACCENT_PRESETS: Record<AccentPresetId, AccentPreset> = {
     onCream: '#D18612',
     softDark: 'rgba(232, 165, 48, 0.16)',
     softLight: 'rgba(201, 123, 14, 0.11)',
-    borderDark: 'rgba(232, 165, 48, 0.34)',
-    borderLight: 'rgba(201, 123, 14, 0.28)',
+    borderDark: 'rgba(232, 165, 48, 0.44)',
+    borderLight: 'rgba(201, 123, 14, 0.34)',
   },
   emerald: {
     label: 'Arena Emerald',
@@ -51,8 +198,8 @@ export const ACCENT_PRESETS: Record<AccentPresetId, AccentPreset> = {
     onCream: '#2D6E52',
     softDark: 'rgba(76, 154, 122, 0.16)',
     softLight: 'rgba(45, 110, 82, 0.11)',
-    borderDark: 'rgba(76, 154, 122, 0.34)',
-    borderLight: 'rgba(45, 110, 82, 0.28)',
+    borderDark: 'rgba(76, 154, 122, 0.44)',
+    borderLight: 'rgba(45, 110, 82, 0.34)',
   },
   cobalt: {
     label: 'Slate Cobalt',
@@ -61,8 +208,8 @@ export const ACCENT_PRESETS: Record<AccentPresetId, AccentPreset> = {
     onCream: '#2F5FD6',
     softDark: 'rgba(91, 140, 255, 0.16)',
     softLight: 'rgba(47, 95, 214, 0.11)',
-    borderDark: 'rgba(91, 140, 255, 0.34)',
-    borderLight: 'rgba(47, 95, 214, 0.28)',
+    borderDark: 'rgba(91, 140, 255, 0.44)',
+    borderLight: 'rgba(47, 95, 214, 0.34)',
   },
   coral: {
     label: 'Signal Coral',
@@ -71,8 +218,8 @@ export const ACCENT_PRESETS: Record<AccentPresetId, AccentPreset> = {
     onCream: '#C04A38',
     softDark: 'rgba(224, 107, 88, 0.16)',
     softLight: 'rgba(184, 71, 53, 0.11)',
-    borderDark: 'rgba(224, 107, 88, 0.34)',
-    borderLight: 'rgba(184, 71, 53, 0.28)',
+    borderDark: 'rgba(224, 107, 88, 0.44)',
+    borderLight: 'rgba(184, 71, 53, 0.34)',
   },
   violet: {
     label: 'Iris Violet',
@@ -81,8 +228,18 @@ export const ACCENT_PRESETS: Record<AccentPresetId, AccentPreset> = {
     onCream: '#6B4FD6',
     softDark: 'rgba(155, 132, 245, 0.16)',
     softLight: 'rgba(107, 79, 214, 0.11)',
-    borderDark: 'rgba(155, 132, 245, 0.34)',
-    borderLight: 'rgba(107, 79, 214, 0.28)',
+    borderDark: 'rgba(155, 132, 245, 0.44)',
+    borderLight: 'rgba(107, 79, 214, 0.34)',
+  },
+  terracotta: {
+    label: 'Terracotta',
+    dark: '#A8584F',
+    light: '#944C44',
+    onCream: '#944C44',
+    softDark: 'rgba(168, 88, 79, 0.16)',
+    softLight: 'rgba(148, 76, 68, 0.11)',
+    borderDark: 'rgba(168, 88, 79, 0.44)',
+    borderLight: 'rgba(148, 76, 68, 0.34)',
   },
 };
 

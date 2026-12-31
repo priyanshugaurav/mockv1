@@ -9,7 +9,11 @@ import {
 } from 'react-native';
 import Svg, { G, Path, Rect } from 'react-native-svg';
 import { ArrowRight, Play } from 'lucide-react-native';
-import { ThemePalette } from '../theme/colors';
+import {
+  ACTIVE_CTA_SURFACE,
+  CTA_SURFACE_PRESETS,
+  ThemePalette,
+} from '../theme/colors';
 import { hapticLight, hapticMedium } from '../utils/haptics';
 
 interface SlideToPracticeProps {
@@ -28,16 +32,18 @@ interface SlideToPracticeProps {
 const PracticeDeckMark = React.memo(function PracticeDeckMark({
   ink,
   accent,
-  isDark,
+  isLightFace,
 }: {
   ink: string;
   accent: string;
-  isDark: boolean;
+  isLightFace: boolean;
 }) {
-  const frontFill = isDark ? '#FAF8F4' : '#2D2A31';
-  const backFill = isDark ? '#E3DDD2' : '#232026';
-  const strokeCol = isDark ? 'rgba(20,18,21,0.18)' : 'rgba(250,248,244,0.18)';
-  const checkCol = '#FAF8F4';
+  const frontFill = isLightFace ? '#FAF8F4' : 'rgba(255, 255, 255, 0.11)';
+  const backFill = isLightFace ? '#E3DDD2' : 'rgba(255, 255, 255, 0.06)';
+  const strokeCol = isLightFace
+    ? 'rgba(20,18,21,0.18)'
+    : 'rgba(250,248,244,0.22)';
+  const checkCol = accent.toLowerCase() === '#f7f3ee' ? '#7A3C36' : '#FAF8F4';
 
   return (
     <Svg
@@ -58,7 +64,7 @@ const PracticeDeckMark = React.memo(function PracticeDeckMark({
           fill={backFill}
           stroke={strokeCol}
           strokeWidth={1}
-          fillOpacity={0.75}
+          fillOpacity={0.85}
         />
       </G>
 
@@ -70,8 +76,8 @@ const PracticeDeckMark = React.memo(function PracticeDeckMark({
           width={36}
           height={40}
           rx={6}
-          fill={isDark ? '#141215' : '#000000'}
-          fillOpacity={isDark ? 0.14 : 0.35}
+          fill={isLightFace ? '#141215' : '#000000'}
+          fillOpacity={isLightFace ? 0.14 : 0.35}
         />
       </G>
 
@@ -84,7 +90,9 @@ const PracticeDeckMark = React.memo(function PracticeDeckMark({
           height={40}
           rx={6}
           fill={frontFill}
-          stroke={isDark ? 'rgba(20,18,21,0.2)' : 'rgba(250,248,244,0.24)'}
+          stroke={
+            isLightFace ? 'rgba(20,18,21,0.2)' : 'rgba(250,248,244,0.26)'
+          }
           strokeWidth={1}
         />
 
@@ -175,12 +183,12 @@ export const SlideToPractice = React.memo(function SlideToPractice({
     outputRange: [0, 4],
   });
 
-  const ctaBg = isDark ? '#EFECE6' : '#1E1B18';
-  const ctaLedge = isDark ? '#B7AEA0' : '#090807';
-  const ctaBorder = isDark ? '#E2DBD0' : '#2D2926';
-  const ctaInk = isDark ? '#141215' : '#FAF8F4';
-  const ctaMuted = isDark ? '#6C655D' : '#A8A29E';
-  const accent = isDark ? theme.brandAccentOnCream : theme.brandAccent;
+  const surface = CTA_SURFACE_PRESETS[ACTIVE_CTA_SURFACE][isDark ? 'dark' : 'light'];
+  const accent = surface.isLightFace
+    ? theme.brandAccentOnCream
+    : ACTIVE_CTA_SURFACE === 'terracotta'
+      ? '#F7F3EE'
+      : theme.brandAccent;
 
   return (
     <Pressable
@@ -209,27 +217,31 @@ export const SlideToPractice = React.memo(function SlideToPractice({
       accessibilityRole="button"
       accessibilityLabel={`Start Practice. ${topicCount} Topics, ${language}`}
     >
-      <View style={[styles.ctaWell, { backgroundColor: ctaLedge }]}>
+      <View style={[styles.ctaWell, { backgroundColor: surface.ledge }]}>
         <Animated.View
           style={[
             styles.launchCardFace,
             {
-              backgroundColor: ctaBg,
-              borderColor: ctaBorder,
+              backgroundColor: surface.bg,
+              borderColor: surface.border,
               transform: [{ translateY: ctaTranslateY }],
             },
           ]}
         >
-          <PracticeDeckMark ink={ctaInk} accent={accent} isDark={isDark} />
+          <PracticeDeckMark
+            ink={surface.ink}
+            accent={accent}
+            isLightFace={surface.isLightFace}
+          />
 
           <View style={styles.launchLeft}>
             <View style={styles.launchTitleRow}>
               <Play size={16} color={accent} fill={accent} strokeWidth={2.2} />
-              <Text style={[styles.launchTitle, { color: ctaInk }]}>
+              <Text style={[styles.launchTitle, { color: surface.ink }]}>
                 Start Practice
               </Text>
             </View>
-            <Text style={[styles.launchSubtitle, { color: ctaMuted }]}>
+            <Text style={[styles.launchSubtitle, { color: surface.muted }]}>
               {`${topicCount} Topics · ${language}`}
             </Text>
           </View>
@@ -237,14 +249,10 @@ export const SlideToPractice = React.memo(function SlideToPractice({
           <View
             style={[
               styles.launchArrowCircle,
-              {
-                backgroundColor: isDark
-                  ? 'rgba(20, 18, 21, 0.1)'
-                  : 'rgba(250, 248, 244, 0.14)',
-              },
+              { backgroundColor: surface.arrowBg },
             ]}
           >
-            <ArrowRight size={18} color={ctaInk} strokeWidth={2.5} />
+            <ArrowRight size={18} color={surface.ink} strokeWidth={2.5} />
           </View>
         </Animated.View>
       </View>
