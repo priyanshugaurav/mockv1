@@ -9,6 +9,7 @@ import {
   View,
 } from 'react-native';
 import Svg, { Circle, Ellipse, G, Path, Rect } from 'react-native-svg';
+import { Crown } from 'lucide-react-native';
 import { ThemePalette } from '../theme/colors';
 import { hapticLight, hapticMedium } from '../utils/haptics';
 
@@ -330,15 +331,10 @@ export function ModeLaunchGrid({
           <Text style={[styles.sectionLabel, { color: theme.textMuted }]}>
             PRACTICE
           </Text>
-          {typeof liveElo === 'number' ? (
-            <Text style={[styles.sectionHint, { color: theme.brandAccent }]}>
-              {`${liveElo.toLocaleString('en-US')} ELO`}
-            </Text>
-          ) : null}
         </View>
 
         <View style={styles.row}>
-          {/* Ranked PYQ — real Knitted Knight on #1 pedestal */}
+          {/* Ranked PYQ — bold live Elo anchor + clean Knitted Knight silhouette */}
           <View style={styles.halfSlot}>
             <TactileShell
               ledge={rankedC.ledge}
@@ -353,7 +349,7 @@ export function ModeLaunchGrid({
               accessibilityLabel="Ranked PYQ, affects your Elo rating"
               onPress={() => onSelectMode(rankedMode)}
             >
-              <View style={styles.topRow}>
+              <View style={styles.rankedTopRow}>
                 <Text
                   style={[
                     styles.pill,
@@ -367,50 +363,59 @@ export function ModeLaunchGrid({
                 >
                   +Elo
                 </Text>
+                <Crown
+                  size={13.5}
+                  color={knightAccent}
+                  strokeWidth={2.2}
+                />
               </View>
 
-              <View style={[styles.knightAnchor, compact && styles.knightAnchorCompact]} pointerEvents="none">
-                <Svg
-                  width={80}
-                  height={80}
-                  viewBox="0 0 80 80"
-                  style={StyleSheet.absoluteFill}
-                >
-                  {/* Subtle medallion backdrop dish */}
-                  <Circle
-                    cx={42}
-                    cy={38}
-                    r={30}
-                    fill={knightAccent}
-                    fillOpacity={isDark ? 0.085 : 0.14}
+              <View style={styles.rankedMidRow}>
+                <View style={styles.rankedStatCol}>
+                  <Text
+                    style={[
+                      styles.rankedEloNum,
+                      compact && styles.rankedEloNumCompact,
+                      { color: rankedC.title },
+                    ]}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.78}
+                  >
+                    {typeof liveElo === 'number'
+                      ? liveElo.toLocaleString('en-US')
+                      : '1,480'}
+                  </Text>
+                  <Text style={[styles.rankedEloLabel, { color: knightAccent }]}>
+                    RATING
+                  </Text>
+                </View>
+
+                <View style={styles.knightWrap} pointerEvents="none">
+                  <Svg
+                    width={64}
+                    height={14}
+                    viewBox="0 0 64 14"
+                    style={styles.knightShadow}
+                  >
+                    <Ellipse
+                      cx={32}
+                      cy={7}
+                      rx={19}
+                      ry={3.8}
+                      fill={isDark ? '#141215' : '#000000'}
+                      fillOpacity={isDark ? 0.16 : 0.42}
+                    />
+                  </Svg>
+                  <Image
+                    source={KNIGHT_IMG}
+                    resizeMode="contain"
+                    style={[
+                      styles.knightImg,
+                      compact && styles.knightImgCompact,
+                    ]}
                   />
-                  <Circle
-                    cx={42}
-                    cy={38}
-                    r={30}
-                    fill="none"
-                    stroke={knightAccent}
-                    strokeOpacity={isDark ? 0.18 : 0.24}
-                    strokeWidth={1}
-                  />
-                  {/* Grounded contact shadow under Knight boots */}
-                  <Ellipse
-                    cx={41}
-                    cy={68}
-                    rx={20}
-                    ry={4}
-                    fill={isDark ? '#141215' : '#000000'}
-                    fillOpacity={isDark ? 0.18 : 0.42}
-                  />
-                </Svg>
-                <Image
-                  source={KNIGHT_IMG}
-                  resizeMode="contain"
-                  style={[
-                    styles.knightImg,
-                    compact && styles.knightImgCompact,
-                  ]}
-                />
+                </View>
               </View>
 
               <View style={styles.bottomBlock}>
@@ -803,29 +808,61 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
 
-  /* Ranked PYQ real Knitted Knight */
-  knightAnchor: {
-    position: 'absolute',
-    right: 6,
-    top: 10,
-    width: 80,
-    height: 80,
+  /* Ranked PYQ balanced Elo + Knight interior */
+  rankedTopRow: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    justifyContent: 'space-between',
+    zIndex: 2,
   },
-  knightAnchorCompact: {
-    right: 4,
-    top: 6,
-    width: 68,
-    height: 68,
+  rankedMidRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginVertical: 2,
+    gap: 4,
+  },
+  rankedStatCol: {
+    flex: 1,
+    gap: 1,
+    minWidth: 0,
+  },
+  rankedEloNum: {
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontSize: 23,
+    lineHeight: 26,
+    letterSpacing: -0.9,
+    fontVariant: ['tabular-nums'],
+  },
+  rankedEloNumCompact: {
+    fontSize: 20,
+    lineHeight: 23,
+  },
+  rankedEloLabel: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 8.5,
+    letterSpacing: 1.15,
+  },
+  knightWrap: {
+    width: 62,
+    height: 62,
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    marginRight: -6,
+  },
+  knightShadow: {
+    position: 'absolute',
+    bottom: 0,
   },
   knightImg: {
-    width: 72,
-    height: 72,
+    width: 62,
+    height: 62,
+    marginBottom: 2,
   },
   knightImgCompact: {
-    width: 60,
-    height: 60,
+    width: 52,
+    height: 52,
+    marginBottom: 2,
   },
 
   /* Free Practice minimal real avatar stack */
