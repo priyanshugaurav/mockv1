@@ -4,6 +4,7 @@ import {
   Easing,
   Image,
   ImageSourcePropType,
+  PanResponder,
   Pressable,
   StyleSheet,
   Text,
@@ -57,7 +58,7 @@ import {
   saveSprintReminderEnabled,
 } from '../utils/sprintReminderStore';
 
-const ARENA_COURTYARD_BG = require('../../assets/rank-arena-courtyard.jpg') as ImageSourcePropType;
+const ARENA_COURTYARD_BG = require('../../assets/rank-arena-courtyard.png') as ImageSourcePropType;
 
 const PEER_AVATARS: ImageSourcePropType[] = [
   require('../../assets/rank-peer-1.jpg') as ImageSourcePropType,
@@ -253,6 +254,21 @@ function LimeCoinMark({ size = 20 }: { size?: number }) {
 }
 
 /**
+ * Crisp faceted diamond icon matching the muted minimal Rank header palette.
+ */
+function DiamondMark({ size = 15 }: { size?: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Polygon points="6.5,4 17.5,4 21.5,9.5 12,20.5 2.5,9.5" fill="#B8D4E6" />
+      <Polygon points="6.5,4 12,9.5 2.5,9.5" fill="#DCECF6" />
+      <Polygon points="17.5,4 21.5,9.5 12,9.5" fill="#92B5CC" />
+      <Polygon points="12,9.5 16.5,9.5 12,20.5" fill="#7DA3BC" />
+      <Polygon points="7.5,9.5 12,9.5 12,20.5" fill="#CBE1EF" />
+    </Svg>
+  );
+}
+
+/**
  * Fanned Arena Duel deck mark matching Home's PracticeDeckMark weight and
  * positioned strictly clear of the right arrow badge.
  */
@@ -363,6 +379,38 @@ export function RankScreen({
   const [resultsOpen, setResultsOpen] = useState(false);
   const [groupModalOpen, setGroupModalOpen] = useState(false);
   const [ctaPress] = useState(() => new Animated.Value(0));
+  const [knightTurn] = useState(() => new Animated.Value(0));
+  const [knightPan] = useState(() =>
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_, g) =>
+        Math.abs(g.dx) > 4 && Math.abs(g.dx) > Math.abs(g.dy),
+      onPanResponderGrant: () => {
+        knightTurn.stopAnimation();
+        hapticLight();
+      },
+      onPanResponderMove: (_, g) => {
+        const clamped = Math.max(-90, Math.min(90, g.dx * 0.65));
+        knightTurn.setValue(clamped);
+      },
+      onPanResponderRelease: (_, g) => {
+        Animated.spring(knightTurn, {
+          toValue: 0,
+          velocity: Math.max(-2.5, Math.min(2.5, -g.vx * 0.45)),
+          damping: 14,
+          stiffness: 115,
+          useNativeDriver: true,
+        }).start();
+      },
+      onPanResponderTerminate: () => {
+        Animated.spring(knightTurn, {
+          toValue: 0,
+          damping: 14,
+          stiffness: 115,
+          useNativeDriver: true,
+        }).start();
+      },
+    })
+  );
 
   useEffect(() => {
     const id = setInterval(() => setNowMs(Date.now()), 1000);
@@ -372,6 +420,31 @@ export function RankScreen({
   const ctaTranslateY = ctaPress.interpolate({
     inputRange: [0, 1],
     outputRange: [0, 4],
+  });
+  const knightRotateY = knightTurn.interpolate({
+    inputRange: [-90, 0, 90],
+    outputRange: ['-48deg', '0deg', '48deg'],
+    extrapolate: 'clamp',
+  });
+  const knightShiftX = knightTurn.interpolate({
+    inputRange: [-90, 0, 90],
+    outputRange: [-7, 0, 7],
+    extrapolate: 'clamp',
+  });
+  const knightScale = knightTurn.interpolate({
+    inputRange: [-90, 0, 90],
+    outputRange: [0.95, 1, 0.95],
+    extrapolate: 'clamp',
+  });
+  const shadowShiftX = knightTurn.interpolate({
+    inputRange: [-90, 0, 90],
+    outputRange: [6, 0, -6],
+    extrapolate: 'clamp',
+  });
+  const shadowScaleX = knightTurn.interpolate({
+    inputRange: [-90, 0, 90],
+    outputRange: [0.88, 1, 0.88],
+    extrapolate: 'clamp',
   });
 
   const sprintClock = getSprintClockState(nowMs);
@@ -415,10 +488,12 @@ export function RankScreen({
   }, []);
 
   const rankTier = getRankTierFromElo(liveRp);
+  const diamonds = 180;
   const topPad = Math.max(insets.top, 12) + 6;
-  const knightSize = isCompact ? 124 : 152;
-  const knightBottomPad = isCompact ? 38 : 48;
+  const knightSize = isCompact ? 124 : 154;
+  const knightBottomPad = isCompact ? 26 : 36;
   const heroH = topPad + 36 + (isCompact ? 14 : 22) + knightSize + 8 + knightBottomPad;
+  const courtyardImgH = heroH + 38;
   const shadowW = isCompact ? 106 : 130;
   const bentoH = isCompact ? 138 : 162;
   const innerW = Math.max(280, screenWidth - 36);
@@ -452,150 +527,138 @@ export function RankScreen({
 
   return (
     <View style={styles.root}>
-      {/* Full-bleed edge-to-edge open-air obsidian arena courtyard stage */}
-      <View style={[styles.heroBackdropFrame, { width: screenWidth, height: heroH }]}>
-        <Image
-          source={ARENA_COURTYARD_BG}
-          style={{
-            position: 'absolute',
-            top: 0,
-            left: 0,
+      {/* Seamless RGBA-feathered courtyard image bleeding smoothly behind the 7-day strip */}
+      <Image
+        source={ARENA_COURTYARD_BG}
+        style={{
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          width: screenWidth,
+          height: courtyardImgH,
+        }}
+        resizeMode="cover"
+        pointerEvents="none"
+      />
+
+      {/* Top Arena Stage (Top Bar + Interactive Finger-Rotatable Knight) */}
+      <View
+        style={[
+          styles.heroForeground,
+          {
             width: screenWidth,
             height: heroH,
-          }}
-          resizeMode="cover"
-        />
+            paddingTop: topPad,
+            paddingBottom: knightBottomPad,
+          },
+        ]}
+      >
+        {/* 1. Top Utility Bar: Settings + Bell | RP + Diamonds Currency Pills */}
+        <View style={styles.topBar}>
+          <View style={styles.topLeftIcons}>
+            <TouchableOpacity
+              onPress={() => {
+                hapticLight();
+                setHistoryOpen(true);
+              }}
+              activeOpacity={0.72}
+              style={styles.iconBtn}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Match history and settings"
+            >
+              <Settings size={20} color={INK_WHITE} strokeWidth={2.2} />
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => {
+                const next = !reminded;
+                setReminded(next);
+                saveSprintReminderEnabled(next);
+                hapticSuccess();
+              }}
+              activeOpacity={0.72}
+              style={styles.iconBtn}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Toggle 9 PM Sprint reminder"
+            >
+              <Bell
+                size={19}
+                color={INK_WHITE}
+                fill={INK_WHITE}
+                strokeWidth={1.6}
+              />
+              <View
+                style={[
+                  styles.bellDot,
+                  { opacity: reminded ? 1 : 0.85 },
+                ]}
+              />
+            </TouchableOpacity>
+          </View>
 
-        {/* Soft obsidian scrims so sky frames header & floor melts seamlessly */}
-        <Svg
-          width={screenWidth}
-          height={heroH}
-          viewBox="0 0 100 100"
-          preserveAspectRatio="none"
-          style={StyleSheet.absoluteFill}
-          pointerEvents="none"
-        >
-          <Defs>
-            <LinearGradient id="arenaVertFade" x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor="#09090B" stopOpacity="0.62" />
-              <Stop offset="0.22" stopColor="#09090B" stopOpacity="0.14" />
-              <Stop offset="0.72" stopColor="#0B0A0D" stopOpacity="0" />
-              <Stop offset="0.88" stopColor="#0B0A0D" stopOpacity="0.58" />
-              <Stop offset="1" stopColor="#0B0A0D" stopOpacity="1" />
-            </LinearGradient>
-            <LinearGradient id="arenaSideFade" x1="0" y1="0" x2="1" y2="0">
-              <Stop offset="0" stopColor="#09090B" stopOpacity="0.28" />
-              <Stop offset="0.14" stopColor="#09090B" stopOpacity="0" />
-              <Stop offset="0.86" stopColor="#09090B" stopOpacity="0" />
-              <Stop offset="1" stopColor="#09090B" stopOpacity="0.28" />
-            </LinearGradient>
-          </Defs>
-          <Rect x="0" y="0" width="100" height="100" fill="url(#arenaVertFade)" />
-          <Rect x="0" y="0" width="100" height="100" fill="url(#arenaSideFade)" />
-        </Svg>
-
-        <View
-          style={[
-            styles.heroForeground,
-            {
-              paddingTop: topPad,
-              paddingBottom: knightBottomPad,
-            },
-          ]}
-        >
-          {/* 1. Top Utility Bar: Settings + Bell | Quiet Coin RP Pill */}
-          <View style={styles.topBar}>
-            <View style={styles.topLeftIcons}>
-              <TouchableOpacity
-                onPress={() => {
-                  hapticLight();
-                  setHistoryOpen(true);
-                }}
-                activeOpacity={0.72}
-                style={styles.iconBtn}
-                hitSlop={8}
-                accessibilityRole="button"
-                accessibilityLabel="Match history and settings"
-              >
-                <Settings size={21} color={INK_WHITE} strokeWidth={2.2} />
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={() => {
-                  const next = !reminded;
-                  setReminded(next);
-                  saveSprintReminderEnabled(next);
-                  hapticSuccess();
-                }}
-                activeOpacity={0.72}
-                style={styles.iconBtn}
-                hitSlop={8}
-                accessibilityRole="button"
-                accessibilityLabel="Toggle 9 PM Sprint reminder"
-              >
-                <Bell
-                  size={20}
-                  color={INK_WHITE}
-                  fill={INK_WHITE}
-                  strokeWidth={1.6}
-                />
-                <View
-                  style={[
-                    styles.bellDot,
-                    { opacity: reminded ? 1 : 0.85 },
-                  ]}
-                />
-              </TouchableOpacity>
-            </View>
-
+          <View style={styles.currencyRow}>
             <TouchableOpacity
               onPress={() => {
                 hapticLight();
                 setLbOpen(true);
               }}
               activeOpacity={0.8}
-              style={styles.rpPill}
+              style={styles.currencyPill}
               accessibilityRole="button"
               accessibilityLabel="View weekly leaderboard"
             >
-              <LimeCoinMark size={20} />
-              <Text style={styles.rpPillVal}>
+              <LimeCoinMark size={18} />
+              <Text style={styles.currencyVal}>
                 {liveRp.toLocaleString('en-US')}
               </Text>
-              <TouchableOpacity
-                onPress={(e) => {
-                  e.stopPropagation();
-                  hapticMedium();
-                  setLobbyOpen(true);
-                }}
-                activeOpacity={0.8}
-                style={styles.rpPlusBtn}
-                hitSlop={6}
-                accessibilityRole="button"
-                accessibilityLabel="Start a ranked match"
-              >
-                <Plus size={14} color={INK_WHITE} strokeWidth={2.5} />
-              </TouchableOpacity>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              onPress={() => {
+                hapticMedium();
+                setLobbyOpen(true);
+              }}
+              activeOpacity={0.8}
+              style={styles.diamondPill}
+              accessibilityRole="button"
+              accessibilityLabel="Diamonds and ranked matches"
+            >
+              <DiamondMark size={15} />
+              <Text style={styles.currencyVal}>{diamonds}</Text>
+              <View style={styles.rpPlusBtn}>
+                <Plus size={13} color={INK_WHITE} strokeWidth={2.6} />
+              </View>
             </TouchableOpacity>
           </View>
+        </View>
 
-          {/* 2. Knight Grounded Inside the Circular Arena Ring */}
-          <View style={styles.knightHeroWrap}>
-            <View
+        {/* 2. Interactive Finger-Rotatable Knight Centered in Stone Ring */}
+        <View style={styles.knightHeroWrap}>
+          <View
+            {...knightPan.panHandlers}
+            style={[
+              styles.knightStage,
+              { width: shadowW + 72, height: knightSize + 10 },
+            ]}
+          >
+            <Animated.View
               style={[
-                styles.knightStage,
-                { width: shadowW + 30, height: knightSize + 8 },
+                styles.knightShadow,
+                {
+                  transform: [
+                    { translateX: shadowShiftX },
+                    { scaleX: shadowScaleX },
+                  ],
+                },
               ]}
+              pointerEvents="none"
             >
-              <Svg
-                width={shadowW}
-                height={22}
-                style={styles.knightShadow}
-                pointerEvents="none"
-              >
+              <Svg width={shadowW} height={22}>
                 <Defs>
                   <RadialGradient id="knightFloorShadow" cx="50%" cy="50%" r="50%">
                     <Stop offset="0%" stopColor="#000000" stopOpacity="0.72" />
-                    <Stop offset="55%" stopColor="#000000" stopOpacity="0.32" />
+                    <Stop offset="55%" stopColor="#000000" stopOpacity="0.3" />
                     <Stop offset="100%" stopColor="#000000" stopOpacity="0" />
                   </RadialGradient>
                 </Defs>
@@ -607,15 +670,27 @@ export function RankScreen({
                   fill="url(#knightFloorShadow)"
                 />
               </Svg>
+            </Animated.View>
 
-              <View style={styles.knightAnchor}>
-                <CharacterMascot
-                  size={knightSize}
-                  align="trim"
-                  rankTier={rankTier}
-                />
-              </View>
-            </View>
+            <Animated.View
+              style={[
+                styles.knightAnchor,
+                {
+                  transform: [
+                    { perspective: 760 },
+                    { translateX: knightShiftX },
+                    { rotateY: knightRotateY },
+                    { scale: knightScale },
+                  ],
+                },
+              ]}
+            >
+              <CharacterMascot
+                size={knightSize}
+                align="trim"
+                rankTier={rankTier}
+              />
+            </Animated.View>
           </View>
         </View>
       </View>
@@ -753,9 +828,9 @@ export function RankScreen({
             >
               <Defs>
                 <LinearGradient id="trophyScrim" x1="0" y1="0" x2="1" y2="0">
-                  <Stop offset="0" stopColor={CARD_BG} stopOpacity="0.5" />
-                  <Stop offset="0.46" stopColor={CARD_BG} stopOpacity="0.18" />
-                  <Stop offset="0.68" stopColor={CARD_BG} stopOpacity="0" />
+                  <Stop offset="0" stopColor={CARD_BG} stopOpacity="0.42" />
+                  <Stop offset="0.4" stopColor={CARD_BG} stopOpacity="0.12" />
+                  <Stop offset="0.6" stopColor={CARD_BG} stopOpacity="0" />
                 </LinearGradient>
               </Defs>
               <Rect x="0" y="0" width="100" height="100" fill="url(#trophyScrim)" />
@@ -963,15 +1038,11 @@ const styles = StyleSheet.create({
     gap: 7,
   },
 
-  /* Full-bleed edge-to-edge arena courtyard stage (zero padding on outer clip) */
-  heroBackdropFrame: {
-    position: 'relative',
-    overflow: 'hidden',
-  },
+  /* Open-air arena courtyard stage */
   heroForeground: {
-    flex: 1,
     paddingHorizontal: 18,
     justifyContent: 'space-between',
+    zIndex: 2,
   },
 
   /* 1. Top Utility Bar */
@@ -983,7 +1054,7 @@ const styles = StyleSheet.create({
   topLeftIcons: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
+    gap: 12,
   },
   iconBtn: {
     width: 30,
@@ -1002,31 +1073,49 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: '#111114',
   },
-  rpPill: {
+  currencyRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
+  },
+  currencyPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
     backgroundColor: PILL_BG,
     borderWidth: 1,
     borderColor: CARD_BORDER,
     borderRadius: 999,
-    paddingLeft: 5,
-    paddingRight: 4,
+    paddingLeft: 4,
+    paddingRight: 10,
     paddingVertical: 4,
   },
-  rpPillVal: {
+  diamondPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: PILL_BG,
+    borderWidth: 1,
+    borderColor: CARD_BORDER,
+    borderRadius: 999,
+    paddingLeft: 8,
+    paddingRight: 3,
+    paddingVertical: 3,
+  },
+  currencyVal: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 13.5,
+    fontSize: 12.5,
     color: INK_WHITE,
     fontVariant: ['tabular-nums'],
   },
   rpPlusBtn: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
     backgroundColor: 'rgba(255,255,255,0.1)',
     alignItems: 'center',
     justifyContent: 'center',
+    marginLeft: 1,
   },
 
   /* 2. Clean Centered Knight Hero */
