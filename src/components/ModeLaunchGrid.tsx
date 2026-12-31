@@ -9,7 +9,6 @@ import {
   View,
 } from 'react-native';
 import Svg, { Circle, Ellipse, G, Path, Rect } from 'react-native-svg';
-import { Crown } from 'lucide-react-native';
 import { ThemePalette } from '../theme/colors';
 import { hapticLight, hapticMedium } from '../utils/haptics';
 
@@ -319,8 +318,8 @@ export function ModeLaunchGrid({
 
   const emerald = isDark ? '#4C9A7A' : '#2D6E52';
   const amber = isDark ? '#E8A530' : '#C97B0E';
-  const squareH = compact ? 124 : 140;
-  const blitzH = compact ? 92 : 102;
+  const squareH = compact ? 136 : 156;
+  const blitzH = compact ? 94 : 104;
   const knightAccent = isDark ? '#A8483E' : '#E07A6E';
 
   return (
@@ -344,12 +343,12 @@ export function ModeLaunchGrid({
               style={[
                 styles.squareCard,
                 compact && styles.squareCardCompact,
-                { minHeight: squareH },
+                { height: squareH },
               ]}
               accessibilityLabel="Ranked PYQ, affects your Elo rating"
               onPress={() => onSelectMode(rankedMode)}
             >
-              <View style={styles.rankedTopRow}>
+              <View style={styles.topRow}>
                 <Text
                   style={[
                     styles.pill,
@@ -363,11 +362,6 @@ export function ModeLaunchGrid({
                 >
                   +Elo
                 </Text>
-                <Crown
-                  size={13.5}
-                  color={knightAccent}
-                  strokeWidth={2.2}
-                />
               </View>
 
               <View style={styles.rankedMidRow}>
@@ -391,15 +385,15 @@ export function ModeLaunchGrid({
                   </Text>
                 </View>
 
-                <View style={styles.knightWrap} pointerEvents="none">
+                <View style={[styles.knightWrap, compact && styles.knightWrapCompact]} pointerEvents="none">
                   <Svg
-                    width={64}
+                    width={68}
                     height={14}
-                    viewBox="0 0 64 14"
+                    viewBox="0 0 68 14"
                     style={styles.knightShadow}
                   >
                     <Ellipse
-                      cx={32}
+                      cx={36}
                       cy={7}
                       rx={19}
                       ry={3.8}
@@ -449,7 +443,7 @@ export function ModeLaunchGrid({
               style={[
                 styles.squareCard,
                 compact && styles.squareCardCompact,
-                { minHeight: squareH },
+                { height: squareH },
               ]}
               accessibilityLabel="Free Practice, no Elo, solo or room 142"
               onPress={() => onSelectMode(freeMode)}
@@ -551,7 +545,7 @@ export function ModeLaunchGrid({
               style={[
                 styles.squareCard,
                 compact && styles.squareCardCompact,
-                { minHeight: squareH },
+                { height: squareH },
               ]}
               accessibilityLabel="15 minute Mini Mock, 25 questions, affects Elo"
               onPress={() => onSelectMode(miniMock)}
@@ -614,7 +608,7 @@ export function ModeLaunchGrid({
               style={[
                 styles.squareCard,
                 compact && styles.squareCardCompact,
-                { minHeight: squareH },
+                { height: squareH },
               ]}
               accessibilityLabel="5 minute Rapid Mock, 10 questions, affects Elo"
               onPress={() => onSelectMode(rapidMock)}
@@ -763,6 +757,7 @@ const styles = StyleSheet.create({
   },
   row: {
     flexDirection: 'row',
+    alignItems: 'stretch',
     gap: 10,
   },
   halfSlot: {
@@ -809,17 +804,10 @@ const styles = StyleSheet.create({
   },
 
   /* Ranked PYQ balanced Elo + Knight interior */
-  rankedTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    zIndex: 2,
-  },
   rankedMidRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginVertical: 2,
     gap: 4,
   },
   rankedStatCol: {
@@ -844,24 +832,29 @@ const styles = StyleSheet.create({
     letterSpacing: 1.15,
   },
   knightWrap: {
-    width: 62,
-    height: 62,
+    width: 68,
+    height: 68,
     alignItems: 'center',
     justifyContent: 'flex-end',
-    marginRight: -6,
+    marginRight: -4,
+  },
+  knightWrapCompact: {
+    width: 56,
+    height: 56,
+    marginRight: -2,
   },
   knightShadow: {
     position: 'absolute',
     bottom: 0,
   },
   knightImg: {
-    width: 62,
-    height: 62,
+    width: 66,
+    height: 66,
     marginBottom: 2,
   },
   knightImgCompact: {
-    width: 52,
-    height: 52,
+    width: 54,
+    height: 54,
     marginBottom: 2,
   },
 
