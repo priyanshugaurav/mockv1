@@ -1,14 +1,14 @@
 export type AccentPresetId =
-  | 'amber'      // Braun Signal Amber (Calc Blitz warmth)
-  | 'emerald'    // Matte Arena Sage-Emerald (Rank calm)
-  | 'cobalt'     // Electric Slate Cobalt (crisp modern tech)
-  | 'coral'      // Warm Signal Coral (fresh energetic pop)
-  | 'violet'     // Soft Iris Violet (evening dark-mode glow)
-  | 'terracotta'; // Original muted terracotta-brown
+  | 'terracotta' // Refined warm terracotta (#CC6D62)
+  | 'amber'      // Signal Amber (#E8A530) — Calc Blitz warmth
+  | 'emerald'    // Arena Emerald (#4C9A7A) — Rank calm
+  | 'cobalt'     // Slate Cobalt (#5B8CFF) — crisp tech blue
+  | 'coral'      // Signal Coral (#E06B58) — energetic warm pop
+  | 'violet';    // Iris Violet (#9B84F5) — sleek evening glow
 
 /**
  * Switch the app's primary accent color in ONE line.
- * Try: 'amber' | 'emerald' | 'cobalt' | 'coral' | 'violet' | 'terracotta'
+ * Try: 'terracotta' | 'amber' | 'emerald' | 'cobalt' | 'coral' | 'violet'
  */
 export const ACTIVE_ACCENT: AccentPresetId = 'terracotta';
 
@@ -16,22 +16,24 @@ export interface AccentPreset {
   label: string;
   dark: string;
   light: string;
-  /** Stronger shade used over light/cream surfaces (e.g. keycap CTA icon). */
   onCream: string;
   softDark: string;
   softLight: string;
   borderDark: string;
   borderLight: string;
-  /** Rich muted tactile button tones (dark mode & light mode). */
-  ctaFaceDark: string;
-  ctaLedgeDark: string;
-  ctaBorderDark: string;
-  ctaFaceLight: string;
-  ctaLedgeLight: string;
-  ctaBorderLight: string;
 }
 
 export const ACCENT_PRESETS: Record<AccentPresetId, AccentPreset> = {
+  terracotta: {
+    label: 'Warm Terracotta',
+    dark: '#CC6D62',
+    light: '#9E473D',
+    onCream: '#9E473D',
+    softDark: 'rgba(204, 109, 98, 0.16)',
+    softLight: 'rgba(158, 71, 61, 0.11)',
+    borderDark: 'rgba(204, 109, 98, 0.34)',
+    borderLight: 'rgba(158, 71, 61, 0.28)',
+  },
   amber: {
     label: 'Signal Amber',
     dark: '#E8A530',
@@ -39,14 +41,8 @@ export const ACCENT_PRESETS: Record<AccentPresetId, AccentPreset> = {
     onCream: '#D18612',
     softDark: 'rgba(232, 165, 48, 0.16)',
     softLight: 'rgba(201, 123, 14, 0.11)',
-    borderDark: 'rgba(232, 165, 48, 0.44)',
-    borderLight: 'rgba(201, 123, 14, 0.34)',
-    ctaFaceDark: '#6B4C1A',
-    ctaLedgeDark: '#3B280D',
-    ctaBorderDark: 'rgba(232, 165, 48, 0.38)',
-    ctaFaceLight: '#B06E0C',
-    ctaLedgeLight: '#6E4306',
-    ctaBorderLight: 'rgba(176, 110, 12, 0.45)',
+    borderDark: 'rgba(232, 165, 48, 0.34)',
+    borderLight: 'rgba(201, 123, 14, 0.28)',
   },
   emerald: {
     label: 'Arena Emerald',
@@ -55,14 +51,8 @@ export const ACCENT_PRESETS: Record<AccentPresetId, AccentPreset> = {
     onCream: '#2D6E52',
     softDark: 'rgba(76, 154, 122, 0.16)',
     softLight: 'rgba(45, 110, 82, 0.11)',
-    borderDark: 'rgba(76, 154, 122, 0.44)',
-    borderLight: 'rgba(45, 110, 82, 0.34)',
-    ctaFaceDark: '#275944',
-    ctaLedgeDark: '#183629',
-    ctaBorderDark: 'rgba(76, 154, 122, 0.35)',
-    ctaFaceLight: '#2D6E52',
-    ctaLedgeLight: '#1E4736',
-    ctaBorderLight: 'rgba(45, 110, 82, 0.4)',
+    borderDark: 'rgba(76, 154, 122, 0.34)',
+    borderLight: 'rgba(45, 110, 82, 0.28)',
   },
   cobalt: {
     label: 'Slate Cobalt',
@@ -71,14 +61,8 @@ export const ACCENT_PRESETS: Record<AccentPresetId, AccentPreset> = {
     onCream: '#2F5FD6',
     softDark: 'rgba(91, 140, 255, 0.16)',
     softLight: 'rgba(47, 95, 214, 0.11)',
-    borderDark: 'rgba(91, 140, 255, 0.44)',
-    borderLight: 'rgba(47, 95, 214, 0.34)',
-    ctaFaceDark: '#284073',
-    ctaLedgeDark: '#162442',
-    ctaBorderDark: 'rgba(91, 140, 255, 0.38)',
-    ctaFaceLight: '#2F5FD6',
-    ctaLedgeLight: '#1E3C8C',
-    ctaBorderLight: 'rgba(47, 95, 214, 0.42)',
+    borderDark: 'rgba(91, 140, 255, 0.34)',
+    borderLight: 'rgba(47, 95, 214, 0.28)',
   },
   coral: {
     label: 'Signal Coral',
@@ -87,14 +71,8 @@ export const ACCENT_PRESETS: Record<AccentPresetId, AccentPreset> = {
     onCream: '#C04A38',
     softDark: 'rgba(224, 107, 88, 0.16)',
     softLight: 'rgba(184, 71, 53, 0.11)',
-    borderDark: 'rgba(224, 107, 88, 0.44)',
-    borderLight: 'rgba(184, 71, 53, 0.34)',
-    ctaFaceDark: '#73352B',
-    ctaLedgeDark: '#421C16',
-    ctaBorderDark: 'rgba(224, 107, 88, 0.38)',
-    ctaFaceLight: '#B84735',
-    ctaLedgeLight: '#752C20',
-    ctaBorderLight: 'rgba(184, 71, 53, 0.44)',
+    borderDark: 'rgba(224, 107, 88, 0.34)',
+    borderLight: 'rgba(184, 71, 53, 0.28)',
   },
   violet: {
     label: 'Iris Violet',
@@ -103,30 +81,8 @@ export const ACCENT_PRESETS: Record<AccentPresetId, AccentPreset> = {
     onCream: '#6B4FD6',
     softDark: 'rgba(155, 132, 245, 0.16)',
     softLight: 'rgba(107, 79, 214, 0.11)',
-    borderDark: 'rgba(155, 132, 245, 0.44)',
-    borderLight: 'rgba(107, 79, 214, 0.34)',
-    ctaFaceDark: '#44386E',
-    ctaLedgeDark: '#261F40',
-    ctaBorderDark: 'rgba(155, 132, 245, 0.38)',
-    ctaFaceLight: '#6B4FD6',
-    ctaLedgeLight: '#432F8F',
-    ctaBorderLight: 'rgba(107, 79, 214, 0.42)',
-  },
-  terracotta: {
-    label: 'Terracotta',
-    dark: '#A8584F',
-    light: '#944C44',
-    onCream: '#944C44',
-    softDark: 'rgba(168, 88, 79, 0.16)',
-    softLight: 'rgba(148, 76, 68, 0.11)',
-    borderDark: 'rgba(168, 88, 79, 0.44)',
-    borderLight: 'rgba(148, 76, 68, 0.34)',
-    ctaFaceDark: '#6E3732',
-    ctaLedgeDark: '#3E1D1A',
-    ctaBorderDark: 'rgba(200, 109, 99, 0.38)',
-    ctaFaceLight: '#8E463F',
-    ctaLedgeLight: '#5A2A25',
-    ctaBorderLight: 'rgba(148, 76, 68, 0.45)',
+    borderDark: 'rgba(155, 132, 245, 0.34)',
+    borderLight: 'rgba(107, 79, 214, 0.28)',
   },
 };
 
@@ -156,9 +112,6 @@ export interface ThemePalette {
   brandAccentOnCream: string;
   brandAccentSoft: string;
   brandAccentBorder: string;
-  ctaFace: string;
-  ctaLedge: string;
-  ctaBorder: string;
   activePillBg: string;
   activePillText: string;
   checkIcon: string;
@@ -190,9 +143,6 @@ export const DARK_THEME: ThemePalette = {
   brandAccentOnCream: currentAccent.onCream,
   brandAccentSoft: currentAccent.softDark,
   brandAccentBorder: currentAccent.borderDark,
-  ctaFace: currentAccent.ctaFaceDark,
-  ctaLedge: currentAccent.ctaLedgeDark,
-  ctaBorder: currentAccent.ctaBorderDark,
   activePillBg: '#F7F5F2',
   activePillText: '#141215',
   checkIcon: '#141215',
@@ -224,9 +174,6 @@ export const LIGHT_THEME: ThemePalette = {
   brandAccentOnCream: currentAccent.light,
   brandAccentSoft: currentAccent.softLight,
   brandAccentBorder: currentAccent.borderLight,
-  ctaFace: currentAccent.ctaFaceLight,
-  ctaLedge: currentAccent.ctaLedgeLight,
-  ctaBorder: currentAccent.ctaBorderLight,
   activePillBg: '#1E1B18',
   activePillText: '#FAF8F4',
   checkIcon: '#FAF8F4',

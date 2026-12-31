@@ -1,16 +1,25 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import {
   Animated,
   Easing,
+  Image,
   Pressable,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
-import Svg, { Circle, Polygon } from 'react-native-svg';
-import { ArrowRight, Play } from 'lucide-react-native';
+import Svg, {
+  Defs,
+  LinearGradient,
+  RadialGradient,
+  Rect,
+  Stop,
+} from 'react-native-svg';
+import { ArrowRight } from 'lucide-react-native';
 import { ThemePalette } from '../theme/colors';
 import { hapticLight, hapticMedium } from '../utils/haptics';
+
+const RUG_TEXTURE = require('../../assets/rug-texture.png');
 
 interface SlideToPracticeProps {
   onStart: () => void;
@@ -21,55 +30,10 @@ interface SlideToPracticeProps {
 }
 
 /**
- * Subtle Home-native dotted dial arc echoing DottedStatsRing on the hero
- * and the diamond crest on FloatingBottomNav (no calculator/speed-blitz cues).
- */
-const DialArcMark = React.memo(function DialArcMark({ ink }: { ink: string }) {
-  return (
-    <Svg
-      width={118}
-      height={118}
-      viewBox="0 0 118 118"
-      style={styles.arcMark}
-      pointerEvents="none"
-    >
-      <Circle
-        cx="64"
-        cy="59"
-        r="46"
-        fill="none"
-        stroke={ink}
-        strokeOpacity={0.14}
-        strokeWidth={1.2}
-        strokeDasharray="2 7"
-        strokeLinecap="round"
-      />
-      <Circle
-        cx="64"
-        cy="59"
-        r="34"
-        fill="none"
-        stroke={ink}
-        strokeOpacity={0.18}
-        strokeWidth={1.2}
-      />
-      <Polygon
-        points="64,21 67,25 64,29 61,25"
-        fill={ink}
-        fillOpacity={0.28}
-      />
-      <Polygon
-        points="64,89 67,93 64,97 61,93"
-        fill={ink}
-        fillOpacity={0.18}
-      />
-    </Svg>
-  );
-});
-
-/**
- * Home primary 3D launch card keeping Calc Blitz's crisp horizontal layout
- * and spring press feel, tinted richly by ACTIVE_ACCENT (no white slab).
+ * Sleek dark matte Home keycap card matching ModeLaunchGrid & Calc Blitz craft:
+ * - Matte obsidian gradient + woven rug grain (no white slab, no muddy brick, no background clipart)
+ * - Soft radial light pool + crisp action badge tinted by ACTIVE_ACCENT in src/theme/colors.ts
+ * - Tactile 4.5px extruded ledge and spring press feedback
  */
 export const SlideToPractice = React.memo(function SlideToPractice({
   onStart,
@@ -77,6 +41,10 @@ export const SlideToPractice = React.memo(function SlideToPractice({
   topicCount = 43,
   language = 'ENG',
 }: SlideToPracticeProps) {
+  const isDark = theme.isDark;
+  const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
+  const bgGradId = `stp-bg-${uid}`;
+  const glowGradId = `stp-glow-${uid}`;
   const [ctaPress] = useState(() => new Animated.Value(0));
 
   const ctaTranslateY = ctaPress.interpolate({
@@ -84,8 +52,11 @@ export const SlideToPractice = React.memo(function SlideToPractice({
     outputRange: [0, 4],
   });
 
-  const ink = '#F7F3EE';
-  const mutedInk = 'rgba(247, 243, 238, 0.72)';
+  const wellBg = isDark ? '#09080C' : '#C9C0B3';
+  const bevel = isDark ? '#403D4B' : '#FFFFFF';
+  const border = theme.brandAccentBorder;
+  const bgTop = isDark ? '#232129' : '#FCF9F4';
+  const bgBottom = isDark ? '#16151B' : '#EFE9E0';
 
   return (
     <Pressable
@@ -114,34 +85,72 @@ export const SlideToPractice = React.memo(function SlideToPractice({
       accessibilityRole="button"
       accessibilityLabel={`Start Practice. ${topicCount} Topics, ${language}`}
     >
-      <View style={[styles.ctaWell, { backgroundColor: theme.ctaLedge }]}>
+      <View style={[styles.ctaWell, { backgroundColor: wellBg }]}>
         <Animated.View
           style={[
-            styles.launchCardFace,
+            styles.cardFace,
             {
-              backgroundColor: theme.ctaFace,
-              borderColor: theme.ctaBorder,
-              borderTopColor: 'rgba(255, 255, 255, 0.16)',
+              borderColor: border,
+              borderTopColor: bevel,
               transform: [{ translateY: ctaTranslateY }],
             },
           ]}
         >
-          <DialArcMark ink={ink} />
+          {/* Matte obsidian surface gradient */}
+          <Svg style={StyleSheet.absoluteFill} pointerEvents="none">
+            <Defs>
+              <LinearGradient id={bgGradId} x1="0" y1="0" x2="0" y2="1">
+                <Stop offset="0%" stopColor={bgTop} />
+                <Stop offset="100%" stopColor={bgBottom} />
+              </LinearGradient>
+              <RadialGradient id={glowGradId} cx="88%" cy="50%" rx="48%" ry="78%">
+                <Stop
+                  offset="0%"
+                  stopColor={theme.brandAccent}
+                  stopOpacity={isDark ? '0.18' : '0.11'}
+                />
+                <Stop offset="100%" stopColor={theme.brandAccent} stopOpacity="0" />
+              </RadialGradient>
+            </Defs>
+            <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${bgGradId})`} />
+            <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${glowGradId})`} />
+          </Svg>
 
-          <View style={styles.launchLeft}>
-            <View style={styles.launchTitleRow}>
-              <Play size={16} color={ink} fill={ink} strokeWidth={2.2} />
-              <Text style={[styles.launchTitle, { color: ink }]}>
-                Start Practice
+          {/* Subtle woven texture matching Home */}
+          <Image
+            source={RUG_TEXTURE}
+            resizeMode="cover"
+            style={[
+              StyleSheet.absoluteFill,
+              { opacity: isDark ? 0.035 : 0.02 },
+            ]}
+            pointerEvents="none"
+          />
+
+          <View style={styles.leftCol}>
+            <View style={styles.kickerRow}>
+              <View
+                style={[styles.accentDot, { backgroundColor: theme.brandAccent }]}
+              />
+              <Text style={[styles.kickerText, { color: theme.brandAccent }]}>
+                {`${topicCount} TOPICS · ${language}`}
               </Text>
             </View>
-            <Text style={[styles.launchSubtitle, { color: mutedInk }]}>
-              {`${topicCount} Topics · ${language}`}
+            <Text style={[styles.title, { color: theme.textPrimary }]}>
+              Start Practice
             </Text>
           </View>
 
-          <View style={styles.launchArrowCircle}>
-            <ArrowRight size={18} color={ink} strokeWidth={2.5} />
+          <View
+            style={[
+              styles.arrowCircle,
+              {
+                backgroundColor: theme.brandAccentSoft,
+                borderColor: theme.brandAccentBorder,
+              },
+            ]}
+          >
+            <ArrowRight size={18} color={theme.brandAccent} strokeWidth={2.4} />
           </View>
         </Animated.View>
       </View>
@@ -156,9 +165,9 @@ const styles = StyleSheet.create({
   },
   ctaWell: {
     borderRadius: 21,
-    paddingBottom: 5,
+    paddingBottom: 4.5,
   },
-  launchCardFace: {
+  cardFace: {
     position: 'relative',
     flexDirection: 'row',
     alignItems: 'center',
@@ -170,38 +179,38 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     overflow: 'hidden',
   },
-  arcMark: {
-    position: 'absolute',
-    right: -26,
-    top: -25,
-  },
-  launchLeft: {
-    gap: 2,
+  leftCol: {
+    gap: 3,
     zIndex: 2,
   },
-  launchTitleRow: {
+  kickerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
   },
-  launchTitle: {
-    fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 18,
-    letterSpacing: -0.4,
+  accentDot: {
+    width: 5.5,
+    height: 5.5,
+    borderRadius: 2.75,
   },
-  launchSubtitle: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontSize: 11.5,
-    letterSpacing: 0.2,
+  kickerText: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 10,
+    letterSpacing: 1.15,
     fontVariant: ['tabular-nums'],
   },
-  launchArrowCircle: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+  title: {
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontSize: 19,
+    letterSpacing: -0.45,
+  },
+  arrowCircle: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(247, 243, 238, 0.14)',
     zIndex: 2,
   },
 });
