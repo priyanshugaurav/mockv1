@@ -334,23 +334,6 @@ const ArenaDuelMark = React.memo(function ArenaDuelMark({
   );
 });
 
-const TIER_BANDS: { min: number; max: number; currShort: string; nextShort: string }[] = [
-  { min: 1200, max: 1350, currShort: 'Silver', nextShort: 'Gold IV' },
-  { min: 1350, max: 1450, currShort: 'Gold IV', nextShort: 'III' },
-  { min: 1450, max: 1500, currShort: 'Gold III', nextShort: 'II' },
-  { min: 1500, max: 1575, currShort: 'Gold II', nextShort: 'I' },
-  { min: 1575, max: 1650, currShort: 'Gold I', nextShort: 'Plat I' },
-  { min: 1650, max: 1800, currShort: 'Plat I', nextShort: 'II' },
-];
-
-function getTierProgress(rp: number): { ratio: number; pairLabel: string } {
-  const band = TIER_BANDS.find((b) => rp < b.max);
-  if (!band) return { ratio: 1, pairLabel: 'Plat II · Max' };
-  const span = Math.max(1, band.max - band.min);
-  const ratio = Math.max(0.08, Math.min(1, (rp - band.min) / span));
-  return { ratio, pairLabel: `${band.currShort} → ${band.nextShort}` };
-}
-
 /**
  * Rank hub faithfully reproducing the reference dark-lime 3D layout
  * while keeping the app's bottom tactile "Play Match" action button
@@ -394,11 +377,6 @@ export function RankScreen({
   const tierLabel = getTierBadgeLabel(liveRp);
   const leagueRank = getWeeklyLeagueRank(liveRp);
   const onlineCount = 14 + (Math.floor(nowMs / 11000) % 5);
-
-  const winRate =
-    profile.duelsPlayed > 0
-      ? Math.round((profile.duelWins / profile.duelsPlayed) * 100)
-      : 70;
   const streakDays = profile.dailyStreak > 0 ? profile.dailyStreak : 35;
 
   // 7-day rolling strip centered on Today (mirrors reference Mon..[Thu]..Sun)
@@ -434,15 +412,14 @@ export function RankScreen({
     return out;
   }, []);
 
-  const tierProgress = getTierProgress(liveRp);
   const rankTier = getRankTierFromElo(liveRp);
-  const knightSize = isCompact ? 116 : 144;
-  const shadowW = isCompact ? 98 : 118;
-  const glowSize = isCompact ? 156 : 188;
-  const bentoH = isCompact ? 124 : 142;
-  const bannerH = isCompact ? 92 : 106;
+  const knightSize = isCompact ? 138 : 174;
+  const shadowW = isCompact ? 116 : 142;
+  const glowSize = isCompact ? 188 : 232;
+  const bentoH = isCompact ? 138 : 162;
+  const bannerH = isCompact ? 102 : 120;
   const coinsArtW = Math.round(bannerH * (16 / 9));
-  const peerSize = isCompact ? 34 : 38;
+  const peerSize = isCompact ? 38 : 42;
 
   const handleSprintAction = () => {
     if (sprintClock.windowState === 'live') {
@@ -620,66 +597,7 @@ export function RankScreen({
           </View>
         </View>
 
-        {/* 3. Minimal Single-Bar 3-Cell Stats (Win rate | Streak | Tier -> Next) */}
-        <View style={[styles.statsCard, isCompact && styles.statsCardCompact]}>
-          <TouchableOpacity
-            activeOpacity={0.74}
-            onPress={() => {
-              hapticLight();
-              setHistoryOpen(true);
-            }}
-            style={styles.statsCell}
-            accessibilityRole="button"
-            accessibilityLabel="View match history and win rate"
-          >
-            <Text style={styles.statsCellVal}>{`${winRate}%`}</Text>
-            <Text style={styles.statsCellLbl}>Win rate</Text>
-          </TouchableOpacity>
-
-          <View style={styles.statsDivider} />
-
-          <TouchableOpacity
-            activeOpacity={0.74}
-            onPress={() => {
-              hapticLight();
-              setLbOpen(true);
-            }}
-            style={styles.statsCell}
-            accessibilityRole="button"
-            accessibilityLabel="View streak and weekly league"
-          >
-            <Text style={styles.statsCellVal}>{`${streakDays}d`}</Text>
-            <Text style={styles.statsCellLbl}>Streak</Text>
-          </TouchableOpacity>
-
-          <View style={styles.statsDivider} />
-
-          <TouchableOpacity
-            activeOpacity={0.74}
-            onPress={() => {
-              hapticLight();
-              setLbOpen(true);
-            }}
-            style={styles.statsCell}
-            accessibilityRole="button"
-            accessibilityLabel="View tier progression"
-          >
-            <Text style={styles.statsCellVal}>{`#${leagueRank}`}</Text>
-            <Text style={styles.statsCellLbl} numberOfLines={1}>
-              {tierProgress.pairLabel}
-            </Text>
-            <View style={styles.tierEdgeTrack}>
-              <View
-                style={[
-                  styles.tierEdgeFill,
-                  { width: `${Math.round(tierProgress.ratio * 100)}%` },
-                ]}
-              />
-            </View>
-          </TouchableOpacity>
-        </View>
-
-        {/* 4. 7-Day Activity Strip (Today centered with glowing lime border) */}
+        {/* 3. 7-Day Activity Strip (Today centered with muted green border) */}
         <View style={styles.weekRow}>
           {weekDays.map((day) => (
             <View
@@ -1085,74 +1003,22 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
 
-  /* 3. Minimal Single-Bar 3-Cell Stats */
-  statsCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: CARD_BG,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: CARD_BORDER,
-    overflow: 'hidden',
-  },
-  statsCardCompact: {
-    borderRadius: 15,
-  },
-  statsCell: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 11,
-    paddingHorizontal: 6,
-    gap: 2,
-    position: 'relative',
-  },
-  statsCellVal: {
-    fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 17.5,
-    letterSpacing: -0.5,
-    color: INK_WHITE,
-    fontVariant: ['tabular-nums'],
-  },
-  statsCellLbl: {
-    fontFamily: 'PlusJakartaSans_500Medium',
-    fontSize: 10.5,
-    color: INK_MUTED,
-  },
-  statsDivider: {
-    width: StyleSheet.hairlineWidth,
-    height: 26,
-    backgroundColor: 'rgba(255,255,255,0.08)',
-  },
-  tierEdgeTrack: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    height: 2,
-    backgroundColor: 'rgba(255,255,255,0.05)',
-  },
-  tierEdgeFill: {
-    height: '100%',
-    backgroundColor: LIME,
-  },
-
-  /* 4. 7-Day Activity Strip */
+  /* 3. 7-Day Activity Strip */
   weekRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 5,
   },
   dayTile: {
     flex: 1,
     alignItems: 'center',
-    paddingVertical: 11,
-    borderRadius: 15,
-    gap: 5,
+    paddingVertical: 14,
+    borderRadius: 16,
+    gap: 6,
   },
   dayTileCompact: {
-    paddingVertical: 7,
-    gap: 3,
+    paddingVertical: 10,
+    gap: 4,
   },
   dayTileIdle: {
     backgroundColor: 'rgba(255,255,255,0.035)',
