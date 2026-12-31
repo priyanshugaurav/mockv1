@@ -2,17 +2,14 @@ import React, { useState } from 'react';
 import {
   Animated,
   Easing,
-  Image,
   Pressable,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
-import Svg, { Circle, Ellipse, G, Path, Rect } from 'react-native-svg';
+import Svg, { Circle, G, Path, Rect } from 'react-native-svg';
 import { ThemePalette } from '../theme/colors';
 import { hapticLight, hapticMedium } from '../utils/haptics';
-
-const KNIGHT_IMG = require('../../assets/knight.png');
 
 export type PracticeModeId =
   | 'ranked-drill'
@@ -332,7 +329,20 @@ export function ModeLaunchGrid({
   const squareH = compact ? 142 : 162;
   const squareWellH = squareH + 4.5;
   const blitzH = compact ? 92 : 102;
-  const knightAccent = isDark ? '#A8483E' : '#E07A6E';
+  const rankedAccent = isDark ? '#A8483E' : '#E07A6E';
+  const safeElo = typeof liveElo === 'number' ? liveElo : 1480;
+  const eloTier =
+    safeElo >= 1600 ? 'PLATINUM' : safeElo >= 1400 ? 'GOLD IV' : 'SILVER II';
+  const nextTierGoal = safeElo >= 1600 ? null : safeElo >= 1400 ? 1600 : 1400;
+  const tierFloor = safeElo >= 1600 ? 1600 : safeElo >= 1400 ? 1400 : 1200;
+  const eloProgress =
+    nextTierGoal === null
+      ? 1
+      : Math.max(0.08, Math.min(1, (safeElo - tierFloor) / 200));
+  const eloGoalText =
+    nextTierGoal === null
+      ? 'Peak tier reached'
+      : `${nextTierGoal - safeElo} to ${nextTierGoal === 1600 ? 'Platinum' : 'Gold'}`;
 
   return (
     <View style={[styles.wrap, compact && styles.wrapCompact]}>
@@ -345,7 +355,7 @@ export function ModeLaunchGrid({
         </View>
 
         <View style={styles.row}>
-          {/* Ranked PYQ — clean symmetrical vertical hero card (warm parchment kept!) */}
+          {/* Ranked PYQ — bold live Elo display + tier progress bar (warm parchment kept!) */}
           <View style={styles.halfSlot}>
             <TactileShell
               ledge={rankedC.ledge}
@@ -358,7 +368,7 @@ export function ModeLaunchGrid({
                 styles.squareCard,
                 compact && styles.squareCardCompact,
               ]}
-              accessibilityLabel="Ranked PYQ, affects your Elo rating"
+              accessibilityLabel={`Ranked PYQ. Current rating ${safeElo}, ${eloGoalText}`}
               onPress={() => onSelectMode(rankedMode)}
             >
               <View style={styles.pairedTopRow}>
@@ -375,37 +385,46 @@ export function ModeLaunchGrid({
                 >
                   +Elo
                 </Text>
-                <Text style={[styles.topMetric, { color: knightAccent }]}>
-                  {typeof liveElo === 'number'
-                    ? liveElo.toLocaleString('en-US')
-                    : '1,480'}
+                <Text style={[styles.rankedTierTag, { color: rankedAccent }]}>
+                  {eloTier}
                 </Text>
               </View>
 
-              <View style={styles.knightStage} pointerEvents="none">
-                <Svg
-                  width={84}
-                  height={16}
-                  viewBox="0 0 84 16"
-                  style={styles.knightShadow}
-                >
-                  <Ellipse
-                    cx={42}
-                    cy={8}
-                    rx={22}
-                    ry={4.2}
-                    fill={isDark ? '#141215' : '#000000'}
-                    fillOpacity={isDark ? 0.16 : 0.42}
-                  />
-                </Svg>
-                <Image
-                  source={KNIGHT_IMG}
-                  resizeMode="contain"
+              <View style={styles.rankedHeroStage}>
+                <Text
                   style={[
-                    styles.knightImg,
-                    compact && styles.knightImgCompact,
+                    styles.rankedEloHero,
+                    compact && styles.rankedEloHeroCompact,
+                    { color: rankedC.title },
                   ]}
-                />
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.82}
+                >
+                  {safeElo.toLocaleString('en-US')}
+                </Text>
+                <View style={styles.rankedBarRow}>
+                  <View
+                    style={[
+                      styles.rankedBarTrack,
+                      {
+                        backgroundColor: isDark
+                          ? 'rgba(22, 19, 22, 0.12)'
+                          : 'rgba(250, 246, 240, 0.16)',
+                      },
+                    ]}
+                  >
+                    <View
+                      style={[
+                        styles.rankedBarFill,
+                        {
+                          width: `${Math.round(eloProgress * 100)}%`,
+                          backgroundColor: rankedAccent,
+                        },
+                      ]}
+                    />
+                  </View>
+                </View>
               </View>
 
               <View style={styles.bottomBlock}>
@@ -423,7 +442,7 @@ export function ModeLaunchGrid({
                   style={[styles.cardSub, { color: rankedC.sub }]}
                   numberOfLines={1}
                 >
-                  Official PYQs
+                  {eloGoalText}
                 </Text>
               </View>
             </TactileShell>
@@ -805,36 +824,47 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
 
-  /* Ranked PYQ clean vertical hero interior */
+  /* Ranked PYQ live Elo hero & progress bar */
   pairedTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     zIndex: 2,
   },
-  topMetric: {
+  rankedTierTag: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 12.5,
-    fontVariant: ['tabular-nums'],
-    letterSpacing: -0.2,
+    fontSize: 9.5,
+    letterSpacing: 1.05,
   },
-  knightStage: {
+  rankedHeroStage: {
     flex: 1,
-    alignItems: 'center',
     justifyContent: 'center',
-    marginLeft: 6, // optical offset for left-side spear
+    gap: 8,
   },
-  knightShadow: {
-    position: 'absolute',
-    bottom: 2,
+  rankedEloHero: {
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontSize: 33,
+    lineHeight: 36,
+    letterSpacing: -1.3,
+    fontVariant: ['tabular-nums'],
   },
-  knightImg: {
-    width: 72,
-    height: 72,
+  rankedEloHeroCompact: {
+    fontSize: 28,
+    lineHeight: 31,
   },
-  knightImgCompact: {
-    width: 60,
-    height: 60,
+  rankedBarRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  rankedBarTrack: {
+    flex: 1,
+    height: 4.5,
+    borderRadius: 2.25,
+    overflow: 'hidden',
+  },
+  rankedBarFill: {
+    height: '100%',
+    borderRadius: 2.25,
   },
 
   /* Free Practice matched sibling interior */
