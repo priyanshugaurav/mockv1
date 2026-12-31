@@ -16,7 +16,6 @@ import Svg, {
   Circle,
   Defs,
   LinearGradient,
-  Polygon,
   Rect,
   Stop,
 } from 'react-native-svg';
@@ -26,8 +25,7 @@ import {
   Bell,
   Calendar,
   Check,
-  Plus,
-  Settings,
+  History,
 } from 'lucide-react-native';
 import {
   getSprintClockState,
@@ -69,7 +67,7 @@ export type RankGreenId =
  * Switch Rank's green palette (UI + 3D trophy + 3D coins) in ONE line.
  * Try: 'sage' | 'forest' | 'mint' | 'moss' | 'teal' | 'lime'
  */
-export const ACTIVE_RANK_GREEN: RankGreenId = 'sage';
+export const ACTIVE_RANK_GREEN: RankGreenId = 'moss';
 
 interface RankGreenPreset {
   label: string;
@@ -205,16 +203,26 @@ interface RankScreenProps {
 }
 
 /**
- * Miniature glossy-lime coin emblem matching the 3D coin banner artwork.
+ * Returns progress (0..1) and label toward the next Rank tier.
  */
-function LimeCoinMark({ size = 20 }: { size?: number }) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 24 24">
-      <Circle cx="12" cy="12" r="11" fill={LIME} />
-      <Polygon points="10.8,7.4 5.8,12 10.8,16.6" fill={INK_DARK} />
-      <Polygon points="13.2,7.4 18.2,12 13.2,16.6" fill={INK_DARK} />
-    </Svg>
-  );
+function getTierProgress(rp: number): { progress: number; nextLabel: string } {
+  const tiers = [
+    { min: 1200, next: 1350, label: 'GOLD IV' },
+    { min: 1350, next: 1450, label: 'GOLD III' },
+    { min: 1450, next: 1500, label: 'GOLD II' },
+    { min: 1500, next: 1575, label: 'GOLD I' },
+    { min: 1575, next: 1650, label: 'PLATINUM I' },
+    { min: 1650, next: 1800, label: 'PLATINUM II' },
+  ];
+  if (rp >= 1800) {
+    return { progress: 1, nextLabel: 'Top tier reached' };
+  }
+  const current =
+    tiers.find((t) => rp >= t.min && rp < t.next) ?? tiers[0];
+  const span = Math.max(1, current.next - current.min);
+  const progress = Math.max(0.06, Math.min(1, (rp - current.min) / span));
+  const gap = Math.max(1, current.next - rp);
+  return { progress, nextLabel: `${gap} RP to ${current.label}` };
 }
 
 /**
@@ -300,6 +308,9 @@ export function RankScreen({
       ? Math.round((profile.duelWins / profile.duelsPlayed) * 100)
       : 70;
   const streakDays = profile.dailyStreak > 0 ? profile.dailyStreak : 35;
+  const tierProgress = getTierProgress(liveRp);
+  const deltaPos = todayDelta >= 0;
+  const deltaLabel = `${deltaPos ? '+' : '−'}${Math.abs(todayDelta)} today`;
 
   // 7-day rolling strip centered on Today (mirrors reference Mon..[Thu]..Sun)
   const weekDays = useMemo(() => {
@@ -334,9 +345,8 @@ export function RankScreen({
     return out;
   }, []);
 
-  const avatarOuter = isCompact ? 88 : 102;
-  const avatarInner = avatarOuter - 10;
-  const ringR = avatarOuter / 2 - 1.5;
+  const badgeOuter = isCompact ? 56 : 64;
+  const badgeInner = badgeOuter - 8;
   const bentoH = isCompact ? 124 : 142;
   const bannerH = isCompact ? 92 : 106;
   const coinsArtW = Math.round(bannerH * (16 / 9));
@@ -376,21 +386,26 @@ export function RankScreen({
           },
         ]}
       >
-        {/* 1. Top Utility Bar: Settings + Bell | Lime Coin RP Pill */}
+        {/* 1. Minimal Arena Header */}
         <View style={styles.topBar}>
-          <View style={styles.topLeftIcons}>
+          <View style={styles.titleBlock}>
+            <Text style={styles.pageTitle}>Rank</Text>
+            <Text style={styles.seasonMeta}>{`S04 · ${resetLabel}`}</Text>
+          </View>
+
+          <View style={styles.topRightIcons}>
             <TouchableOpacity
               onPress={() => {
                 hapticLight();
                 setHistoryOpen(true);
               }}
-              activeOpacity={0.72}
-              style={styles.iconBtn}
-              hitSlop={8}
+              activeOpacity={0.75}
+              style={styles.iconCircle}
+              hitSlop={6}
               accessibilityRole="button"
-              accessibilityLabel="Match history and settings"
+              accessibilityLabel="Match history"
             >
-              <Settings size={21} color={INK_WHITE} strokeWidth={2.2} />
+              <History size={17} color={INK_WHITE} strokeWidth={2.1} />
             </TouchableOpacity>
             <TouchableOpacity
               onPress={() => {
@@ -399,89 +414,100 @@ export function RankScreen({
                 saveSprintReminderEnabled(next);
                 hapticSuccess();
               }}
-              activeOpacity={0.72}
-              style={styles.iconBtn}
-              hitSlop={8}
+              activeOpacity={0.75}
+              style={styles.iconCircle}
+              hitSlop={6}
               accessibilityRole="button"
               accessibilityLabel="Toggle 9 PM Sprint reminder"
             >
               <Bell
-                size={20}
-                color={INK_WHITE}
-                fill={INK_WHITE}
-                strokeWidth={1.6}
+                size={16.5}
+                color={reminded ? LIME : INK_WHITE}
+                fill={reminded ? LIME : 'transparent'}
+                strokeWidth={2.1}
               />
               <View
                 style={[
                   styles.bellDot,
-                  { opacity: reminded ? 1 : 0.85 },
+                  { opacity: reminded ? 1 : 0.75 },
                 ]}
               />
             </TouchableOpacity>
           </View>
+        </View>
 
+        {/* 2. Open-Canvas Competitive Rating Hero (zero profile-page vibe) */}
+        <View style={styles.ratingHero}>
           <TouchableOpacity
+            activeOpacity={0.8}
             onPress={() => {
               hapticLight();
               setLbOpen(true);
             }}
-            activeOpacity={0.8}
-            style={styles.rpPill}
+            style={styles.ratingLeft}
             accessibilityRole="button"
-            accessibilityLabel="View weekly leaderboard"
+            accessibilityLabel="Open weekly leaderboard"
           >
-            <LimeCoinMark size={20} />
-            <Text style={styles.rpPillVal}>
-              {liveRp.toLocaleString('en-US')}
-            </Text>
-            <TouchableOpacity
-              onPress={(e) => {
-                e.stopPropagation();
-                hapticMedium();
-                setLobbyOpen(true);
-              }}
-              activeOpacity={0.8}
-              style={styles.rpPlusBtn}
-              hitSlop={6}
-              accessibilityRole="button"
-              accessibilityLabel="Start a ranked match"
-            >
-              <Plus size={14} color={INK_DARK} strokeWidth={3} />
-            </TouchableOpacity>
-          </TouchableOpacity>
-        </View>
+            <View style={styles.tierKickerRow}>
+              <Text style={styles.tierKicker}>{tierLabel}</Text>
+              <Text style={styles.kickerSep}>·</Text>
+              <Text
+                style={[
+                  styles.deltaText,
+                  !deltaPos && styles.deltaTextNeg,
+                ]}
+              >
+                {deltaLabel}
+              </Text>
+            </View>
 
-        {/* 2. Centered Dashed Lime-Ring 3D Avatar & Identity */}
-        <View style={styles.heroCenter}>
-          <View
+            <View style={styles.rpNumberRow}>
+              <Text
+                style={[
+                  styles.rpHeroNum,
+                  isCompact && styles.rpHeroNumCompact,
+                ]}
+              >
+                {liveRp.toLocaleString('en-US')}
+              </Text>
+              <Text style={styles.rpHeroUnit}>RP</Text>
+            </View>
+
+            <View style={styles.tierTrackWrap}>
+              <View style={styles.tierTrack}>
+                <View
+                  style={[
+                    styles.tierFill,
+                    { width: `${Math.round(tierProgress.progress * 100)}%` },
+                  ]}
+                />
+              </View>
+              <Text style={styles.tierNextLabel}>
+                {tierProgress.nextLabel}
+              </Text>
+            </View>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            activeOpacity={0.8}
+            onPress={() => {
+              hapticLight();
+              setLbOpen(true);
+            }}
             style={[
-              styles.avatarFrame,
-              { width: avatarOuter, height: avatarOuter },
+              styles.emblemFrame,
+              { width: badgeOuter, height: badgeOuter, borderRadius: badgeOuter / 2 },
             ]}
+            accessibilityRole="button"
+            accessibilityLabel="Open weekly leaderboard"
           >
-            <Svg
-              width={avatarOuter}
-              height={avatarOuter}
-              style={StyleSheet.absoluteFill}
-              pointerEvents="none"
-            >
-              <Circle
-                cx={avatarOuter / 2}
-                cy={avatarOuter / 2}
-                r={ringR}
-                fill="none"
-                stroke={LIME}
-                strokeWidth={1.6}
-                strokeDasharray="8 5"
-              />
-            </Svg>
             <View
               style={[
                 styles.avatarClip,
                 {
-                  width: avatarInner,
-                  height: avatarInner,
-                  borderRadius: avatarInner / 2,
+                  width: badgeInner,
+                  height: badgeInner,
+                  borderRadius: badgeInner / 2,
                 },
               ]}
             >
@@ -491,56 +517,42 @@ export function RankScreen({
                 resizeMode="cover"
               />
             </View>
-          </View>
-
-          <Text
-            style={[styles.playerName, isCompact && styles.playerNameCompact]}
-            numberOfLines={1}
-          >
-            {profile.displayName}
-          </Text>
-          <Text style={styles.playerHandle} numberOfLines={1}>
-            {profile.handle}
-          </Text>
+          </TouchableOpacity>
         </View>
 
-        {/* 3. Inline 3-Stat Hairline Row (Win/Lose | League | Days) */}
-        <View style={styles.statsBar}>
-          <View style={styles.statCol}>
-            <View style={styles.statValRow}>
-              <WinRingIcon pct={winRate} />
+        {/* 3. Unified Compact 3-Stat Scoreboard Strip */}
+        <View style={styles.statsStrip}>
+          <View style={styles.statCell}>
+            <WinRingIcon pct={winRate} />
+            <View style={styles.statMeta}>
               <Text style={styles.statNum}>{`${winRate}%`}</Text>
+              <Text style={styles.statLbl}>WIN RATE</Text>
             </View>
-            <Text style={styles.statLbl}>Win/Lose</Text>
           </View>
 
           <View style={styles.statRule} />
 
-          <View style={styles.statCol}>
-            <View style={styles.statValRow}>
-              <BadgeCheck
-                size={21}
-                color={INK_DARK}
-                fill={LIME}
-                strokeWidth={2.4}
-              />
+          <View style={styles.statCell}>
+            <BadgeCheck
+              size={19}
+              color={INK_DARK}
+              fill={LIME}
+              strokeWidth={2.4}
+            />
+            <View style={styles.statMeta}>
               <Text style={styles.statNum}>{`#${leagueRank}`}</Text>
+              <Text style={styles.statLbl}>LEAGUE</Text>
             </View>
-            <Text style={styles.statLbl}>League</Text>
           </View>
 
           <View style={styles.statRule} />
 
-          <View style={styles.statCol}>
-            <View style={styles.statValRow}>
-              <Calendar
-                size={19}
-                color={LIME}
-                strokeWidth={2.3}
-              />
-              <Text style={styles.statNum}>{streakDays}</Text>
+          <View style={styles.statCell}>
+            <Calendar size={17} color={LIME} strokeWidth={2.3} />
+            <View style={styles.statMeta}>
+              <Text style={styles.statNum}>{`${streakDays}d`}</Text>
+              <Text style={styles.statLbl}>STREAK</Text>
             </View>
-            <Text style={styles.statLbl}>Days</Text>
           </View>
         </View>
 
@@ -855,70 +867,146 @@ const styles = StyleSheet.create({
     gap: 7,
   },
 
-  /* 1. Top Utility Bar */
+  /* 1. Minimal Arena Header */
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  topLeftIcons: {
+  titleBlock: {
+    gap: 1,
+  },
+  pageTitle: {
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontSize: 22,
+    letterSpacing: -0.6,
+    color: INK_WHITE,
+  },
+  seasonMeta: {
+    fontFamily: 'PlusJakartaSans_500Medium',
+    fontSize: 11.5,
+    color: INK_MUTED,
+    fontVariant: ['tabular-nums'],
+  },
+  topRightIcons: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
+    gap: 8,
   },
-  iconBtn: {
-    width: 30,
-    height: 30,
+  iconCircle: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: PILL_BG,
+    borderWidth: 1,
+    borderColor: CARD_BORDER,
     alignItems: 'center',
     justifyContent: 'center',
   },
   bellDot: {
     position: 'absolute',
-    top: 3,
-    right: 3,
-    width: 7,
-    height: 7,
-    borderRadius: 3.5,
+    top: 7,
+    right: 7,
+    width: 6.5,
+    height: 6.5,
+    borderRadius: 3.25,
     backgroundColor: LIME,
-    borderWidth: 1.5,
-    borderColor: '#111114',
+    borderWidth: 1.4,
+    borderColor: '#141517',
   },
-  rpPill: {
+
+  /* 2. Open-Canvas Competitive Rating Hero */
+  ratingHero: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    backgroundColor: PILL_BG,
-    borderWidth: 1,
-    borderColor: CARD_BORDER,
-    borderRadius: 999,
-    paddingLeft: 5,
-    paddingRight: 4,
-    paddingVertical: 4,
+    justifyContent: 'space-between',
+    gap: 14,
+    paddingTop: 2,
+    paddingBottom: 2,
   },
-  rpPillVal: {
+  ratingLeft: {
+    flex: 1,
+    gap: 2,
+  },
+  tierKickerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  tierKicker: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 13.5,
+    fontSize: 11,
+    letterSpacing: 1.1,
+    color: LIME,
+  },
+  kickerSep: {
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontSize: 11,
+    color: INK_DIM,
+  },
+  deltaText: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 11,
+    color: LIME_SOFT,
+    fontVariant: ['tabular-nums'],
+  },
+  deltaTextNeg: {
+    color: '#D47B72',
+  },
+  rpNumberRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 7,
+  },
+  rpHeroNum: {
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontSize: 48,
+    lineHeight: 54,
+    letterSpacing: -1.8,
     color: INK_WHITE,
     fontVariant: ['tabular-nums'],
   },
-  rpPlusBtn: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
+  rpHeroNumCompact: {
+    fontSize: 42,
+    lineHeight: 46,
+  },
+  rpHeroUnit: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 14,
+    letterSpacing: 0.6,
+    color: INK_MUTED,
+  },
+  tierTrackWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginTop: 5,
+  },
+  tierTrack: {
+    flex: 1,
+    maxWidth: 150,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: 'rgba(255,255,255,0.09)',
+    overflow: 'hidden',
+  },
+  tierFill: {
+    height: '100%',
+    borderRadius: 2,
     backgroundColor: LIME,
+  },
+  tierNextLabel: {
+    fontFamily: 'PlusJakartaSans_500Medium',
+    fontSize: 11,
+    color: INK_MUTED,
+    fontVariant: ['tabular-nums'],
+  },
+  emblemFrame: {
+    borderWidth: 1.5,
+    borderColor: LIME,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-
-  /* 2. Centered Avatar & Identity */
-  heroCenter: {
-    alignItems: 'center',
-    gap: 2,
-  },
-  avatarFrame: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 6,
+    backgroundColor: 'rgba(20, 21, 23, 0.72)',
   },
   avatarClip: {
     overflow: 'hidden',
@@ -928,52 +1016,45 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
   },
-  playerName: {
-    fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 24,
-    letterSpacing: -0.6,
-    color: INK_WHITE,
-  },
-  playerNameCompact: {
-    fontSize: 21,
-  },
-  playerHandle: {
-    fontFamily: 'PlusJakartaSans_500Medium',
-    fontSize: 12.5,
-    color: INK_MUTED,
-  },
 
-  /* 3. Inline 3-Stat Hairline Row */
-  statsBar: {
+  /* 3. Unified Compact 3-Stat Scoreboard Strip */
+  statsStrip: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 4,
+    backgroundColor: CARD_BG,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: CARD_BORDER,
+    paddingVertical: 11,
+    paddingHorizontal: 6,
   },
-  statCol: {
+  statCell: {
     flex: 1,
-    alignItems: 'center',
-    gap: 3,
-  },
-  statValRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    justifyContent: 'center',
+    gap: 8,
+  },
+  statMeta: {
+    gap: 1,
   },
   statNum: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 16.5,
+    fontSize: 15.5,
+    lineHeight: 18,
     color: INK_WHITE,
     fontVariant: ['tabular-nums'],
   },
   statLbl: {
-    fontFamily: 'PlusJakartaSans_500Medium',
-    fontSize: 11.5,
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 9,
+    letterSpacing: 0.7,
     color: INK_MUTED,
   },
   statRule: {
     width: StyleSheet.hairlineWidth,
-    height: 30,
-    backgroundColor: 'rgba(255,255,255,0.1)',
+    height: 26,
+    backgroundColor: 'rgba(255,255,255,0.09)',
   },
 
   /* 4. 7-Day Activity Strip */
