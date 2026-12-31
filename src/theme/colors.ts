@@ -13,6 +13,8 @@ export type AccentPresetId =
 export const ACTIVE_ACCENT: AccentPresetId = 'terracotta';
 
 export type CtaSurfaceId =
+  | 'knight_plum'   // Sampled from Knight belt (#4E3645) + #231E24 plum glow
+  | 'knight_slate'  // Sampled from Knight steel armor (#525866)
   | 'cream'         // Warm parchment keycap (Calc Blitz default)
   | 'sandstone'     // Softer muted taupe stone
   | 'obsidian'      // Sleek matte dark keycap (minimal dark mode)
@@ -22,9 +24,9 @@ export type CtaSurfaceId =
 
 /**
  * Switch the Home "Start Practice" button background in ONE line.
- * Try: 'cream' | 'sandstone' | 'obsidian' | 'charcoal_warm' | 'terracotta' | 'sage'
+ * Default 'knight_plum' matches the Knitted Knight's belt (#4E3645) & bg glow (#231E24).
  */
-export const ACTIVE_CTA_SURFACE: CtaSurfaceId = 'cream';
+export const ACTIVE_CTA_SURFACE: CtaSurfaceId = 'knight_plum';
 
 export interface CtaSurfaceTokens {
   bg: string;
@@ -33,6 +35,10 @@ export interface CtaSurfaceTokens {
   ink: string;
   muted: string;
   arrowBg: string;
+  /** Color for Play icon and checked MCQ deck tile on this surface. */
+  accentIcon: string;
+  /** Checkmark stroke inside the checked MCQ deck tile. */
+  checkColor: string;
   isLightFace: boolean;
 }
 
@@ -40,6 +46,56 @@ export const CTA_SURFACE_PRESETS: Record<
   CtaSurfaceId,
   { label: string; dark: CtaSurfaceTokens; light: CtaSurfaceTokens }
 > = {
+  knight_plum: {
+    label: 'Knight Plum',
+    dark: {
+      bg: '#533646',
+      ledge: '#2E1C26',
+      border: 'rgba(182, 134, 160, 0.36)',
+      ink: '#F5F0EC',
+      muted: 'rgba(245, 240, 236, 0.72)',
+      arrowBg: 'rgba(245, 240, 236, 0.14)',
+      accentIcon: '#F5F0EC',
+      checkColor: '#533646',
+      isLightFace: false,
+    },
+    light: {
+      bg: '#4E3645',
+      ledge: '#2D1D27',
+      border: 'rgba(78, 54, 69, 0.48)',
+      ink: '#FAF6F4',
+      muted: 'rgba(250, 246, 244, 0.76)',
+      arrowBg: 'rgba(250, 246, 244, 0.16)',
+      accentIcon: '#FAF6F4',
+      checkColor: '#4E3645',
+      isLightFace: false,
+    },
+  },
+  knight_slate: {
+    label: 'Knight Slate',
+    dark: {
+      bg: '#454D5C',
+      ledge: '#262B35',
+      border: 'rgba(164, 176, 198, 0.32)',
+      ink: '#F5F4F2',
+      muted: 'rgba(245, 244, 242, 0.7)',
+      arrowBg: 'rgba(245, 244, 242, 0.13)',
+      accentIcon: '#F5F4F2',
+      checkColor: '#454D5C',
+      isLightFace: false,
+    },
+    light: {
+      bg: '#454D5C',
+      ledge: '#262B35',
+      border: 'rgba(69, 77, 92, 0.45)',
+      ink: '#FAF9F7',
+      muted: 'rgba(250, 249, 247, 0.76)',
+      arrowBg: 'rgba(250, 249, 247, 0.15)',
+      accentIcon: '#FAF9F7',
+      checkColor: '#454D5C',
+      isLightFace: false,
+    },
+  },
   cream: {
     label: 'Warm Parchment',
     dark: {
@@ -49,6 +105,8 @@ export const CTA_SURFACE_PRESETS: Record<
       ink: '#141215',
       muted: '#6C655D',
       arrowBg: 'rgba(20, 18, 21, 0.1)',
+      accentIcon: '#944C44',
+      checkColor: '#FAF8F4',
       isLightFace: true,
     },
     light: {
@@ -58,6 +116,8 @@ export const CTA_SURFACE_PRESETS: Record<
       ink: '#FAF8F4',
       muted: '#A8A29E',
       arrowBg: 'rgba(250, 248, 244, 0.14)',
+      accentIcon: '#CC6D62',
+      checkColor: '#FAF8F4',
       isLightFace: false,
     },
   },
@@ -70,6 +130,8 @@ export const CTA_SURFACE_PRESETS: Record<
       ink: '#181512',
       muted: '#5D554B',
       arrowBg: 'rgba(24, 21, 18, 0.1)',
+      accentIcon: '#944C44',
+      checkColor: '#FAF8F4',
       isLightFace: true,
     },
     light: {
@@ -79,6 +141,8 @@ export const CTA_SURFACE_PRESETS: Record<
       ink: '#FAF6F0',
       muted: '#C8BFAF',
       arrowBg: 'rgba(250, 246, 240, 0.14)',
+      accentIcon: '#E0867B',
+      checkColor: '#2A2420',
       isLightFace: false,
     },
   },
@@ -91,6 +155,8 @@ export const CTA_SURFACE_PRESETS: Record<
       ink: '#F7F5F2',
       muted: '#9A9490',
       arrowBg: 'rgba(247, 245, 242, 0.09)',
+      accentIcon: '#CC6D62',
+      checkColor: '#FAF8F4',
       isLightFace: false,
     },
     light: {
@@ -100,6 +166,8 @@ export const CTA_SURFACE_PRESETS: Record<
       ink: '#1E1B18',
       muted: '#78716C',
       arrowBg: 'rgba(30, 27, 24, 0.07)',
+      accentIcon: '#944C44',
+      checkColor: '#FAF8F4',
       isLightFace: true,
     },
   },
@@ -112,6 +180,8 @@ export const CTA_SURFACE_PRESETS: Record<
       ink: '#F7F3EE',
       muted: '#ABA09B',
       arrowBg: 'rgba(247, 243, 238, 0.1)',
+      accentIcon: '#CC6D62',
+      checkColor: '#FAF8F4',
       isLightFace: false,
     },
     light: {
@@ -121,6 +191,8 @@ export const CTA_SURFACE_PRESETS: Record<
       ink: '#FAF6F2',
       muted: '#BEB2AC',
       arrowBg: 'rgba(250, 246, 242, 0.14)',
+      accentIcon: '#E0867B',
+      checkColor: '#241E1D',
       isLightFace: false,
     },
   },
@@ -133,6 +205,8 @@ export const CTA_SURFACE_PRESETS: Record<
       ink: '#F7F3EE',
       muted: 'rgba(247, 243, 238, 0.72)',
       arrowBg: 'rgba(247, 243, 238, 0.16)',
+      accentIcon: '#F7F3EE',
+      checkColor: '#7A3C36',
       isLightFace: false,
     },
     light: {
@@ -142,6 +216,8 @@ export const CTA_SURFACE_PRESETS: Record<
       ink: '#FAF8F4',
       muted: 'rgba(250, 248, 244, 0.76)',
       arrowBg: 'rgba(250, 248, 244, 0.16)',
+      accentIcon: '#FAF8F4',
+      checkColor: '#944C44',
       isLightFace: false,
     },
   },
@@ -154,6 +230,8 @@ export const CTA_SURFACE_PRESETS: Record<
       ink: '#F2F5F3',
       muted: 'rgba(242, 245, 243, 0.72)',
       arrowBg: 'rgba(242, 245, 243, 0.14)',
+      accentIcon: '#73C29F',
+      checkColor: '#13271F',
       isLightFace: false,
     },
     light: {
@@ -163,6 +241,8 @@ export const CTA_SURFACE_PRESETS: Record<
       ink: '#F5F7F5',
       muted: 'rgba(245, 247, 245, 0.76)',
       arrowBg: 'rgba(245, 247, 245, 0.16)',
+      accentIcon: '#F5F7F5',
+      checkColor: '#2D6E52',
       isLightFace: false,
     },
   },

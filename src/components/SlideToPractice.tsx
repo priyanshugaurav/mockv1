@@ -32,10 +32,12 @@ interface SlideToPracticeProps {
 const PracticeDeckMark = React.memo(function PracticeDeckMark({
   ink,
   accent,
+  checkCol,
   isLightFace,
 }: {
   ink: string;
   accent: string;
+  checkCol: string;
   isLightFace: boolean;
 }) {
   const frontFill = isLightFace ? '#FAF8F4' : 'rgba(255, 255, 255, 0.11)';
@@ -43,7 +45,6 @@ const PracticeDeckMark = React.memo(function PracticeDeckMark({
   const strokeCol = isLightFace
     ? 'rgba(20,18,21,0.18)'
     : 'rgba(250,248,244,0.22)';
-  const checkCol = accent.toLowerCase() === '#f7f3ee' ? '#7A3C36' : '#FAF8F4';
 
   return (
     <Svg
@@ -184,11 +185,7 @@ export const SlideToPractice = React.memo(function SlideToPractice({
   });
 
   const surface = CTA_SURFACE_PRESETS[ACTIVE_CTA_SURFACE][isDark ? 'dark' : 'light'];
-  const accent = surface.isLightFace
-    ? theme.brandAccentOnCream
-    : ACTIVE_CTA_SURFACE === 'terracotta'
-      ? '#F7F3EE'
-      : theme.brandAccent;
+  const accent = surface.accentIcon;
 
   return (
     <Pressable
@@ -231,6 +228,7 @@ export const SlideToPractice = React.memo(function SlideToPractice({
           <PracticeDeckMark
             ink={surface.ink}
             accent={accent}
+            checkCol={surface.checkColor}
             isLightFace={surface.isLightFace}
           />
 
