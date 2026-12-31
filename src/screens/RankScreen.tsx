@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Animated,
   Easing,
@@ -10,22 +10,17 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, {
-  Circle,
-  Defs,
-  Ellipse,
-  RadialGradient,
-  Rect,
-  Stop,
-} from 'react-native-svg';
+import Svg, { Circle } from 'react-native-svg';
 import {
   ArrowRight,
   Bell,
   Check,
-  ChevronRight,
   Clock,
+  Flame,
   History,
+  Shield,
   Swords,
+  Trophy,
 } from 'lucide-react-native';
 import {
   CharacterMascot,
@@ -48,14 +43,17 @@ import {
 import { RankLobbySheet } from '../components/rank/RankLobbySheet';
 import { ThemePalette } from '../theme/colors';
 import { hapticLight, hapticMedium, hapticSuccess } from '../utils/haptics';
+import { loadProfileState } from '../utils/profileStore';
 import {
   loadSprintReminderEnabled,
   saveSprintReminderEnabled,
 } from '../utils/sprintReminderStore';
 
 // Restrained ~5-10% Rank sage-emerald accent over Home's rugged obsidian canvas
-const RANK_EMERALD_DARK = '#4C9A7A';
+const RANK_EMERALD_DARK = '#5BB58B';
 const RANK_EMERALD_LIGHT = '#2D6E52';
+
+const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
 
 interface RankScreenProps {
   theme: ThemePalette;
@@ -68,14 +66,15 @@ interface RankScreenProps {
 }
 
 /**
- * Calm, spacious single-viewport Rank lobby matching Home's rugged theme
- * (~5-10% sage-emerald) and exact Play Match button height as Home:
- * 1. Header: Rank | History + Weekly Rank pill
- * 2. Open-Canvas Hero Stage (flex: 1): Player RP, tier, W/L form & Knight
- * 3. Compact 4-stat Telemetry bar (Win Rate | Streak | Peak | Avg Q)
- * 4. Slim 2-row Weekly Ladder card (#1 Leader + You/Next rival)
- * 5. Slim 9 PM Sprint countdown strip
- * 6. Home-matched 68px (+5px ledge) tactile "Play Match" keycap CTA
+ * Minimal online-game Rank lobby adapted from the user's reference layout,
+ * keeping Home's rugged dark obsidian canvas with ~5-10% matte sage-emerald:
+ * 1. Top utility bar: History + Bell | Shield RP counter pill
+ * 2. Centered dashed-ring Knight avatar + Name + Handle/Tier
+ * 3. Inline 3-stat hairline row (Win Rate | League | Streak)
+ * 4. 7-day activity strip (Today highlighted with thin emerald border)
+ * 5. Asymmetric bento row: Online/Friends square | Weekly Ladder & form card
+ * 6. Slim 9 PM Sprint task/drop card
+ * 7. Home-matched 68px (+5px ledge) tactile "Play Match" keycap CTA
  */
 export function RankScreen({
   theme,
@@ -90,44 +89,21 @@ export function RankScreen({
   const { height: screenHeight } = useWindowDimensions();
   const isCompact = screenHeight < 760;
   const isDark = theme.isDark;
-  const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
-  const spotId = `rk-stage-spot-${uid}`;
 
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [profile] = useState(() => loadProfileState());
   const [reminded, setReminded] = useState(() => loadSprintReminderEnabled());
   const [lobbyOpen, setLobbyOpen] = useState(false);
   const [lbOpen, setLbOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [resultsOpen, setResultsOpen] = useState(false);
   const [groupModalOpen, setGroupModalOpen] = useState(false);
-  const [mascotFloat] = useState(() => new Animated.Value(0));
   const [ctaPress] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
     const id = setInterval(() => setNowMs(Date.now()), 1000);
     return () => clearInterval(id);
   }, []);
-
-  useEffect(() => {
-    const fLoop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(mascotFloat, {
-          toValue: -4,
-          duration: 2100,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true,
-        }),
-        Animated.timing(mascotFloat, {
-          toValue: 0,
-          duration: 2100,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true,
-        }),
-      ])
-    );
-    fLoop.start();
-    return () => fLoop.stop();
-  }, [mascotFloat]);
 
   const ctaTranslateY = ctaPress.interpolate({
     inputRange: [0, 1],
@@ -142,6 +118,26 @@ export function RankScreen({
   const onlineCount = 342 + (Math.floor(nowMs / 9000) % 11);
   const leader = WEEKLY_LEADERBOARD_TOP[0];
 
+  // Build real 7-day rolling strip ending on today
+  const weekDays = useMemo(() => {
+    const base = new Date();
+    const out: { key: string; label: string; num: number; dots: number; isToday: boolean }[] = [];
+    const activityPattern = [2, 1, 2, 0, 1, 2, 3]; // older -> today
+    for (let i = 6; i >= 0; i -= 1) {
+      const d = new Date(base);
+      d.setDate(base.getDate() - i);
+      out.push({
+        key: `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`,
+        label: DAY_LABELS[d.getDay()],
+        num: d.getDate(),
+        dots: activityPattern[6 - i],
+        isToday: i === 0,
+      });
+    }
+    return out;
+  }, []);
+
+  // Next rival just ahead of liveRp
   const nextRival = useMemo(() => {
     const ahead = [...WEEKLY_LEADERBOARD_TOP]
       .reverse()
@@ -158,33 +154,31 @@ export function RankScreen({
     []
   );
 
-  const peakRp = Math.max(liveRp, 1520);
   const emerald = isDark ? RANK_EMERALD_DARK : RANK_EMERALD_LIGHT;
   const emeraldTint = isDark
-    ? 'rgba(76, 154, 122, 0.08)'
-    : 'rgba(45, 110, 82, 0.07)';
+    ? 'rgba(91, 181, 139, 0.1)'
+    : 'rgba(45, 110, 82, 0.08)';
   const emeraldBorder = isDark
-    ? 'rgba(76, 154, 122, 0.24)'
-    : 'rgba(45, 110, 82, 0.22)';
-  const crimson = isDark ? '#C86D63' : '#944C44';
+    ? 'rgba(91, 181, 139, 0.34)'
+    : 'rgba(45, 110, 82, 0.28)';
 
   const surface = isDark
-    ? 'rgba(21, 20, 25, 0.8)'
-    : 'rgba(250, 248, 244, 0.9)';
-  const border = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(30,27,24,0.09)';
-  const topBevel = isDark ? 'rgba(255,255,255,0.12)' : '#FFFFFF';
-  const divider = isDark ? 'rgba(255,255,255,0.065)' : 'rgba(30,27,24,0.075)';
+    ? 'rgba(20, 20, 24, 0.84)'
+    : 'rgba(250, 248, 244, 0.92)';
+  const border = isDark ? 'rgba(255,255,255,0.075)' : 'rgba(30,27,24,0.09)';
+  const divider = isDark ? 'rgba(255,255,255,0.07)' : 'rgba(30,27,24,0.08)';
 
-  // Exact Home Start Practice button dimensions & warm parchment palette
+  // Exact Home Start Practice 68px (+5px ledge) parchment keycap
   const ctaBg = isDark ? '#EFECE6' : '#1E1B18';
   const ctaLedge = isDark ? '#B7AEA0' : '#090807';
   const ctaBorder = isDark ? '#E2DBD0' : '#2D2926';
   const ctaInk = isDark ? '#141215' : '#FAF8F4';
   const ctaMuted = isDark ? '#6C655D' : '#A8A29E';
 
+  const avatarBox = isCompact ? 72 : 84;
+  const ringR = (avatarBox - 3) / 2;
   const deltaPos = todayDelta >= 0;
   const deltaStr = `${deltaPos ? '+' : '−'}${Math.abs(todayDelta)} today`;
-  const knightSize = isCompact ? 128 : screenHeight >= 820 ? 162 : 148;
 
   const handleSprintAction = () => {
     if (sprintClock.windowState === 'live') {
@@ -208,18 +202,14 @@ export function RankScreen({
           styles.inner,
           isCompact && styles.innerCompact,
           {
-            paddingTop: Math.max(insets.top, 14) + 6,
+            paddingTop: Math.max(insets.top, 12) + 4,
             paddingBottom: 14,
           },
         ]}
       >
-        {/* 1. Header */}
-        <View style={styles.headerRow}>
-          <Text style={[styles.headerTitle, { color: theme.textPrimary }]}>
-            Rank
-          </Text>
-
-          <View style={styles.headerRight}>
+        {/* 1. Top Utility Bar (mirrors reference icons + RP pill) */}
+        <View style={styles.topBar}>
+          <View style={styles.topLeftIcons}>
             <TouchableOpacity
               onPress={() => {
                 hapticLight();
@@ -227,209 +217,265 @@ export function RankScreen({
               }}
               activeOpacity={0.75}
               style={[
-                styles.headerPill,
+                styles.iconCircle,
                 { backgroundColor: surface, borderColor: border },
               ]}
               accessibilityRole="button"
               accessibilityLabel="Match history"
             >
-              <History size={13.5} color={theme.textPrimary} strokeWidth={2.2} />
-              <Text style={[styles.headerPillText, { color: theme.textPrimary }]}>
-                History
-              </Text>
+              <History size={16} color={theme.textPrimary} strokeWidth={2.1} />
             </TouchableOpacity>
-
             <TouchableOpacity
               onPress={() => {
-                hapticLight();
-                setLbOpen(true);
+                const next = !reminded;
+                setReminded(next);
+                saveSprintReminderEnabled(next);
+                hapticSuccess();
               }}
               activeOpacity={0.75}
               style={[
-                styles.headerPill,
-                { backgroundColor: surface, borderColor: border },
+                styles.iconCircle,
+                {
+                  backgroundColor: reminded ? emeraldTint : surface,
+                  borderColor: reminded ? emeraldBorder : border,
+                },
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel="Toggle 9 PM Sprint reminder"
+            >
+              <Bell
+                size={15.5}
+                color={reminded ? emerald : theme.textPrimary}
+                strokeWidth={2.1}
+              />
+            </TouchableOpacity>
+          </View>
+
+          <TouchableOpacity
+            onPress={() => {
+              hapticLight();
+              setLbOpen(true);
+            }}
+            activeOpacity={0.78}
+            style={[
+              styles.rpPill,
+              { backgroundColor: surface, borderColor: border },
+            ]}
+          >
+            <Shield size={13.5} color={emerald} strokeWidth={2.3} />
+            <Text style={[styles.rpPillVal, { color: theme.textPrimary }]}>
+              {liveRp.toLocaleString('en-US')}
+            </Text>
+            <View
+              style={[
+                styles.rpRankBadge,
+                { backgroundColor: emerald },
               ]}
             >
-              <Text style={[styles.headerPillText, { color: theme.textPrimary }]}>
+              <Text style={styles.rpRankBadgeText}>{`#${leagueRank}`}</Text>
+            </View>
+          </TouchableOpacity>
+        </View>
+
+        {/* 2. Centered Dashed-Ring Avatar & Identity */}
+        <View style={styles.heroCenter}>
+          <View
+            style={[
+              styles.avatarFrame,
+              { width: avatarBox, height: avatarBox },
+            ]}
+          >
+            <Svg
+              width={avatarBox}
+              height={avatarBox}
+              style={StyleSheet.absoluteFill}
+              pointerEvents="none"
+            >
+              <Circle
+                cx={avatarBox / 2}
+                cy={avatarBox / 2}
+                r={ringR}
+                fill={isDark ? '#17171D' : '#F2EDE6'}
+                stroke={emerald}
+                strokeWidth={1.6}
+                strokeDasharray="6 4"
+                strokeOpacity={0.8}
+              />
+            </Svg>
+            <CharacterMascot size={avatarBox - 12} rankTier={rankTier} />
+          </View>
+
+          <Text
+            style={[
+              styles.playerName,
+              isCompact && styles.playerNameCompact,
+              { color: theme.textPrimary },
+            ]}
+            numberOfLines={1}
+          >
+            {profile.displayName}
+          </Text>
+          <Text style={[styles.playerHandle, { color: theme.textMuted }]}>
+            {`${profile.handle} · ${tierLabel} · ${deltaStr}`}
+          </Text>
+        </View>
+
+        {/* 3. Inline 3-Stat Hairline Row (Win Rate | League | Streak) */}
+        <View style={styles.statsBar}>
+          <View style={styles.statCol}>
+            <View style={styles.statValRow}>
+              <View style={[styles.statMiniDot, { backgroundColor: emerald }]} />
+              <Text style={[styles.statNum, { color: theme.textPrimary }]}>
+                68%
+              </Text>
+            </View>
+            <Text style={[styles.statLbl, { color: theme.textMuted }]}>
+              Win / Lose
+            </Text>
+          </View>
+
+          <View style={[styles.statRule, { backgroundColor: divider }]} />
+
+          <View style={styles.statCol}>
+            <View style={styles.statValRow}>
+              <Shield size={13} color={emerald} strokeWidth={2.3} />
+              <Text style={[styles.statNum, { color: theme.textPrimary }]}>
                 {`#${leagueRank}`}
               </Text>
-              <Text style={[styles.headerPillMuted, { color: theme.textMuted }]}>
-                {resetLabel.replace('Reset ', '')}
+            </View>
+            <Text style={[styles.statLbl, { color: theme.textMuted }]}>
+              League
+            </Text>
+          </View>
+
+          <View style={[styles.statRule, { backgroundColor: divider }]} />
+
+          <View style={styles.statCol}>
+            <View style={styles.statValRow}>
+              <Flame size={13} color={emerald} strokeWidth={2.2} />
+              <Text style={[styles.statNum, { color: theme.textPrimary }]}>
+                4W
               </Text>
-            </TouchableOpacity>
+            </View>
+            <Text style={[styles.statLbl, { color: theme.textMuted }]}>
+              Streak
+            </Text>
           </View>
         </View>
 
-        {/* 2. Spacious Open-Canvas Player Spotlight */}
-        <View style={styles.heroStage}>
-          <View style={styles.stageLeft}>
-            <View style={styles.liveRow}>
-              <View style={[styles.liveDot, { backgroundColor: emerald }]} />
-              <Text style={[styles.liveText, { color: theme.textMuted }]}>
-                {`${onlineCount} online · S04`}
-              </Text>
-            </View>
-
-            <View style={styles.rpBlock}>
-              <Text style={[styles.tierKicker, { color: emerald }]}>
-                {tierLabel}
-              </Text>
-              <View style={styles.rpLine}>
-                <Text
-                  style={[
-                    styles.rpNum,
-                    isCompact && styles.rpNumCompact,
-                    { color: theme.textPrimary },
-                  ]}
-                >
-                  {liveRp.toLocaleString('en-US')}
-                </Text>
-                <Text style={[styles.rpUnit, { color: theme.textMuted }]}>
-                  RP
-                </Text>
+        {/* 4. 7-Day Activity Strip (Today ringed in thin emerald) */}
+        <View style={styles.weekRow}>
+          {weekDays.map((day) => (
+            <View
+              key={day.key}
+              style={[
+                styles.dayPill,
+                isCompact && styles.dayPillCompact,
+                {
+                  backgroundColor: day.isToday ? surface : 'transparent',
+                  borderColor: day.isToday ? emeraldBorder : 'transparent',
+                },
+              ]}
+            >
+              <View style={styles.dayDots}>
+                {day.dots === 0 ? (
+                  <View
+                    style={[
+                      styles.dayDot,
+                      {
+                        backgroundColor: isDark
+                          ? 'rgba(255,255,255,0.14)'
+                          : 'rgba(30,27,24,0.14)',
+                      },
+                    ]}
+                  />
+                ) : (
+                  Array.from({ length: day.dots }, (_, idx) => (
+                    <View
+                      key={idx}
+                      style={[
+                        styles.dayDot,
+                        {
+                          backgroundColor: day.isToday
+                            ? emerald
+                            : isDark
+                              ? 'rgba(247,245,242,0.55)'
+                              : 'rgba(30,27,24,0.4)',
+                        },
+                      ]}
+                    />
+                  ))
+                )}
               </View>
               <Text
                 style={[
-                  styles.deltaText,
-                  { color: deltaPos ? emerald : crimson },
+                  styles.dayLabel,
+                  { color: day.isToday ? theme.textPrimary : theme.textMuted },
                 ]}
               >
-                {deltaStr}
+                {day.label}
+              </Text>
+              <Text
+                style={[
+                  styles.dayNum,
+                  { color: day.isToday ? theme.textPrimary : theme.textSecondary },
+                ]}
+              >
+                {day.num}
               </Text>
             </View>
-
-            <View style={styles.formDots}>
-              {formList.map((m) => {
-                const isWin = m.outcome === 'W';
-                return (
-                  <View
-                    key={m.id}
-                    style={[
-                      styles.formBadge,
-                      {
-                        backgroundColor: isWin
-                          ? emeraldTint
-                          : isDark
-                            ? 'rgba(200, 109, 99, 0.14)'
-                            : 'rgba(148, 76, 68, 0.12)',
-                        borderColor: isWin
-                          ? emeraldBorder
-                          : isDark
-                            ? 'rgba(200, 109, 99, 0.3)'
-                            : 'rgba(148, 76, 68, 0.28)',
-                      },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.formLetter,
-                        { color: isWin ? emerald : crimson },
-                      ]}
-                    >
-                      {m.outcome}
-                    </Text>
-                  </View>
-                );
-              })}
-            </View>
-          </View>
-
-          <View style={styles.stageRight} pointerEvents="none">
-            <Svg
-              width={186}
-              height={186}
-              viewBox="0 0 186 186"
-              style={styles.radarSvg}
-            >
-              <Defs>
-                <RadialGradient id={spotId} cx="50%" cy="52%" rx="48%" ry="48%">
-                  <Stop
-                    offset="0%"
-                    stopColor={emerald}
-                    stopOpacity={isDark ? '0.13' : '0.09'}
-                  />
-                  <Stop offset="100%" stopColor={emerald} stopOpacity="0" />
-                </RadialGradient>
-              </Defs>
-              <Rect x="0" y="0" width="186" height="186" fill={`url(#${spotId})`} />
-              <Circle
-                cx="93"
-                cy="95"
-                r="68"
-                fill="none"
-                stroke={emerald}
-                strokeOpacity={isDark ? 0.15 : 0.13}
-                strokeWidth={1}
-                strokeDasharray="3 6"
-              />
-              <Ellipse
-                cx="93"
-                cy="154"
-                rx="46"
-                ry="7"
-                fill={isDark ? '#050507' : '#C8C1B8'}
-                fillOpacity={isDark ? 0.62 : 0.38}
-              />
-            </Svg>
-            <Animated.View style={{ transform: [{ translateY: mascotFloat }] }}>
-              <CharacterMascot size={knightSize} rankTier={rankTier} />
-            </Animated.View>
-          </View>
-        </View>
-
-        {/* 3. Clean 4-Column Telemetry Bar */}
-        <View
-          style={[
-            styles.telemetryBar,
-            { backgroundColor: surface, borderColor: border },
-          ]}
-        >
-          {[
-            { label: 'WIN RATE', val: '68%' },
-            { label: 'STREAK', val: '4W', tint: emerald },
-            { label: 'PEAK', val: peakRp.toLocaleString('en-US') },
-            { label: 'AVG Q', val: '22s' },
-          ].map((stat, idx) => (
-            <React.Fragment key={stat.label}>
-              {idx > 0 ? (
-                <View style={[styles.teleDiv, { backgroundColor: divider }]} />
-              ) : null}
-              <View style={[styles.teleCol, isCompact && styles.teleColCompact]}>
-                <Text
-                  style={[styles.teleVal, { color: stat.tint ?? theme.textPrimary }]}
-                  numberOfLines={1}
-                >
-                  {stat.val}
-                </Text>
-                <Text style={[styles.teleLabel, { color: theme.textMuted }]}>
-                  {stat.label}
-                </Text>
-              </View>
-            </React.Fragment>
           ))}
         </View>
 
-        {/* 4. Compact 2-Row Weekly Ladder (small footprint, opens full modal) */}
-        <View style={styles.ladderSection}>
-          <View style={styles.ladderHead}>
-            <Text style={[styles.ladderTitle, { color: theme.textMuted }]}>
-              WEEKLY LADDER
-            </Text>
-            <TouchableOpacity
-              onPress={() => {
-                hapticLight();
-                setLbOpen(true);
-              }}
-              hitSlop={8}
-              style={styles.viewAllBtn}
-            >
-              <Text style={[styles.viewAllText, { color: emerald }]}>
-                View all
-              </Text>
-              <ChevronRight size={13} color={emerald} strokeWidth={2.4} />
-            </TouchableOpacity>
-          </View>
+        {/* 5. Asymmetric Bento Row: Online / Room Square | Weekly Ladder Card */}
+        <View style={[styles.bentoRow, isCompact && styles.bentoRowCompact]}>
+          {/* Left narrow card: Live Study Room / Friends online */}
+          <TouchableOpacity
+            activeOpacity={0.78}
+            onPress={() => {
+              hapticLight();
+              onEnterStudyRoom();
+            }}
+            style={[
+              styles.bentoNarrow,
+              { backgroundColor: surface, borderColor: border },
+            ]}
+          >
+            <View style={styles.avatarCluster}>
+              {[
+                { ch: 'A', bg: isDark ? '#2C3833' : '#DCE9E2' },
+                { ch: 'M', bg: isDark ? '#322D2D' : '#E8DFDA' },
+                { ch: 'R', bg: isDark ? '#2B2B33' : '#E1E1E8' },
+              ].map((p, idx) => (
+                <View
+                  key={p.ch}
+                  style={[
+                    styles.miniPeer,
+                    {
+                      backgroundColor: p.bg,
+                      borderColor: isDark ? '#141418' : '#FAF8F4',
+                      marginLeft: idx === 0 ? 0 : -10,
+                    },
+                  ]}
+                >
+                  <Text style={[styles.miniPeerText, { color: theme.textPrimary }]}>
+                    {p.ch}
+                  </Text>
+                </View>
+              ))}
+            </View>
 
+            <View style={styles.narrowCopy}>
+              <Text style={[styles.bentoTitle, { color: theme.textPrimary }]}>
+                Arena
+              </Text>
+              <Text style={[styles.onlineSub, { color: emerald }]}>
+                {`${onlineCount} online`}
+              </Text>
+            </View>
+          </TouchableOpacity>
+
+          {/* Right wide card: Compact Weekly Ladder + Form Dots + Minimal Trophy */}
           <TouchableOpacity
             activeOpacity={0.78}
             onPress={() => {
@@ -437,71 +483,71 @@ export function RankScreen({
               setLbOpen(true);
             }}
             style={[
-              styles.ladderCard,
-              {
-                backgroundColor: surface,
-                borderColor: border,
-                borderTopColor: topBevel,
-              },
+              styles.bentoWide,
+              { backgroundColor: surface, borderColor: border },
             ]}
           >
-            {/* #1 Leader */}
-            <View
-              style={[
-                styles.lbRow,
-                { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: divider },
-              ]}
-            >
-              <Text style={[styles.lbRank, { color: emerald }]}>#1</Text>
-              <Text
-                style={[styles.lbName, { color: theme.textPrimary }]}
-                numberOfLines={1}
-              >
-                {leader.name}
-              </Text>
-              <Text style={[styles.lbRp, { color: theme.textPrimary }]}>
-                {leader.rp.toLocaleString('en-US')}
-              </Text>
+            <View style={styles.wideLeft}>
+              <View>
+                <Text style={[styles.bentoTitle, { color: theme.textPrimary }]}>
+                  {`#1 ${leader.name.split(' ')[0]}`}
+                </Text>
+                <Text
+                  style={[styles.wideSub, { color: theme.textSecondary }]}
+                  numberOfLines={2}
+                >
+                  {nextRival
+                    ? `${leader.rp.toLocaleString('en-US')} RP · +${nextRival.gap} to ${nextRival.name}`
+                    : `${leader.rp.toLocaleString('en-US')} RP · Top spot`}
+                </Text>
+              </View>
+
+              {/* Reference-style minimal form dots + check */}
+              <View style={styles.formDotsRow}>
+                {formList.map((m) =>
+                  m.outcome === 'W' ? (
+                    <View
+                      key={m.id}
+                      style={[styles.formCheckDot, { backgroundColor: emerald }]}
+                    >
+                      <Check size={8} color="#0D1210" strokeWidth={3.2} />
+                    </View>
+                  ) : (
+                    <View
+                      key={m.id}
+                      style={[
+                        styles.formIdleDot,
+                        {
+                          backgroundColor: isDark
+                            ? 'rgba(255,255,255,0.16)'
+                            : 'rgba(30,27,24,0.18)',
+                        },
+                      ]}
+                    />
+                  )
+                )}
+              </View>
             </View>
 
-            {/* You + gap to next rival */}
+            {/* Subtle grounded Trophy accent (5-10% green restraint) */}
             <View
               style={[
-                styles.lbRow,
-                {
-                  backgroundColor: isDark
-                    ? 'rgba(76, 154, 122, 0.06)'
-                    : 'rgba(45, 110, 82, 0.06)',
-                },
+                styles.trophyBadge,
+                { backgroundColor: emeraldTint, borderColor: emeraldBorder },
               ]}
             >
-              <Text style={[styles.lbRank, { color: emerald }]}>
-                {`#${leagueRank}`}
-              </Text>
-              <Text
-                style={[styles.lbName, { color: theme.textPrimary }]}
-                numberOfLines={1}
-              >
-                {'You'}
-                {nextRival ? (
-                  <Text style={[styles.lbSubInline, { color: theme.textMuted }]}>
-                    {` · +${nextRival.gap} to ${nextRival.name}`}
-                  </Text>
-                ) : null}
-              </Text>
-              <Text style={[styles.lbRp, { color: emerald }]}>
-                {liveRp.toLocaleString('en-US')}
-              </Text>
+              <Trophy size={26} color={emerald} strokeWidth={1.8} />
             </View>
           </TouchableOpacity>
         </View>
 
-        {/* 5. Slim Nightly 9 PM Sprint Strip */}
+        {/* 6. Slim Full-Width 9 PM Sprint Banner (mirrors reference task card) */}
         <TouchableOpacity
           activeOpacity={0.78}
           onPress={handleSprintAction}
           style={[
-            styles.sprintStrip,
+            styles.sprintCard,
+            isCompact && styles.sprintCardCompact,
             {
               backgroundColor:
                 sprintClock.windowState === 'live' ? emeraldTint : surface,
@@ -510,24 +556,28 @@ export function RankScreen({
             },
           ]}
         >
-          <View style={styles.sprintLeft}>
-            <Clock
-              size={14}
-              color={sprintClock.windowState === 'live' ? emerald : theme.textSecondary}
-              strokeWidth={2.2}
-            />
+          <View
+            style={[
+              styles.sprintIconBox,
+              { backgroundColor: emeraldTint, borderColor: emeraldBorder },
+            ]}
+          >
+            <Clock size={18} color={emerald} strokeWidth={2.2} />
+          </View>
+
+          <View style={styles.sprintCopy}>
             <Text style={[styles.sprintTitle, { color: theme.textPrimary }]}>
               9 PM Sprint
             </Text>
-            <Text style={[styles.sprintMeta, { color: theme.textMuted }]}>
-              K=36
+            <Text style={[styles.sprintSub, { color: theme.textMuted }]}>
+              {`K=36 nightly drop · ${resetLabel}`}
             </Text>
           </View>
 
           <View style={styles.sprintRight}>
             <Text
               style={[
-                styles.sprintCountdown,
+                styles.sprintClock,
                 {
                   color:
                     sprintClock.windowState === 'live'
@@ -538,55 +588,19 @@ export function RankScreen({
             >
               {sprintClock.countdown}
             </Text>
-            <View
-              style={[
-                styles.sprintBtn,
-                {
-                  backgroundColor:
-                    reminded && sprintClock.windowState === 'upcoming'
-                      ? emeraldTint
-                      : isDark
-                        ? 'rgba(255,255,255,0.06)'
-                        : 'rgba(30,27,24,0.06)',
-                  borderColor:
-                    reminded && sprintClock.windowState === 'upcoming'
-                      ? emeraldBorder
-                      : border,
-                },
-              ]}
-            >
-              {sprintClock.windowState === 'upcoming' ? (
-                reminded ? (
-                  <Check size={11} color={emerald} strokeWidth={2.6} />
-                ) : (
-                  <Bell size={11} color={theme.textSecondary} strokeWidth={2.2} />
-                )
-              ) : null}
-              <Text
-                style={[
-                  styles.sprintBtnText,
-                  {
-                    color:
-                      sprintClock.windowState === 'live' ||
-                      (reminded && sprintClock.windowState === 'upcoming')
-                        ? emerald
-                        : theme.textSecondary,
-                  },
-                ]}
-              >
-                {sprintClock.windowState === 'live'
-                  ? 'Enter'
-                  : sprintClock.windowState === 'results'
-                    ? 'Results'
-                    : reminded
-                      ? 'Set'
-                      : 'Remind'}
-              </Text>
-            </View>
+            <Text style={[styles.sprintAction, { color: emerald }]}>
+              {sprintClock.windowState === 'live'
+                ? 'Enter'
+                : sprintClock.windowState === 'results'
+                  ? 'Results'
+                  : reminded
+                    ? 'Reminded'
+                    : 'Remind'}
+            </Text>
           </View>
         </TouchableOpacity>
 
-        {/* 6. Play Match CTA — EXACT same height & craft as Home's Start Practice */}
+        {/* 7. Bottom Tactile "Play Match" CTA — EXACT Home 68px + 5px Ledge */}
         <Pressable
           style={styles.ctaOuter}
           onPressIn={() => {
@@ -709,283 +723,308 @@ const styles = StyleSheet.create({
   inner: {
     flex: 1,
     paddingHorizontal: 18,
-    gap: 14,
-  },
-  innerCompact: {
+    justifyContent: 'space-between',
     gap: 10,
   },
+  innerCompact: {
+    gap: 7,
+  },
 
-  /* 1. Header */
-  headerRow: {
+  /* 1. Top Utility Bar */
+  topBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+  },
+  topLeftIcons: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 8,
   },
-  headerTitle: {
-    fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 28,
-    letterSpacing: -0.7,
-    lineHeight: 33,
+  iconCircle: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  headerRight: {
+  rpPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 7,
-  },
-  headerPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 11,
-    paddingVertical: 7,
+    paddingLeft: 11,
+    paddingRight: 4,
+    paddingVertical: 4,
     borderRadius: 999,
     borderWidth: 1,
   },
-  headerPillText: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 11.5,
+  rpPillVal: {
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontSize: 13.5,
     fontVariant: ['tabular-nums'],
   },
-  headerPillMuted: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
+  rpRankBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  rpRankBadgeText: {
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     fontSize: 11,
+    color: '#0D1210',
     fontVariant: ['tabular-nums'],
   },
 
-  /* 2. Spacious Open-Canvas Hero Stage */
-  heroStage: {
-    flex: 1,
-    flexDirection: 'row',
+  /* 2. Centered Dashed-Ring Avatar & Identity */
+  heroCenter: {
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 2,
+    gap: 3,
   },
-  stageLeft: {
-    flex: 1,
-    justifyContent: 'center',
-    gap: 12,
-    paddingRight: 8,
-  },
-  liveRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  liveDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-  },
-  liveText: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontSize: 11.5,
-    fontVariant: ['tabular-nums'],
-  },
-  rpBlock: {
-    gap: 2,
-  },
-  tierKicker: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 10.5,
-    letterSpacing: 1.4,
-  },
-  rpLine: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: 5,
-  },
-  rpNum: {
-    fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 44,
-    lineHeight: 48,
-    letterSpacing: -1.6,
-    fontVariant: ['tabular-nums'],
-  },
-  rpNumCompact: {
-    fontSize: 36,
-    lineHeight: 40,
-  },
-  rpUnit: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 13.5,
-    letterSpacing: 0.9,
-  },
-  deltaText: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 12,
-    fontVariant: ['tabular-nums'],
-  },
-  formDots: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-  },
-  formBadge: {
-    width: 22,
-    height: 22,
-    borderRadius: 6,
-    borderWidth: 1,
+  avatarFrame: {
     alignItems: 'center',
     justifyContent: 'center',
+    marginBottom: 4,
   },
-  formLetter: {
+  playerName: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 10,
+    fontSize: 23,
+    letterSpacing: -0.6,
   },
-  stageRight: {
-    width: 154,
-    height: 170,
-    alignItems: 'center',
-    justifyContent: 'center',
-    position: 'relative',
+  playerNameCompact: {
+    fontSize: 20,
   },
-  radarSvg: {
-    position: 'absolute',
-  },
-
-  /* 3. Compact 4-Column Telemetry Bar */
-  telemetryBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderRadius: 16,
-    borderWidth: 1,
-    overflow: 'hidden',
-  },
-  teleDiv: {
-    width: StyleSheet.hairlineWidth,
-    height: 28,
-  },
-  teleCol: {
-    flex: 1,
-    alignItems: 'center',
-    paddingVertical: 12,
-    gap: 2,
-  },
-  teleColCompact: {
-    paddingVertical: 9,
-  },
-  teleVal: {
-    fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 17.5,
-    letterSpacing: -0.4,
-    fontVariant: ['tabular-nums'],
-  },
-  teleLabel: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 9,
-    letterSpacing: 0.9,
-  },
-
-  /* 4. Compact 2-Row Weekly Ladder */
-  ladderSection: {
-    gap: 7,
-  },
-  ladderHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 3,
-  },
-  ladderTitle: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 10,
-    letterSpacing: 1.3,
-  },
-  viewAllBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 2,
-  },
-  viewAllText: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 11.5,
-  },
-  ladderCard: {
-    borderRadius: 16,
-    borderWidth: 1,
-    borderTopWidth: 1.5,
-    overflow: 'hidden',
-  },
-  lbRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    gap: 10,
-  },
-  lbRank: {
-    width: 34,
-    fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 12.5,
-    fontVariant: ['tabular-nums'],
-  },
-  lbName: {
-    flex: 1,
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 13.5,
-  },
-  lbSubInline: {
+  playerHandle: {
     fontFamily: 'PlusJakartaSans_500Medium',
     fontSize: 12,
     fontVariant: ['tabular-nums'],
   },
-  lbRp: {
+
+  /* 3. Inline 3-Stat Hairline Row */
+  statsBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 4,
+  },
+  statCol: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 2,
+  },
+  statValRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  statMiniDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  statNum: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 13.5,
+    fontSize: 16,
     fontVariant: ['tabular-nums'],
   },
+  statLbl: {
+    fontFamily: 'PlusJakartaSans_500Medium',
+    fontSize: 11,
+  },
+  statRule: {
+    width: StyleSheet.hairlineWidth,
+    height: 26,
+  },
 
-  /* 5. Slim 9 PM Sprint Strip */
-  sprintStrip: {
+  /* 4. 7-Day Activity Strip */
+  weekRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 4,
+  },
+  dayPill: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 9,
     borderRadius: 14,
     borderWidth: 1,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    gap: 8,
+    gap: 4,
   },
-  sprintLeft: {
+  dayPillCompact: {
+    paddingVertical: 6,
+    gap: 3,
+  },
+  dayDots: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 7,
+    gap: 2.5,
+    height: 6,
   },
-  sprintTitle: {
+  dayDot: {
+    width: 4,
+    height: 4,
+    borderRadius: 2,
+  },
+  dayLabel: {
+    fontFamily: 'PlusJakartaSans_500Medium',
+    fontSize: 10.5,
+  },
+  dayNum: {
     fontFamily: 'PlusJakartaSans_700Bold',
     fontSize: 13,
+    fontVariant: ['tabular-nums'],
   },
-  sprintMeta: {
+
+  /* 5. Asymmetric Bento Row */
+  bentoRow: {
+    flex: 1,
+    minHeight: 114,
+    maxHeight: 144,
+    flexDirection: 'row',
+    gap: 10,
+  },
+  bentoRowCompact: {
+    minHeight: 100,
+    maxHeight: 122,
+  },
+  bentoNarrow: {
+    flex: 0.37,
+    borderRadius: 20,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 12,
+    gap: 10,
+  },
+  avatarCluster: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  miniPeer: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  miniPeerText: {
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontSize: 11,
+  },
+  narrowCopy: {
+    alignItems: 'center',
+    gap: 1,
+  },
+  bentoTitle: {
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontSize: 15,
+    letterSpacing: -0.3,
+  },
+  onlineSub: {
     fontFamily: 'PlusJakartaSans_600SemiBold',
     fontSize: 11,
     fontVariant: ['tabular-nums'],
   },
-  sprintRight: {
+  bentoWide: {
+    flex: 0.63,
+    borderRadius: 20,
+    borderWidth: 1,
+    paddingHorizontal: 15,
+    paddingVertical: 14,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    justifyContent: 'space-between',
+    gap: 10,
   },
-  sprintCountdown: {
-    fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 12.5,
+  wideLeft: {
+    flex: 1,
+    alignSelf: 'stretch',
+    justifyContent: 'space-between',
+  },
+  wideSub: {
+    fontFamily: 'PlusJakartaSans_500Medium',
+    fontSize: 11.5,
+    lineHeight: 16,
+    marginTop: 2,
     fontVariant: ['tabular-nums'],
   },
-  sprintBtn: {
+  formDotsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 9,
-    paddingVertical: 4.5,
-    borderRadius: 8,
-    borderWidth: 1,
+    gap: 5,
   },
-  sprintBtnText: {
+  formCheckDot: {
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  formIdleDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  trophyBadge: {
+    width: 54,
+    height: 54,
+    borderRadius: 16,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  /* 6. Slim 9 PM Sprint Banner */
+  sprintCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 18,
+    borderWidth: 1,
+    paddingHorizontal: 13,
+    paddingVertical: 11,
+    gap: 11,
+  },
+  sprintCardCompact: {
+    paddingVertical: 9,
+  },
+  sprintIconBox: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sprintCopy: {
+    flex: 1,
+    gap: 1,
+  },
+  sprintTitle: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 14.5,
+    letterSpacing: -0.2,
+  },
+  sprintSub: {
+    fontFamily: 'PlusJakartaSans_500Medium',
+    fontSize: 11,
+    fontVariant: ['tabular-nums'],
+  },
+  sprintRight: {
+    alignItems: 'flex-end',
+    gap: 1,
+  },
+  sprintClock: {
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontSize: 13,
+    fontVariant: ['tabular-nums'],
+  },
+  sprintAction: {
     fontFamily: 'PlusJakartaSans_700Bold',
     fontSize: 10.5,
   },
 
-  /* 6. Exact Home Start Practice Keycap CTA (68px face + 5px ledge) */
+  /* 7. Exact Home Start Practice Keycap CTA (68px face + 5px ledge) */
   ctaOuter: {
     width: '100%',
     maxWidth: 420,
