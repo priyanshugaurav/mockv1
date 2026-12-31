@@ -8,6 +8,7 @@ import {
   View,
 } from 'react-native';
 import Svg, { Circle, G, Path, Rect } from 'react-native-svg';
+import { ArrowRight } from 'lucide-react-native';
 import { ThemePalette } from '../theme/colors';
 import { hapticLight, hapticMedium } from '../utils/haptics';
 
@@ -334,11 +335,6 @@ export function ModeLaunchGrid({
   const eloTier =
     safeElo >= 1600 ? 'PLATINUM' : safeElo >= 1400 ? 'GOLD IV' : 'SILVER II';
   const nextTierGoal = safeElo >= 1600 ? null : safeElo >= 1400 ? 1600 : 1400;
-  const tierFloor = safeElo >= 1600 ? 1600 : safeElo >= 1400 ? 1400 : 1200;
-  const eloProgress =
-    nextTierGoal === null
-      ? 1
-      : Math.max(0.08, Math.min(1, (safeElo - tierFloor) / 200));
   const eloGoalText =
     nextTierGoal === null
       ? 'Peak tier reached'
@@ -355,7 +351,7 @@ export function ModeLaunchGrid({
         </View>
 
         <View style={styles.row}>
-          {/* Ranked PYQ — bold live Elo display + tier progress bar (warm parchment kept!) */}
+          {/* Ranked PYQ — high-contrast hero card (no progress bar, warm parchment kept!) */}
           <View style={styles.halfSlot}>
             <TactileShell
               ledge={rankedC.ledge}
@@ -374,18 +370,16 @@ export function ModeLaunchGrid({
               <View style={styles.pairedTopRow}>
                 <Text
                   style={[
-                    styles.pill,
+                    styles.heroPill,
                     {
-                      color: rankedC.pillText,
-                      backgroundColor: rankedC.pillBg,
-                      borderColor: rankedC.pillBorder,
-                      borderWidth: 1,
+                      backgroundColor: rankedAccent,
+                      color: isDark ? '#FAF6F0' : '#161316',
                     },
                   ]}
                 >
                   +Elo
                 </Text>
-                <Text style={[styles.rankedTierTag, { color: rankedAccent }]}>
+                <Text style={[styles.heroDelta, { color: rankedC.sub }]}>
                   {eloTier}
                 </Text>
               </View>
@@ -399,45 +393,30 @@ export function ModeLaunchGrid({
                   ]}
                   numberOfLines={1}
                   adjustsFontSizeToFit
-                  minimumFontScale={0.82}
+                  minimumFontScale={0.8}
                 >
                   {safeElo.toLocaleString('en-US')}
                 </Text>
-                <View style={styles.rankedBarRow}>
-                  <View
-                    style={[
-                      styles.rankedBarTrack,
-                      {
-                        backgroundColor: isDark
-                          ? 'rgba(22, 19, 22, 0.12)'
-                          : 'rgba(250, 246, 240, 0.16)',
-                      },
-                    ]}
-                  >
-                    <View
-                      style={[
-                        styles.rankedBarFill,
-                        {
-                          width: `${Math.round(eloProgress * 100)}%`,
-                          backgroundColor: rankedAccent,
-                        },
-                      ]}
-                    />
-                  </View>
-                </View>
               </View>
 
               <View style={styles.bottomBlock}>
-                <Text
-                  style={[
-                    styles.cardTitle,
-                    compact && styles.cardTitleCompact,
-                    { color: rankedC.title },
-                  ]}
-                  numberOfLines={1}
-                >
-                  Ranked PYQ
-                </Text>
+                <View style={styles.heroTitleRow}>
+                  <Text
+                    style={[
+                      styles.heroCardTitle,
+                      compact && styles.cardTitleCompact,
+                      { color: rankedC.title },
+                    ]}
+                    numberOfLines={1}
+                  >
+                    Ranked PYQ
+                  </Text>
+                  <ArrowRight
+                    size={15}
+                    color={rankedAccent}
+                    strokeWidth={2.6}
+                  />
+                </View>
                 <Text
                   style={[styles.cardSub, { color: rankedC.sub }]}
                   numberOfLines={1}
@@ -824,47 +803,54 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
 
-  /* Ranked PYQ live Elo hero & progress bar */
+  /* Ranked PYQ bold hero styling (no progress bar) */
   pairedTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     zIndex: 2,
   },
-  rankedTierTag: {
+  heroPill: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
     fontSize: 9.5,
-    letterSpacing: 1.05,
+    letterSpacing: 0.4,
+    paddingHorizontal: 8.5,
+    paddingVertical: 3.5,
+    borderRadius: 999,
+    overflow: 'hidden',
+  },
+  heroDelta: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 9.5,
+    letterSpacing: 1.0,
   },
   rankedHeroStage: {
     flex: 1,
     justifyContent: 'center',
-    gap: 8,
   },
   rankedEloHero: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 33,
-    lineHeight: 36,
-    letterSpacing: -1.3,
+    fontSize: 38,
+    lineHeight: 42,
+    letterSpacing: -1.6,
     fontVariant: ['tabular-nums'],
   },
   rankedEloHeroCompact: {
-    fontSize: 28,
-    lineHeight: 31,
+    fontSize: 32,
+    lineHeight: 36,
   },
-  rankedBarRow: {
+  heroTitleRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 6,
   },
-  rankedBarTrack: {
-    flex: 1,
-    height: 4.5,
-    borderRadius: 2.25,
-    overflow: 'hidden',
-  },
-  rankedBarFill: {
-    height: '100%',
-    borderRadius: 2.25,
+  heroCardTitle: {
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontSize: 17.5,
+    lineHeight: 21,
+    letterSpacing: -0.45,
+    flexShrink: 1,
   },
 
   /* Free Practice matched sibling interior */
