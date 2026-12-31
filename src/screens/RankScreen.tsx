@@ -4,7 +4,6 @@ import {
   Easing,
   Image,
   ImageSourcePropType,
-  PanResponder,
   Pressable,
   StyleSheet,
   Text,
@@ -379,38 +378,6 @@ export function RankScreen({
   const [resultsOpen, setResultsOpen] = useState(false);
   const [groupModalOpen, setGroupModalOpen] = useState(false);
   const [ctaPress] = useState(() => new Animated.Value(0));
-  const [knightTurn] = useState(() => new Animated.Value(0));
-  const [knightPan] = useState(() =>
-    PanResponder.create({
-      onMoveShouldSetPanResponder: (_, g) =>
-        Math.abs(g.dx) > 4 && Math.abs(g.dx) > Math.abs(g.dy),
-      onPanResponderGrant: () => {
-        knightTurn.stopAnimation();
-        hapticLight();
-      },
-      onPanResponderMove: (_, g) => {
-        const clamped = Math.max(-90, Math.min(90, g.dx * 0.65));
-        knightTurn.setValue(clamped);
-      },
-      onPanResponderRelease: (_, g) => {
-        Animated.spring(knightTurn, {
-          toValue: 0,
-          velocity: Math.max(-2.5, Math.min(2.5, -g.vx * 0.45)),
-          damping: 14,
-          stiffness: 115,
-          useNativeDriver: true,
-        }).start();
-      },
-      onPanResponderTerminate: () => {
-        Animated.spring(knightTurn, {
-          toValue: 0,
-          damping: 14,
-          stiffness: 115,
-          useNativeDriver: true,
-        }).start();
-      },
-    })
-  );
 
   useEffect(() => {
     const id = setInterval(() => setNowMs(Date.now()), 1000);
@@ -420,31 +387,6 @@ export function RankScreen({
   const ctaTranslateY = ctaPress.interpolate({
     inputRange: [0, 1],
     outputRange: [0, 4],
-  });
-  const knightRotateY = knightTurn.interpolate({
-    inputRange: [-90, 0, 90],
-    outputRange: ['-48deg', '0deg', '48deg'],
-    extrapolate: 'clamp',
-  });
-  const knightShiftX = knightTurn.interpolate({
-    inputRange: [-90, 0, 90],
-    outputRange: [-7, 0, 7],
-    extrapolate: 'clamp',
-  });
-  const knightScale = knightTurn.interpolate({
-    inputRange: [-90, 0, 90],
-    outputRange: [0.95, 1, 0.95],
-    extrapolate: 'clamp',
-  });
-  const shadowShiftX = knightTurn.interpolate({
-    inputRange: [-90, 0, 90],
-    outputRange: [6, 0, -6],
-    extrapolate: 'clamp',
-  });
-  const shadowScaleX = knightTurn.interpolate({
-    inputRange: [-90, 0, 90],
-    outputRange: [0.88, 1, 0.88],
-    extrapolate: 'clamp',
   });
 
   const sprintClock = getSprintClockState(nowMs);
@@ -490,11 +432,11 @@ export function RankScreen({
   const rankTier = getRankTierFromElo(liveRp);
   const diamonds = 180;
   const topPad = Math.max(insets.top, 12) + 6;
-  const knightSize = isCompact ? 124 : 154;
-  const knightBottomPad = isCompact ? 26 : 36;
-  const heroH = topPad + 36 + (isCompact ? 14 : 22) + knightSize + 8 + knightBottomPad;
-  const courtyardImgH = heroH + 38;
-  const shadowW = isCompact ? 106 : 130;
+  const heroH = isCompact ? topPad + 228 : topPad + 270;
+  const knightSize = Math.min(isCompact ? 128 : 154, Math.round(heroH * 0.48));
+  // Ring center sits at exact pixel y = 0.822 * heroH in rank-arena-courtyard.png
+  const ringBottomOffset = Math.round(heroH * (1 - 0.822));
+  const shadowW = isCompact ? 102 : 124;
   const bentoH = isCompact ? 138 : 162;
   const innerW = Math.max(280, screenWidth - 36);
   const trophyW = Math.round((innerW - 11) * 0.64);
@@ -527,7 +469,7 @@ export function RankScreen({
 
   return (
     <View style={styles.root}>
-      {/* Seamless RGBA-feathered courtyard image bleeding smoothly behind the 7-day strip */}
+      {/* Cinema-graded golden-twilight arena courtyard ending cleanly above the date strip */}
       <Image
         source={ARENA_COURTYARD_BG}
         style={{
@@ -535,13 +477,13 @@ export function RankScreen({
           top: 0,
           left: 0,
           width: screenWidth,
-          height: courtyardImgH,
+          height: heroH,
         }}
         resizeMode="cover"
         pointerEvents="none"
       />
 
-      {/* Top Arena Stage (Top Bar + Interactive Finger-Rotatable Knight) */}
+      {/* Top Arena Stage (Top Bar + Static Knight Grounded at Exact Ring Center) */}
       <View
         style={[
           styles.heroForeground,
@@ -549,7 +491,6 @@ export function RankScreen({
             width: screenWidth,
             height: heroH,
             paddingTop: topPad,
-            paddingBottom: knightBottomPad,
           },
         ]}
       >
@@ -633,64 +574,41 @@ export function RankScreen({
           </View>
         </View>
 
-        {/* 2. Interactive Finger-Rotatable Knight Centered in Stone Ring */}
-        <View style={styles.knightHeroWrap}>
-          <View
-            {...knightPan.panHandlers}
-            style={[
-              styles.knightStage,
-              { width: shadowW + 72, height: knightSize + 10 },
-            ]}
+        {/* 2. Static Knight Mathematically Grounded Inside the Circular Arena Ring */}
+        <View
+          style={[
+            styles.knightPinned,
+            { bottom: ringBottomOffset },
+          ]}
+          pointerEvents="none"
+        >
+          <Svg
+            width={shadowW}
+            height={20}
+            style={styles.knightShadow}
           >
-            <Animated.View
-              style={[
-                styles.knightShadow,
-                {
-                  transform: [
-                    { translateX: shadowShiftX },
-                    { scaleX: shadowScaleX },
-                  ],
-                },
-              ]}
-              pointerEvents="none"
-            >
-              <Svg width={shadowW} height={22}>
-                <Defs>
-                  <RadialGradient id="knightFloorShadow" cx="50%" cy="50%" r="50%">
-                    <Stop offset="0%" stopColor="#000000" stopOpacity="0.72" />
-                    <Stop offset="55%" stopColor="#000000" stopOpacity="0.3" />
-                    <Stop offset="100%" stopColor="#000000" stopOpacity="0" />
-                  </RadialGradient>
-                </Defs>
-                <Ellipse
-                  cx={shadowW / 2 - 3}
-                  cy={11}
-                  rx={shadowW / 2 - 4}
-                  ry={9}
-                  fill="url(#knightFloorShadow)"
-                />
-              </Svg>
-            </Animated.View>
+            <Defs>
+              <RadialGradient id="knightFloorShadow" cx="50%" cy="50%" r="50%">
+                <Stop offset="0%" stopColor="#000000" stopOpacity="0.72" />
+                <Stop offset="55%" stopColor="#000000" stopOpacity="0.28" />
+                <Stop offset="100%" stopColor="#000000" stopOpacity="0" />
+              </RadialGradient>
+            </Defs>
+            <Ellipse
+              cx={shadowW / 2 - 2}
+              cy={10}
+              rx={shadowW / 2 - 4}
+              ry={8}
+              fill="url(#knightFloorShadow)"
+            />
+          </Svg>
 
-            <Animated.View
-              style={[
-                styles.knightAnchor,
-                {
-                  transform: [
-                    { perspective: 760 },
-                    { translateX: knightShiftX },
-                    { rotateY: knightRotateY },
-                    { scale: knightScale },
-                  ],
-                },
-              ]}
-            >
-              <CharacterMascot
-                size={knightSize}
-                align="trim"
-                rankTier={rankTier}
-              />
-            </Animated.View>
+          <View style={styles.knightAnchor}>
+            <CharacterMascot
+              size={knightSize}
+              align="trim"
+              rankTier={rankTier}
+            />
           </View>
         </View>
       </View>
@@ -1118,66 +1036,63 @@ const styles = StyleSheet.create({
     marginLeft: 1,
   },
 
-  /* 2. Clean Centered Knight Hero */
+  /* 2. Static Knight Pinned Directly on Stone Ring Center */
   avatarImg: {
     width: '100%',
     height: '100%',
   },
-  knightHeroWrap: {
+  knightPinned: {
+    position: 'absolute',
+    alignSelf: 'center',
     alignItems: 'center',
     justifyContent: 'flex-end',
-    paddingTop: 10,
-  },
-  knightStage: {
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    position: 'relative',
   },
   knightShadow: {
     position: 'absolute',
-    bottom: 0,
+    bottom: -7,
   },
   knightAnchor: {
-    marginBottom: 7,
+    marginBottom: 0,
   },
 
   /* 3. 7-Day Activity Strip */
   weekRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 6,
+    marginTop: 4,
   },
   dayTile: {
     flex: 1,
     alignItems: 'center',
-    paddingVertical: 14,
-    borderRadius: 16,
-    gap: 6,
+    paddingVertical: 12,
+    borderRadius: 14,
+    gap: 5,
   },
   dayTileCompact: {
-    paddingVertical: 10,
-    gap: 4,
+    paddingVertical: 9,
+    gap: 3,
   },
   dayTileIdle: {
-    backgroundColor: 'rgba(255,255,255,0.035)',
+    backgroundColor: CARD_BG,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.03)',
+    borderColor: 'rgba(255,255,255,0.045)',
   },
   dayTileActive: {
-    backgroundColor: PALETTE.activeDayBg,
-    borderWidth: 1,
+    backgroundColor: '#191C17',
+    borderWidth: 1.1,
     borderColor: PALETTE.borderMuted,
   },
   dayDots: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 2.5,
-    height: 8,
+    height: 7,
   },
   dayDot: {
-    width: 4.5,
-    height: 4.5,
-    borderRadius: 2.25,
+    width: 4,
+    height: 4,
+    borderRadius: 2,
   },
   dotLime: {
     backgroundColor: LIME,
@@ -1186,19 +1101,19 @@ const styles = StyleSheet.create({
     backgroundColor: INK_WHITE,
   },
   dotDim: {
-    backgroundColor: '#666B62',
+    backgroundColor: '#565953',
   },
   dayLabel: {
     fontFamily: 'PlusJakartaSans_500Medium',
-    fontSize: 11.5,
+    fontSize: 10.5,
     color: INK_DIM,
   },
   dayLabelActive: {
-    color: '#B6BBB2',
+    color: '#B8BDB4',
   },
   dayNum: {
     fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 14,
+    fontSize: 13.5,
     color: '#C7CBC3',
     fontVariant: ['tabular-nums'],
   },
