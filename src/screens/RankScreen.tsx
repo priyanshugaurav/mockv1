@@ -16,7 +16,9 @@ import Svg, {
   Circle,
   Defs,
   Ellipse,
+  G,
   LinearGradient,
+  Path,
   Polygon,
   RadialGradient,
   Rect,
@@ -26,6 +28,7 @@ import {
   ArrowRight,
   Bell,
   Check,
+  Play,
   Plus,
   Settings,
 } from 'lucide-react-native';
@@ -80,6 +83,9 @@ interface RankGreenPreset {
   soft: string;
   ledge: string;
   border: string;
+  borderMuted: string;
+  onCream: string;
+  onCreamSoft: string;
   activeDayBg: string;
   iconInk: string;
   ctaInk: string;
@@ -94,10 +100,13 @@ const RANK_GREEN_PRESETS: Record<RankGreenId, RankGreenPreset> = {
   sage: {
     label: 'Arena Sage',
     accent: '#5BB58B',
-    soft: '#4CA07A',
+    soft: '#559C7A',
     ledge: '#2E6A4F',
     border: '#76C9A2',
-    activeDayBg: 'rgba(91, 181, 139, 0.08)',
+    borderMuted: 'rgba(91, 181, 139, 0.5)',
+    onCream: '#2D6E52',
+    onCreamSoft: 'rgba(45, 110, 82, 0.12)',
+    activeDayBg: 'rgba(255, 255, 255, 0.03)',
     iconInk: '#0A120E',
     ctaInk: '#09110D',
     ctaMuted: 'rgba(9, 17, 13, 0.68)',
@@ -109,10 +118,13 @@ const RANK_GREEN_PRESETS: Record<RankGreenId, RankGreenPreset> = {
   forest: {
     label: 'Forest Jade',
     accent: '#3D9E72',
-    soft: '#358C65',
+    soft: '#46916E',
     ledge: '#1F563D',
     border: '#57B88C',
-    activeDayBg: 'rgba(61, 158, 114, 0.09)',
+    borderMuted: 'rgba(61, 158, 114, 0.5)',
+    onCream: '#236647',
+    onCreamSoft: 'rgba(35, 102, 71, 0.12)',
+    activeDayBg: 'rgba(255, 255, 255, 0.03)',
     iconInk: '#08120D',
     ctaInk: '#F4F8F6',
     ctaMuted: 'rgba(244, 248, 246, 0.74)',
@@ -124,10 +136,13 @@ const RANK_GREEN_PRESETS: Record<RankGreenId, RankGreenPreset> = {
   mint: {
     label: 'Mineral Mint',
     accent: '#52CFA0',
-    soft: '#44B88C',
+    soft: '#54AE8B',
     ledge: '#267557',
     border: '#74DFB6',
-    activeDayBg: 'rgba(82, 207, 160, 0.08)',
+    borderMuted: 'rgba(82, 207, 160, 0.48)',
+    onCream: '#247A58',
+    onCreamSoft: 'rgba(36, 122, 88, 0.12)',
+    activeDayBg: 'rgba(255, 255, 255, 0.03)',
     iconInk: '#09120E',
     ctaInk: '#09110E',
     ctaMuted: 'rgba(9, 17, 14, 0.66)',
@@ -139,10 +154,13 @@ const RANK_GREEN_PRESETS: Record<RankGreenId, RankGreenPreset> = {
   moss: {
     label: 'Olive Moss',
     accent: '#83B364',
-    soft: '#709D54',
+    soft: '#769B5E',
     ledge: '#466631',
     border: '#9CC780',
-    activeDayBg: 'rgba(131, 179, 100, 0.08)',
+    borderMuted: 'rgba(131, 179, 100, 0.48)',
+    onCream: '#4D7335',
+    onCreamSoft: 'rgba(77, 115, 53, 0.13)',
+    activeDayBg: 'rgba(255, 255, 255, 0.03)',
     iconInk: '#0D1209',
     ctaInk: '#0C1108',
     ctaMuted: 'rgba(12, 17, 8, 0.66)',
@@ -154,10 +172,13 @@ const RANK_GREEN_PRESETS: Record<RankGreenId, RankGreenPreset> = {
   teal: {
     label: 'Sea Teal',
     accent: '#3BB0A2',
-    soft: '#32968A',
+    soft: '#4B9B91',
     ledge: '#1D5E56',
     border: '#59C7BA',
-    activeDayBg: 'rgba(59, 176, 162, 0.08)',
+    borderMuted: 'rgba(59, 176, 162, 0.48)',
+    onCream: '#1F6D64',
+    onCreamSoft: 'rgba(31, 109, 100, 0.12)',
+    activeDayBg: 'rgba(255, 255, 255, 0.03)',
     iconInk: '#081211',
     ctaInk: '#081110',
     ctaMuted: 'rgba(8, 17, 16, 0.68)',
@@ -169,10 +190,13 @@ const RANK_GREEN_PRESETS: Record<RankGreenId, RankGreenPreset> = {
   lime: {
     label: 'Neon Lime',
     accent: '#B4F02E',
-    soft: '#A2DD24',
+    soft: '#95C42E',
     ledge: '#7BA814',
     border: '#C5F854',
-    activeDayBg: '#131711',
+    borderMuted: 'rgba(180, 240, 46, 0.48)',
+    onCream: '#4D6B09',
+    onCreamSoft: 'rgba(77, 107, 9, 0.13)',
+    activeDayBg: 'rgba(255, 255, 255, 0.03)',
     iconInk: '#0C0F08',
     ctaInk: '#0C0F08',
     ctaMuted: 'rgba(12, 15, 8, 0.65)',
@@ -199,7 +223,6 @@ const CREAM_LEDGE = '#B7AEA0';
 const CREAM_BORDER = '#E2DBD0';
 const CREAM_INK = '#141215';
 const CREAM_MUTED = '#6C655D';
-const CREAM_ARROW_BG = 'rgba(20, 18, 21, 0.1)';
 
 const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
 
@@ -214,33 +237,118 @@ interface RankScreenProps {
 }
 
 /**
- * Miniature glossy-lime coin emblem matching the 3D coin banner artwork.
+ * Quiet coin mark for the top-right RP pill — dark disc with moss chevrons
+ * to keep green restrained across the header.
  */
 function LimeCoinMark({ size = 20 }: { size?: number }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
-      <Circle cx="12" cy="12" r="11" fill={LIME} />
-      <Polygon points="10.8,7.4 5.8,12 10.8,16.6" fill={INK_DARK} />
-      <Polygon points="13.2,7.4 18.2,12 13.2,16.6" fill={INK_DARK} />
+      <Circle cx="12" cy="12" r="10.5" fill="#232522" stroke="rgba(255,255,255,0.12)" strokeWidth={1} />
+      <Polygon points="11,8 6.8,12 11,16" fill={LIME} />
+      <Polygon points="13,8 17.2,12 13,16" fill={LIME} />
     </Svg>
   );
 }
 
-const TIER_BANDS: { min: number; max: number; next: string }[] = [
-  { min: 1200, max: 1350, next: 'Gold IV' },
-  { min: 1350, max: 1450, next: 'Gold III' },
-  { min: 1450, max: 1500, next: 'Gold II' },
-  { min: 1500, max: 1575, next: 'Gold I' },
-  { min: 1575, max: 1650, next: 'Platinum I' },
-  { min: 1650, max: 1800, next: 'Platinum II' },
+/**
+ * Fanned Arena Duel deck mark matching Home's PracticeDeckMark weight and
+ * positioned strictly clear of the right arrow badge.
+ */
+const ArenaDuelMark = React.memo(function ArenaDuelMark({
+  accent,
+}: {
+  accent: string;
+}) {
+  return (
+    <Svg
+      width={72}
+      height={58}
+      viewBox="0 0 72 58"
+      style={styles.launchMark}
+      pointerEvents="none"
+    >
+      {/* Back rival card peeking left */}
+      <G rotation={-14} origin="36, 30">
+        <Rect
+          x={14}
+          y={11}
+          width={36}
+          height={40}
+          rx={6}
+          fill="#DFD9CE"
+          stroke="rgba(20,18,21,0.18)"
+          strokeWidth={1}
+          fillOpacity={0.9}
+        />
+      </G>
+
+      {/* Soft grounded shadow under front card */}
+      <G rotation={7} origin="38, 30">
+        <Rect
+          x={22}
+          y={11}
+          width={36}
+          height={40}
+          rx={6}
+          fill="#141215"
+          fillOpacity={0.14}
+        />
+      </G>
+
+      {/* Front Ranked Arena Shield Card */}
+      <G rotation={7} origin="38, 28">
+        <Rect
+          x={22}
+          y={9}
+          width={36}
+          height={40}
+          rx={6}
+          fill="#FAF8F4"
+          stroke="rgba(20,18,21,0.2)"
+          strokeWidth={1}
+        />
+        {/* Crest badge in moss */}
+        <Path
+          d="M40 16 L49 19.5 V26.5 C49 32.2 44.8 36 40 38 C35.2 36 31 32.2 31 26.5 V19.5 Z"
+          fill={accent}
+          fillOpacity={0.18}
+          stroke={accent}
+          strokeWidth={1.3}
+          strokeLinejoin="round"
+        />
+        {/* Twin opposing duel triangles matching the coin emblem */}
+        <Polygon points="38.8,22.8 34.4,26.8 38.8,30.8" fill={accent} />
+        <Polygon points="41.2,22.8 45.6,26.8 41.2,30.8" fill={accent} />
+        {/* Tiny footing line */}
+        <Rect
+          x={31}
+          y={42}
+          width={18}
+          height={2.2}
+          rx={1.1}
+          fill={CREAM_INK}
+          fillOpacity={0.2}
+        />
+      </G>
+    </Svg>
+  );
+});
+
+const TIER_BANDS: { min: number; max: number; currShort: string; nextShort: string }[] = [
+  { min: 1200, max: 1350, currShort: 'Silver', nextShort: 'Gold IV' },
+  { min: 1350, max: 1450, currShort: 'Gold IV', nextShort: 'III' },
+  { min: 1450, max: 1500, currShort: 'Gold III', nextShort: 'II' },
+  { min: 1500, max: 1575, currShort: 'Gold II', nextShort: 'I' },
+  { min: 1575, max: 1650, currShort: 'Gold I', nextShort: 'Plat I' },
+  { min: 1650, max: 1800, currShort: 'Plat I', nextShort: 'II' },
 ];
 
-function getTierProgress(rp: number): { ratio: number; nextLabel: string } {
+function getTierProgress(rp: number): { ratio: number; pairLabel: string } {
   const band = TIER_BANDS.find((b) => rp < b.max);
-  if (!band) return { ratio: 1, nextLabel: 'Top tier' };
+  if (!band) return { ratio: 1, pairLabel: 'Plat II · Max' };
   const span = Math.max(1, band.max - band.min);
-  const ratio = Math.max(0.06, Math.min(1, (rp - band.min) / span));
-  return { ratio, nextLabel: `${band.max - rp} to ${band.next}` };
+  const ratio = Math.max(0.08, Math.min(1, (rp - band.min) / span));
+  return { ratio, pairLabel: `${band.currShort} → ${band.nextShort}` };
 }
 
 /**
@@ -304,11 +412,11 @@ export function RankScreen({
       isToday: boolean;
     }[] = [];
     const dotPatterns: ('lime' | 'white' | 'dim')[][] = [
-      ['lime'],
+      ['white'],
       ['dim'],
       ['dim'],
       ['white', 'white', 'lime'],
-      ['lime'],
+      ['dim'],
       ['dim'],
       ['dim'],
     ];
@@ -328,8 +436,7 @@ export function RankScreen({
 
   const tierProgress = getTierProgress(liveRp);
   const rankTier = getRankTierFromElo(liveRp);
-  const duelLosses = Math.max(0, profile.duelsPlayed - profile.duelWins);
-  const knightSize = isCompact ? 114 : 140;
+  const knightSize = isCompact ? 116 : 144;
   const shadowW = isCompact ? 98 : 118;
   const glowSize = isCompact ? 156 : 188;
   const bentoH = isCompact ? 124 : 142;
@@ -441,7 +548,7 @@ export function RankScreen({
               accessibilityRole="button"
               accessibilityLabel="Start a ranked match"
             >
-              <Plus size={14} color={INK_DARK} strokeWidth={3} />
+              <Plus size={14} color={INK_WHITE} strokeWidth={2.5} />
             </TouchableOpacity>
           </TouchableOpacity>
         </View>
@@ -468,9 +575,9 @@ export function RankScreen({
             >
               <Defs>
                 <RadialGradient id="arenaKnightGlow" cx="50%" cy="50%" r="50%">
-                  <Stop offset="0%" stopColor={LIME} stopOpacity="0.14" />
-                  <Stop offset="55%" stopColor={LIME} stopOpacity="0.04" />
-                  <Stop offset="100%" stopColor={LIME} stopOpacity="0" />
+                  <Stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.055" />
+                  <Stop offset="55%" stopColor="#FFFFFF" stopOpacity="0.015" />
+                  <Stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
                 </RadialGradient>
               </Defs>
               <Circle
@@ -513,94 +620,62 @@ export function RankScreen({
           </View>
         </View>
 
-        {/* 3. Three Compact Stat Cards (Win Rate | Streak | Tier -> Next) */}
-        <View style={styles.statCardsRow}>
+        {/* 3. Minimal Single-Bar 3-Cell Stats (Win rate | Streak | Tier -> Next) */}
+        <View style={[styles.statsCard, isCompact && styles.statsCardCompact]}>
           <TouchableOpacity
-            activeOpacity={0.78}
+            activeOpacity={0.74}
             onPress={() => {
               hapticLight();
               setHistoryOpen(true);
             }}
-            style={[styles.miniStatCard, isCompact && styles.miniStatCardCompact]}
+            style={styles.statsCell}
             accessibilityRole="button"
             accessibilityLabel="View match history and win rate"
           >
-            <Text style={styles.miniCardKicker}>WIN RATE</Text>
-            <Text style={styles.miniCardValue}>{`${winRate}%`}</Text>
-            <View style={styles.miniCardTrack}>
-              <View
-                style={[
-                  styles.miniCardFill,
-                  { width: `${Math.max(8, Math.min(100, winRate))}%` },
-                ]}
-              />
-            </View>
-            <Text style={styles.miniCardSub} numberOfLines={1}>
-              {profile.duelsPlayed > 0
-                ? `${profile.duelWins}W · ${duelLosses}L`
-                : 'Last 14 duels'}
-            </Text>
+            <Text style={styles.statsCellVal}>{`${winRate}%`}</Text>
+            <Text style={styles.statsCellLbl}>Win rate</Text>
           </TouchableOpacity>
 
+          <View style={styles.statsDivider} />
+
           <TouchableOpacity
-            activeOpacity={0.78}
+            activeOpacity={0.74}
             onPress={() => {
               hapticLight();
               setLbOpen(true);
             }}
-            style={[styles.miniStatCard, isCompact && styles.miniStatCardCompact]}
+            style={styles.statsCell}
             accessibilityRole="button"
             accessibilityLabel="View streak and weekly league"
           >
-            <Text style={styles.miniCardKicker}>STREAK</Text>
-            <Text style={styles.miniCardValue}>{`${streakDays}d`}</Text>
-            <View style={styles.miniCardPips}>
-              {[0, 1, 2, 3, 4].map((idx) => (
-                <View
-                  key={idx}
-                  style={[
-                    styles.miniCardPip,
-                    idx < Math.min(5, Math.max(1, profile.duelWinStreak || 4))
-                      ? styles.wingPipLit
-                      : styles.wingPipIdle,
-                  ]}
-                />
-              ))}
-            </View>
-            <Text style={styles.miniCardSub} numberOfLines={1}>
-              {profile.duelWinStreak > 0
-                ? `${profile.duelWinStreak}W duel run`
-                : 'Daily climb'}
-            </Text>
+            <Text style={styles.statsCellVal}>{`${streakDays}d`}</Text>
+            <Text style={styles.statsCellLbl}>Streak</Text>
           </TouchableOpacity>
 
+          <View style={styles.statsDivider} />
+
           <TouchableOpacity
-            activeOpacity={0.78}
+            activeOpacity={0.74}
             onPress={() => {
               hapticLight();
               setLbOpen(true);
             }}
-            style={[styles.miniStatCard, isCompact && styles.miniStatCardCompact]}
+            style={styles.statsCell}
             accessibilityRole="button"
             accessibilityLabel="View tier progression"
           >
-            <Text style={styles.miniCardKicker} numberOfLines={1}>
-              {tierLabel}
+            <Text style={styles.statsCellVal}>{`#${leagueRank}`}</Text>
+            <Text style={styles.statsCellLbl} numberOfLines={1}>
+              {tierProgress.pairLabel}
             </Text>
-            <Text style={[styles.miniCardValue, styles.miniCardValueAccent]}>
-              {`#${leagueRank}`}
-            </Text>
-            <View style={styles.miniCardTrack}>
+            <View style={styles.tierEdgeTrack}>
               <View
                 style={[
-                  styles.miniCardFill,
+                  styles.tierEdgeFill,
                   { width: `${Math.round(tierProgress.ratio * 100)}%` },
                 ]}
               />
             </View>
-            <Text style={styles.miniCardSub} numberOfLines={1}>
-              {tierProgress.nextLabel}
-            </Text>
           </TouchableOpacity>
         </View>
 
@@ -837,14 +912,28 @@ export function RankScreen({
               ]}
             >
               <View style={styles.launchLeft}>
-                <Text style={styles.launchTitle}>Play Match</Text>
+                <View style={styles.launchTitleRow}>
+                  <Play
+                    size={16}
+                    color={PALETTE.onCream}
+                    fill={PALETTE.onCream}
+                    strokeWidth={2.2}
+                  />
+                  <Text style={styles.launchTitle}>Play Match</Text>
+                </View>
                 <Text style={styles.launchSubtitle}>
                   1v1 Duel · Group Fight · 9 PM Sprint
                 </Text>
               </View>
 
+              <ArenaDuelMark accent={PALETTE.onCream} />
+
               <View style={styles.launchArrowCircle}>
-                <ArrowRight size={18} color={CREAM_INK} strokeWidth={2.6} />
+                <ArrowRight
+                  size={18}
+                  color={PALETTE.onCream}
+                  strokeWidth={2.6}
+                />
               </View>
             </Animated.View>
           </View>
@@ -965,7 +1054,7 @@ const styles = StyleSheet.create({
     width: 24,
     height: 24,
     borderRadius: 12,
-    backgroundColor: LIME,
+    backgroundColor: 'rgba(255,255,255,0.1)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -996,79 +1085,56 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
 
-  /* 3. Three Compact Stat Cards */
-  statCardsRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  miniStatCard: {
-    flex: 1,
-    backgroundColor: CARD_BG,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: CARD_BORDER,
-    paddingHorizontal: 11,
-    paddingVertical: 10,
-    gap: 4,
-  },
-  miniStatCardCompact: {
-    paddingHorizontal: 9,
-    paddingVertical: 8,
-    gap: 3,
-  },
-  miniCardKicker: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 9,
-    letterSpacing: 0.9,
-    color: INK_DIM,
-  },
-  miniCardValue: {
-    fontFamily: 'PlusJakartaSans_800ExtraBold',
-    fontSize: 19,
-    letterSpacing: -0.6,
-    color: INK_WHITE,
-    fontVariant: ['tabular-nums'],
-    lineHeight: 22,
-  },
-  miniCardValueAccent: {
-    color: LIME,
-  },
-  miniCardTrack: {
-    width: '100%',
-    height: 3,
-    borderRadius: 2,
-    backgroundColor: 'rgba(255,255,255,0.09)',
-    overflow: 'hidden',
-    marginTop: 1,
-  },
-  miniCardFill: {
-    height: '100%',
-    borderRadius: 2,
-    backgroundColor: LIME,
-  },
-  miniCardPips: {
+  /* 3. Minimal Single-Bar 3-Cell Stats */
+  statsCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3.5,
-    height: 4,
-    marginTop: 1,
+    backgroundColor: CARD_BG,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: CARD_BORDER,
+    overflow: 'hidden',
   },
-  miniCardPip: {
+  statsCardCompact: {
+    borderRadius: 15,
+  },
+  statsCell: {
     flex: 1,
-    height: 3,
-    borderRadius: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 11,
+    paddingHorizontal: 6,
+    gap: 2,
+    position: 'relative',
   },
-  wingPipLit: {
-    backgroundColor: LIME,
-  },
-  wingPipIdle: {
-    backgroundColor: 'rgba(255,255,255,0.12)',
-  },
-  miniCardSub: {
-    fontFamily: 'PlusJakartaSans_500Medium',
-    fontSize: 10,
-    color: INK_MUTED,
+  statsCellVal: {
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontSize: 17.5,
+    letterSpacing: -0.5,
+    color: INK_WHITE,
     fontVariant: ['tabular-nums'],
+  },
+  statsCellLbl: {
+    fontFamily: 'PlusJakartaSans_500Medium',
+    fontSize: 10.5,
+    color: INK_MUTED,
+  },
+  statsDivider: {
+    width: StyleSheet.hairlineWidth,
+    height: 26,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+  },
+  tierEdgeTrack: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: 2,
+    backgroundColor: 'rgba(255,255,255,0.05)',
+  },
+  tierEdgeFill: {
+    height: '100%',
+    backgroundColor: LIME,
   },
 
   /* 4. 7-Day Activity Strip */
@@ -1095,8 +1161,8 @@ const styles = StyleSheet.create({
   },
   dayTileActive: {
     backgroundColor: PALETTE.activeDayBg,
-    borderWidth: 1.2,
-    borderColor: LIME,
+    borderWidth: 1,
+    borderColor: PALETTE.borderMuted,
   },
   dayDots: {
     flexDirection: 'row',
@@ -1209,7 +1275,7 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: LIME,
+    backgroundColor: 'rgba(245, 247, 242, 0.72)',
   },
   streakCheckCircle: {
     width: 16,
@@ -1287,8 +1353,19 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     overflow: 'hidden',
   },
+  launchMark: {
+    position: 'absolute',
+    right: 68,
+    top: 5,
+  },
   launchLeft: {
     gap: 2,
+    zIndex: 2,
+  },
+  launchTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
   launchTitle: {
     fontFamily: 'PlusJakartaSans_800ExtraBold',
@@ -1306,8 +1383,9 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: CREAM_ARROW_BG,
+    backgroundColor: PALETTE.onCreamSoft,
     alignItems: 'center',
     justifyContent: 'center',
+    zIndex: 2,
   },
 });
