@@ -8,7 +8,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import Svg, { Circle, G, Path, Rect, Text as SvgText } from 'react-native-svg';
+import Svg, { Circle, Ellipse, G, Path, Rect } from 'react-native-svg';
 import { ThemePalette } from '../theme/colors';
 import { hapticLight, hapticMedium } from '../utils/haptics';
 
@@ -369,32 +369,39 @@ export function ModeLaunchGrid({
                 </Text>
               </View>
 
-              <View style={styles.knightAnchor} pointerEvents="none">
+              <View style={[styles.knightAnchor, compact && styles.knightAnchorCompact]} pointerEvents="none">
                 <Svg
-                  width={76}
-                  height={24}
-                  viewBox="0 0 76 24"
-                  style={styles.pedestalSvg}
+                  width={80}
+                  height={80}
+                  viewBox="0 0 80 80"
+                  style={StyleSheet.absoluteFill}
                 >
-                  <Rect
-                    x={20}
-                    y={10}
-                    width={36}
-                    height={10}
-                    rx={3}
+                  {/* Subtle medallion backdrop dish */}
+                  <Circle
+                    cx={42}
+                    cy={38}
+                    r={30}
                     fill={knightAccent}
-                    fillOpacity={0.92}
+                    fillOpacity={isDark ? 0.085 : 0.14}
                   />
-                  <SvgText
-                    x={38}
-                    y={17.5}
-                    fontSize="7"
-                    fontWeight="800"
-                    fill="#FAF6F0"
-                    textAnchor="middle"
-                  >
-                    #1
-                  </SvgText>
+                  <Circle
+                    cx={42}
+                    cy={38}
+                    r={30}
+                    fill="none"
+                    stroke={knightAccent}
+                    strokeOpacity={isDark ? 0.18 : 0.24}
+                    strokeWidth={1}
+                  />
+                  {/* Grounded contact shadow under Knight boots */}
+                  <Ellipse
+                    cx={41}
+                    cy={68}
+                    rx={20}
+                    ry={4}
+                    fill={isDark ? '#141215' : '#000000'}
+                    fillOpacity={isDark ? 0.18 : 0.42}
+                  />
                 </Svg>
                 <Image
                   source={KNIGHT_IMG}
@@ -799,26 +806,26 @@ const styles = StyleSheet.create({
   /* Ranked PYQ real Knitted Knight */
   knightAnchor: {
     position: 'absolute',
-    right: 2,
-    top: 8,
-    width: 74,
-    height: 76,
+    right: 6,
+    top: 10,
+    width: 80,
+    height: 80,
     alignItems: 'center',
-    justifyContent: 'flex-end',
+    justifyContent: 'center',
   },
-  pedestalSvg: {
-    position: 'absolute',
-    bottom: 0,
-  },
-  knightImg: {
+  knightAnchorCompact: {
+    right: 4,
+    top: 6,
     width: 68,
     height: 68,
-    marginBottom: 8,
+  },
+  knightImg: {
+    width: 72,
+    height: 72,
   },
   knightImgCompact: {
-    width: 58,
-    height: 58,
-    marginBottom: 7,
+    width: 60,
+    height: 60,
   },
 
   /* Free Practice minimal real avatar stack */
